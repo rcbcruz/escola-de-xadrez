@@ -17,12 +17,14 @@ type Props = {
   movable?: 'w' | 'b' | null;
   onMove?: (m: { from: string; to: string; promotion?: string }) => void;
   coords?: boolean;
+  /** Casas destacadas (dicas). */
+  highlight?: string[];
 };
 
 const FILES = 'abcdefgh';
 const Piece = memo(({ code, size }: { code: string; size: number }) => <SvgXml xml={PIECES[code]} width={size} height={size} />);
 
-export default function Board({ fen, size, flip = false, last, arrows = [], badge, movable = null, onMove, coords = true }: Props) {
+export default function Board({ fen, size, flip = false, last, arrows = [], badge, movable = null, onMove, coords = true, highlight = [] }: Props) {
   const t = useTheme();
   const s = size / 8;
   const [sel, setSel] = useState<string | null>(null);
@@ -57,6 +59,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
     const light = (f + r) % 2 === 0;
     squares.push(<Rect key={sq} x={x} y={y} width={1} height={1} fill={light ? t.boardLight : t.boardDark} />);
     if (last && (last.from === sq || last.to === sq)) squares.push(<Rect key={'l' + sq} x={x} y={y} width={1} height={1} fill={t.lastMove} />);
+    if (highlight.includes(sq)) squares.push(<Rect key={'h' + sq} x={x} y={y} width={1} height={1} fill="rgba(79,134,198,0.55)" />);
     if (sel === sq) squares.push(<Rect key={'s' + sq} x={x} y={y} width={1} height={1} fill={t.selected} />);
     if (checkSq === sq) squares.push(<Circle key={'c' + sq} cx={x + 0.5} cy={y + 0.5} r={0.5} fill={t.check} />);
     const p = board[r][f];

@@ -10,6 +10,7 @@ let readyWaiters: (() => void)[] = [];
 let failed = false;
 let queue: Promise<unknown> = Promise.resolve();
 let currentMultiPv = 1;
+let currentSkill = 20;
 const stateListeners = new Set<(s: EngineState) => void>();
 export type EngineState = 'loading' | 'ready' | 'failed';
 let state: EngineState = 'loading';
@@ -21,7 +22,7 @@ export function onEngineState(f: (s: EngineState) => void) { stateListeners.add(
 export function setTransport(fn: (cmd: string) => void) {
   send = fn; failed = false;
   fn('uci'); fn('setoption name Hash value 32'); fn('isready');
-  currentMultiPv = 1;
+  currentMultiPv = 1; currentSkill = 20;
   setState('ready');
   const w = readyWaiters; readyWaiters = []; w.forEach(f => f());
 }
@@ -37,7 +38,7 @@ function waitReady(): Promise<void> {
   });
 }
 
-function run(fen: string, depth: number, multipv: number): Promise<EvalResult> {
+function run(fen: string, depth: number, multipv: number, skill: number): Promise<EvalResult> {
   return new Promise((res, rej) => {
     const lines = new Map<number, Line>();
     const to = setTimeout(() => { listener = null; rej(new Error('tempo esgotado')); }, 120000);
@@ -57,6 +58,7 @@ function run(fen: string, depth: number, multipv: number): Promise<EvalResult> {
         res({ lines: [...lines.values()].sort((a, c) => a.mp - c.mp), best: b && b !== '(none)' ? b : null });
       }
     };
+    if (skill !== currentSkill) { send!(`setoption name Skill Level value ${skill}`); currentSkill = skill; }
     if (multipv !== currentMultiPv) { send!(`setoption name MultiPV value ${multipv}`); currentMultiPv = multipv; }
     send!('position fen ' + fen);
     send!('go depth ' + depth);
@@ -64,10 +66,14 @@ function run(fen: string, depth: number, multipv: number): Promise<EvalResult> {
 }
 
 /** Avalia uma posição. Os resultados de "cp" e "mate" vêm do ponto de vista de quem joga. */
-export function evaluate(fen: string, depth = 14, multipv = 1): Promise<EvalResult> {
-  const p = queue.then(() => waitReady()).then(() => run(fen, depth, multipv));
+export function evaluate(fen: string, depth = 14, multipv = 1, skill = 20): Promise<EvalResult> {
+  const p = queue.then(() => waitReady()).then(() => run(fen, depth, multipv, skill));
   queue = p.catch(() => undefined);
   return p;
 }
 
+/** Stockfish 19 lite (WASM, um núcleo): forte, leve (≈1,7 MB) e roda no iPhone e no navegador. */
+export const SF19_JS = 'https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-lite-single.js';
+export const SF19_WASM = 'https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-lite-single.wasm';
+/** Reserva: Stockfish 10 em asm.js, para aparelhos sem WebAssembly. */
 export const SF_URL = 'https://cdn.jsdelivr.net/npm/stockfish@10.0.2/src/stockfish.asm.js';

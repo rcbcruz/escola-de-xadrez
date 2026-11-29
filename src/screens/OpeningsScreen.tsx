@@ -7,7 +7,7 @@ import { LESSONS } from '../data/lessons';
 import { useNav } from '../nav';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
-import { Card, ListItem, Pill, Row, Screen, Section, T } from '../ui';
+import { Btn, Card, ListItem, Pill, Row, Screen, Section, T } from '../ui';
 
 export default function OpeningsScreen() {
   const t = useTheme();
@@ -39,6 +39,7 @@ export default function OpeningsScreen() {
           <T v="small" muted>Italiana com brancas, Caro-Kann contra 1.e4 e Eslava contra 1.d4. As duas defesas usam a mesma ideia: peão em c6 e o bispo sai antes de ...e6. Menos teoria, mais partidas.</T>
         </View>
       </Card>
+      <Btn title="Fazer teste de aberturas" onPress={() => nav.push({ name: 'test' })} />
       {groups.map(g => (
         <Section key={g} title={g}>
           <Card pad={0} style={{ overflow: 'hidden' }}>

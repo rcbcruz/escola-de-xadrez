@@ -16,7 +16,10 @@ import { NavCtx, Route, TabKey } from './src/nav';
 import GamesScreen from './src/screens/GamesScreen';
 import LessonScreen from './src/screens/LessonScreen';
 import OpeningsScreen from './src/screens/OpeningsScreen';
+import PlayScreen from './src/screens/PlayScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import ProgressScreen from './src/screens/ProgressScreen';
+import TestScreen from './src/screens/TestScreen';
 import ReviewScreen from './src/screens/ReviewScreen';
 import SummaryScreen from './src/screens/SummaryScreen';
 import TrainScreen from './src/screens/TrainScreen';
@@ -25,9 +28,10 @@ import { DARK, F, LIGHT, ThemeCtx } from './src/theme';
 
 const TABS: { key: TabKey; label: string; icon: (c: string) => React.ReactNode }[] = [
   { key: 'games', label: 'Revisar', icon: c => <Svg width={24} height={24} viewBox="0 0 24 24" fill="none"><Rect x={3} y={3} width={18} height={18} rx={3} stroke={c} strokeWidth={1.8} /><Path d="M3 9h6V3M15 21v-6h6M9 15h6V9" stroke={c} strokeWidth={1.8} /></Svg> },
+  { key: 'play', label: 'Jogar', icon: c => <Svg width={24} height={24} viewBox="0 0 24 24" fill="none"><Path d="M9 20h6M8 17h8l-1-5 2-3c0-3-2-5-5-5S7 6 7 9l2 3z" stroke={c} strokeWidth={1.8} strokeLinejoin="round" /><Circle cx={12} cy={8.5} r={1.4} fill={c} /></Svg> },
   { key: 'openings', label: 'Aberturas', icon: c => <Svg width={24} height={24} viewBox="0 0 24 24" fill="none"><Path d="M12 6.5C9.7 4.7 6.6 4.3 4 4.8v13.4c2.6-.5 5.7-.1 8 1.7 2.3-1.8 5.4-2.2 8-1.7V4.8c-2.6-.5-5.7-.1-8 1.7zM12 6.5v13.4" stroke={c} strokeWidth={1.8} strokeLinejoin="round" /></Svg> },
   { key: 'train', label: 'Treinar', icon: c => <Svg width={24} height={24} viewBox="0 0 24 24" fill="none"><Circle cx={12} cy={12} r={9} stroke={c} strokeWidth={1.8} /><Circle cx={12} cy={12} r={5} stroke={c} strokeWidth={1.8} /><Circle cx={12} cy={12} r={1.6} fill={c} /></Svg> },
-  { key: 'profile', label: 'Perfil', icon: c => <Svg width={24} height={24} viewBox="0 0 24 24" fill="none"><Circle cx={12} cy={8.5} r={4} stroke={c} strokeWidth={1.8} /><Path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" stroke={c} strokeWidth={1.8} strokeLinecap="round" /></Svg> },
+  { key: 'progress', label: 'Progresso', icon: c => <Svg width={24} height={24} viewBox="0 0 24 24" fill="none"><Path d="M4 19h16M6 15l4-4 3 3 5-6" stroke={c} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /><Circle cx={18} cy={8} r={1.6} fill={c} /></Svg> },
 ];
 
 function Shell() {
@@ -50,8 +54,10 @@ function Shell() {
   if (!ready) screen = <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={theme.primary} /></View>;
   else if (top?.name === 'summary') screen = <SummaryScreen key={top.id} id={top.id} />;
   else if (top?.name === 'review') screen = <ReviewScreen key={top.id + (top.ply ?? '') + (top.onlyMine ? 'm' : '')} id={top.id} ply={top.ply} onlyMine={top.onlyMine} />;
-  else if (top?.name === 'lesson') screen = <LessonScreen key={top.id} id={top.id} mode={top.mode} ply={top.ply} />;
-  else screen = tab === 'games' ? <GamesScreen /> : tab === 'openings' ? <OpeningsScreen /> : tab === 'train' ? <TrainScreen /> : <ProfileScreen />;
+  else if (top?.name === 'lesson') screen = <LessonScreen key={top.id + (top.ply ?? '')} id={top.id} mode={top.mode} ply={top.ply} />;
+  else if (top?.name === 'test') screen = <TestScreen key={String(top.lessonId)} lessonId={top.lessonId ?? null} />;
+  else if (top?.name === 'settings') screen = <ProfileScreen />;
+  else screen = tab === 'games' ? <GamesScreen /> : tab === 'play' ? <PlayScreen /> : tab === 'openings' ? <OpeningsScreen /> : tab === 'train' ? <TrainScreen /> : <ProgressScreen />;
 
   const tabButton = (x: (typeof TABS)[number], vertical: boolean) => {
     const on = tab === x.key; const c = on ? theme.ink : theme.mute;

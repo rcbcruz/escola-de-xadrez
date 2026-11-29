@@ -3,7 +3,7 @@ import { Chess, Move } from 'chess.js';
 export type GameRec = {
   id: string; pgn: string; white: string; black: string; whiteElo?: string; blackElo?: string;
   result: string; date: string; timeControl?: string; timeClass?: string; url?: string; endTime?: number;
-  source: 'chesscom' | 'pgn' | 'sample'; termination?: string;
+  source: 'chesscom' | 'pgn' | 'sample' | 'bot'; termination?: string;
 };
 export type Parsed = { rec: GameRec; sans: string[]; moves: Move[]; fens: string[]; clocks: (string | null)[] };
 

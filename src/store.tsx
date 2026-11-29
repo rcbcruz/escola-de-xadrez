@@ -20,7 +20,7 @@ const SAMPLE_REC = recFromPgn(SAMPLE, 'sample', { id: 'exemplo-opera' })!;
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
-  const [settings, setS] = useState<Settings>({ user: '', depth: 14, theme: 'system' });
+  const [settings, setS] = useState<Settings>({ user: '', depth: 16, theme: 'system' });
   const [games, setGames] = useState<GameRec[]>([]);
   const [analysisVersion, setAV] = useState(0);
   const analyses = useRef(new Map<string, Analysis>());

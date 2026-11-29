@@ -9,6 +9,7 @@ import ClassIcon from '../components/ClassIcon';
 import Coach from '../components/Coach';
 import EvalGraph from '../components/EvalGraph';
 import { useNav } from '../nav';
+import { useLog } from '../progress';
 import { useStore } from '../store';
 import { CLS, CLS_ORDER, Cls, F, useTheme } from '../theme';
 import { Btn, Card, Header, Progress, Row, Screen, T } from '../ui';
@@ -26,10 +27,11 @@ export default function SummaryScreen({ id }: { id: string }) {
   const parsed = useMemo(() => (rec ? parseGame(rec) : null), [rec]);
   const an = getAnalysis(id);
   const review = useMemo(() => (parsed && an ? buildReview(parsed, an) : null), [parsed, an, analysisVersion]);
+  const log = useLog();
   const [job, setJob] = useState(currentJob());
   useEffect(() => subscribe(setJob), []);
   const running = job && job.id === id && !job.done && !job.error;
-  const start = () => parsed && runAnalysis(parsed, settings.depth, a => saveAnalysis(id, a));
+  const start = () => parsed && runAnalysis(parsed, settings.depth, a => { saveAnalysis(id, a); log({ reviews: 1 }); });
   useEffect(() => { if (parsed && !an && !running) start(); }, [parsed]);
 
   if (!rec || !parsed) return <Screen><Header title="Partida" onBack={nav.pop} /><T>Não consegui ler esta partida.</T></Screen>;

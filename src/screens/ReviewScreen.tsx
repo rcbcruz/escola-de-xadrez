@@ -99,7 +99,7 @@ export default function ReviewScreen({ id, ply: startPly = 0, onlyMine = false }
     if (uci === mv!.uci) { setMode({ ...mode, tries: mode.tries + 1, cls: mv!.cls, msg: 'Esse foi o lance da partida. Procure outro.' }); return; }
     setMode({ ...mode, msg: 'Conferindo com o motor…', cls: null });
     try {
-      const r = await evaluate(c.fen(), 11, 1);
+      const r = await evaluate(c.fen(), 14, 1);
       const l = r.lines[0]; const raw = l ? (l.mate != null ? Math.sign(l.mate || -1) * (MATE - Math.abs(l.mate) * 10) : l.cp ?? 0) : 0;
       const cpMover = -raw; // a posição é do adversário
       const sign = played.color === 'w' ? 1 : -1;

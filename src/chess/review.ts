@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 import { BAD, CLS_ORDER, Cls } from '../theme';
-import { MATE, bookInfo, ep, material, mateCp, phaseOf, pt, pvSan, uciOf, winPct } from './core';
+import { MATE, VAL, bookInfo, ep, material, mateCp, phaseOf, pt, pvSan, uciOf, winPct } from './core';
 import { evaluate } from './engine';
 import { Parsed } from './game';
 
@@ -49,16 +49,22 @@ export async function analyzeGame(p: Parsed, depth: number, onProgress: (i: numb
 
 function emptyCounts(): Record<Cls, number> { return Object.fromEntries(CLS_ORDER.map(c => [c, 0])) as Record<Cls, number>; }
 
-/** Sacrifício: depois do lance e da melhor resposta, quem jogou fica com 2+ pontos a menos de material. */
+/** Sacrifício: depois da melhor resposta do adversário, quem jogou fica com 2+ pontos a menos,
+    ou a peça jogada fica pendurada (atacada por peça mais barata ou sem defesa). */
 function isSacrifice(p: Parsed, ev: PosEval[], i: number): boolean {
   const m = p.moves[i]; const s = m.color;
   if (m.piece === 'p' || m.piece === 'k') return false;
   const m0 = material(p.fens[i], s);
-  const line = pvSan(p.fens[i + 1], ev[i + 1]?.pv ?? [], 4);
-  let worst = material(p.fens[i + 1], s);
-  for (const f of line.fens.slice(0, 3)) worst = Math.min(worst, material(f, s));
-  const end = line.fens.length ? material(line.fens[Math.min(line.fens.length, 3) - 1], s) : worst;
-  return worst <= m0 - 2 && end <= m0 - 2;
+  const reply = pvSan(p.fens[i + 1], ev[i + 1]?.pv ?? [], 1);
+  if (reply.moves[0]?.captured && material(reply.fens[0], s) <= m0 - 2) return true;
+  const c = new Chess(p.fens[i + 1]); const enemy = s === 'w' ? 'b' : 'w';
+  const att = c.attackers(m.to as any, enemy);
+  if (!att.length) return false;
+  const val = VAL[m.piece];
+  const cheapest = Math.min(...att.map(sq => VAL[c.get(sq as any)!.type] || 99));
+  const defended = c.attackers(m.to as any, s).length > 0;
+  const gained = m.captured ? VAL[m.captured] : 0;
+  return val - gained >= 2 && (!defended || cheapest < val);
 }
 
 export function buildReview(p: Parsed, an: Analysis): Review {
@@ -80,7 +86,7 @@ export function buildReview(p: Parsed, an: Analysis): Review {
     if (book && i < book.depth) cls = 'book';
     else if (isBest || loss < 0.02) {
       const onlyMove = isBest && before.cp2 != null && eB - ep(sign * before.cp2) >= 0.15 && eB > 0.1 && eB < 0.97;
-      if (sac && eB < 0.95 && eA >= 0.45) cls = 'brilliant';
+      if (sac && eA >= 0.5 && (eB < 0.97 || sign * after.cp >= MATE - 1000)) cls = 'brilliant';
       else if (onlyMove) cls = 'great';
       else cls = isBest ? 'best' : 'excellent';
     } else if (loss < 0.05) cls = 'good';

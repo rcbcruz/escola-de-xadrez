@@ -5,6 +5,7 @@ import { lessonById, mainLine, trapLine } from '../chess/lessons';
 import Board from '../components/Board';
 import Coach from '../components/Coach';
 import { useNav } from '../nav';
+import { useLog } from '../progress';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { Btn, Card, Header, Row, Segmented, T } from '../ui';
@@ -26,7 +27,7 @@ function Fold({ title, items, open: o0 = false }: { title: string; items: string
 
 export default function LessonScreen({ id, mode: m0 = 'study', ply: p0 = 0 }: { id: string; mode?: Mode; ply?: number }) {
   const t = useTheme(); const nav = useNav();
-  const { getJSON, setJSON } = useStore();
+  const { getJSON, setJSON } = useStore(); const log = useLog();
   const L = lessonById(id)!;
   const [mode, setMode] = useState<Mode>(m0);
   const line = mode === 'trap' ? trapLine(L)! : mainLine(L);
@@ -53,7 +54,7 @@ export default function LessonScreen({ id, mode: m0 = 'study', ply: p0 = 0 }: { 
     if (mode === 'practice' && done) {
       const prog = getJSON<Record<string, { n: number; ok?: boolean }>>('prog', {});
       const o = { ...(prog[L.id] || { n: 0 }) }; o.n++; if (!errs) o.ok = true;
-      setJSON('prog', { ...prog, [L.id]: o });
+      setJSON('prog', { ...prog, [L.id]: o }); log({ lessons: 1 });
     }
   }, [done, mode]);
 
@@ -93,6 +94,7 @@ export default function LessonScreen({ id, mode: m0 = 'study', ply: p0 = 0 }: { 
           <Btn kind="secondary" title="⇅" onPress={() => setFlip(f => !f)} style={{ width: 52 }} />
         </Row>
       ) : null}
+      <Btn kind="secondary" title="Fazer teste desta abertura" onPress={() => nav.push({ name: 'test', lessonId: L.id })} />
       <T v="small" muted>{L.en}, ECO {L.eco}. Você joga de {L.cor === 'w' ? 'brancas' : 'pretas'}.</T>
       <Fold title="Quando usar" items={L.quando} open />
       <Fold title="Ideias e planos" items={L.ideias} />

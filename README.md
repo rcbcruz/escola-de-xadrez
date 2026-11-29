@@ -10,7 +10,9 @@ App para revisar suas partidas do chess.com com o Stockfish e estudar aberturas,
 - **Treinador:** explicação automática de cada lance ("isso deixa o bispo de c4 sem defesa", "permite um garfo", "havia mate em 2"), com os botões Melhor lance, Ver continuação e Tentar de novo.
 - **Resumo:** precisão dos dois jogadores, contagem de cada tipo de lance, desempenho por fase e gráfico da partida.
 - **Aberturas:** 9 lições (Italiana, Espanhola, Gambito da Dama, Londres, Caro-Kann, Siciliana Najdorf, Francesa, Índia do Rei, Eslava), com modo de prática e armadilhas.
-- **Treinar:** exercícios montados a partir dos seus próprios erros e um quiz de aberturas.
+- **Jogar:** partidas contra o Stockfish em 6 níveis (≈ 800 a 2400+), com o treinador comentando cada lance seu, dica, voltar lance e opção de começar por uma das aberturas estudadas.
+- **Treinar:** exercícios montados a partir dos seus próprios erros (com explicação de por que o seu lance falha), quiz e testes de abertura com nota.
+- **Progresso:** sequência de dias de estudo, plano do dia, evolução do rating no chess.com e da precisão, aberturas dominadas e onde você mais perde pontos.
 
 ## Como usar no iPhone
 
@@ -59,7 +61,7 @@ A cada push na branch `main`, o GitHub Actions publica a versão web no GitHub P
 
 ## Créditos
 
-- [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL-3.0), carregado do jsDelivr na primeira análise.
+- [Stockfish.js](https://github.com/nmrugg/stockfish.js) 19 lite (GPL-3.0), carregado do jsDelivr na primeira análise; Stockfish 10 asm.js como reserva.
 - [chess.js](https://github.com/jhlywa/chess.js) (BSD-2).
 - Nomes de aberturas: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0).
 - Peças "cburnett" de Colin M.L. Burnett (CC BY-SA 3.0).
