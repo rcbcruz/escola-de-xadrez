@@ -1,0 +1,21 @@
+import { setTransport, onEngineLine } from '../src/chess/engine';
+import { recFromPgn, parseGame } from '../src/chess/game';
+import { analyzeGame, buildReview, summaryLine } from '../src/chess/review';
+import { explain } from '../src/chess/explain';
+import { SAMPLE } from '../src/data/lessons';
+import { CLS } from '../src/theme';
+const S = require('stockfish/src/stockfish.asm.js'); const sf = S();
+sf.onmessage = (l: any) => { if (typeof l === 'string') onEngineLine(l); };
+setTransport(c => sf.postMessage(c));
+const extra = process.argv[2] ? require('fs').readFileSync(process.argv[2], 'utf8') : SAMPLE;
+(async () => {
+  const rec = recFromPgn(extra)!; const p = parseGame(rec)!;
+  const t = Date.now();
+  const an = await analyzeGame(p, 12, () => {}, () => false);
+  console.log('analysis ms', Date.now() - t);
+  const r = buildReview(p, an);
+  console.log('opening', r.opening, 'acc', r.acc);
+  console.log(summaryLine(p, r, 'w'));
+  r.moves.forEach((m, i) => { const e = explain(p, r, i); console.log(`${i}. ${m.san} [${CLS[m.cls].label}] ${e.headline} | ${e.body}`); });
+  process.exit(0);
+})();

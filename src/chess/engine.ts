@@ -1,0 +1,73 @@
+/* Fila de comandos UCI para o Stockfish. O transporte (Worker na web, WebView no iOS)
+   é registrado pelo EngineHost quando o motor fica pronto. */
+
+export type Line = { mp: number; cp?: number; mate?: number; pv: string[]; depth: number };
+export type EvalResult = { lines: Line[]; best: string | null };
+
+let send: ((cmd: string) => void) | null = null;
+let listener: ((l: string) => void) | null = null;
+let readyWaiters: (() => void)[] = [];
+let failed = false;
+let queue: Promise<unknown> = Promise.resolve();
+let currentMultiPv = 1;
+const stateListeners = new Set<(s: EngineState) => void>();
+export type EngineState = 'loading' | 'ready' | 'failed';
+let state: EngineState = 'loading';
+
+function setState(s: EngineState) { state = s; stateListeners.forEach(f => f(s)); }
+export function engineState() { return state; }
+export function onEngineState(f: (s: EngineState) => void) { stateListeners.add(f); return () => { stateListeners.delete(f); }; }
+
+export function setTransport(fn: (cmd: string) => void) {
+  send = fn; failed = false;
+  fn('uci'); fn('setoption name Hash value 32'); fn('isready');
+  currentMultiPv = 1;
+  setState('ready');
+  const w = readyWaiters; readyWaiters = []; w.forEach(f => f());
+}
+export function setEngineFailed() { failed = true; setState('failed'); }
+export function onEngineLine(l: string) { if (listener) listener(l); }
+
+function waitReady(): Promise<void> {
+  if (send) return Promise.resolve();
+  if (failed) return Promise.reject(new Error('motor indisponível'));
+  return new Promise((res, rej) => {
+    readyWaiters.push(res);
+    setTimeout(() => rej(new Error('motor não carregou')), 30000);
+  });
+}
+
+function run(fen: string, depth: number, multipv: number): Promise<EvalResult> {
+  return new Promise((res, rej) => {
+    const lines = new Map<number, Line>();
+    const to = setTimeout(() => { listener = null; rej(new Error('tempo esgotado')); }, 120000);
+    listener = (l: string) => {
+      if (l.startsWith('info') && l.includes(' pv ') && l.includes(' score ') && !/ (lower|upper)bound/.test(l)) {
+        const d = +(l.match(/ depth (\d+)/)?.[1] ?? 0);
+        const mp = +(l.match(/ multipv (\d+)/)?.[1] ?? 1);
+        const sc = l.match(/ score (cp|mate) (-?\d+)/);
+        const pv = l.split(' pv ')[1]?.trim().split(/\s+/) ?? [];
+        if (!sc) return;
+        const line: Line = { mp, depth: d, pv };
+        if (sc[1] === 'cp') line.cp = +sc[2]; else line.mate = +sc[2];
+        lines.set(mp, line);
+      } else if (l.startsWith('bestmove')) {
+        clearTimeout(to); listener = null;
+        const b = l.split(/\s+/)[1];
+        res({ lines: [...lines.values()].sort((a, c) => a.mp - c.mp), best: b && b !== '(none)' ? b : null });
+      }
+    };
+    if (multipv !== currentMultiPv) { send!(`setoption name MultiPV value ${multipv}`); currentMultiPv = multipv; }
+    send!('position fen ' + fen);
+    send!('go depth ' + depth);
+  });
+}
+
+/** Avalia uma posição. Os resultados de "cp" e "mate" vêm do ponto de vista de quem joga. */
+export function evaluate(fen: string, depth = 14, multipv = 1): Promise<EvalResult> {
+  const p = queue.then(() => waitReady()).then(() => run(fen, depth, multipv));
+  queue = p.catch(() => undefined);
+  return p;
+}
+
+export const SF_URL = 'https://cdn.jsdelivr.net/npm/stockfish@10.0.2/src/stockfish.asm.js';

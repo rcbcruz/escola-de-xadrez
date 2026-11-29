@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Escola de xadrez",
+    "slug": "escola-de-xadrez",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "br.rcbcruz.escoladexadrez"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "Escola de xadrez",
+      "shortName": "Xadrez",
+      "themeColor": "#14152a",
+      "backgroundColor": "#14152a",
+      "lang": "pt-BR"
+    },
+    "plugins": [
+      "expo-font"
+    ],
+    "backgroundColor": "#14152a",
+    "experiments": {
+      "baseUrl": "/escola-de-xadrez"
+    }
+  }
+}
