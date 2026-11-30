@@ -13,7 +13,7 @@ import { LESSONS } from '../data/lessons';
 import { useNav } from '../nav';
 import { BotResult, useLog } from '../progress';
 import { useStore } from '../store';
-import { F, useTheme } from '../theme';
+import { F, useTheme, BRAND } from '../theme';
 import { Btn, Card, Row, Screen, Section, Segmented, T } from '../ui';
 
 export const LEVELS = [
@@ -29,7 +29,7 @@ type Feedback =
   | { k: 'judge'; j: Judgement; ply: number; paused: boolean }
   | { k: 'book'; text: string; ok: boolean; paused: boolean }
   | { k: 'info'; text: string };
-type Game = { sans: string[]; you: 'w' | 'b'; level: number; lessonId: string | null; coach: boolean; over: string | null; savedId?: string };
+type Game = { sans: string[]; you: 'w' | 'b'; level: number; lessonId: string | null; coach: boolean; over: string | null; savedId?: string; blunders?: number };
 
 function build(sans: string[]) { const c = new Chess(); const moves: Move[] = []; for (const s of sans) moves.push(c.move(s)); return { c, moves }; }
 
@@ -68,7 +68,8 @@ export default function PlayScreen() {
     const rec = sans.length >= 2 ? recFromPgn(cc.pgn(), 'bot', { id, endTime: Math.floor(Date.now() / 1000) }) : null;
     if (rec) addGames([rec]);
     const hist = getJSON<BotResult[]>('bot', []);
-    setJSON('bot', [...hist, { at: Date.now(), level: game.level, result, color: game.you }].slice(-300));
+    const blunders = Math.max(gRef.current?.blunders ?? 0, game.blunders ?? 0);
+    setJSON('bot', [...hist, { at: Date.now(), level: game.level, result, color: game.you, coach: game.coach, blunders, moves: Math.ceil(sans.length / 2) }].slice(-300));
     log({ botGames: 1 });
     return { ...game, over, savedId: rec ? id : undefined };
   };
@@ -139,6 +140,7 @@ export default function PlayScreen() {
     setBusy(null);
     if (!j) { botMove(ng, ns); return; }
     const paused = !j.good;
+    if (j.cls === 'blunder') { ng = { ...ng, blunders: (ng.blunders ?? 0) + 1 }; setG(ng); gRef.current = ng; }
     setFb({ k: 'judge', j, ply, paused });
     if (!paused) botMove(ng, ns);
   };
@@ -174,9 +176,9 @@ export default function PlayScreen() {
         <Section title="Nível do bot">
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {LEVELS.map(L => (
-              <Pressable key={L.n} onPress={() => setLevel(L.n)} style={{ minWidth: 104, flexGrow: 1, padding: 12, borderRadius: 12, backgroundColor: level === L.n ? t.primary : t.surf }}>
-                <Text style={{ fontFamily: F.bold, fontSize: 15, color: level === L.n ? '#fff' : t.ink }}>{L.name}</Text>
-                <Text style={{ fontFamily: F.body, fontSize: 13, color: level === L.n ? '#eafff6' : t.mute }}>{L.elo}</Text>
+              <Pressable key={L.n} onPress={() => setLevel(L.n)} style={{ flexBasis: '30%', flexGrow: 1, padding: 12, borderRadius: 12, backgroundColor: level === L.n ? t.primary : t.surf }}>
+                <Text style={{ fontFamily: F.bold, fontSize: 15, color: level === L.n ? t.primaryInk : t.ink }}>{L.name}</Text>
+                <Text style={{ fontFamily: F.body, fontSize: 13, color: level === L.n ? t.primaryInk : t.mute, opacity: level === L.n ? 0.75 : 1 }}>{L.elo}</Text>
               </Pressable>
             ))}
           </View>
@@ -209,7 +211,7 @@ export default function PlayScreen() {
   let badge = null as any;
   if (fb?.k === 'judge' && last && moves.length - 1 === fb.ply) badge = { square: last.to, cls: fb.j.cls };
   if (fb?.k === 'judge' && fb.paused && fb.j.before.best) { const b = fb.j.before.best; arrows.push({ from: b.slice(0, 2), to: b.slice(2, 4) }); }
-  if (fb?.k === 'judge' && fb.paused && fb.j.after.best) { const r = fb.j.after.best; arrows.push({ from: r.slice(0, 2), to: r.slice(2, 4), color: 'rgba(214,58,58,0.8)' }); }
+  if (fb?.k === 'judge' && fb.paused && fb.j.after.best) { const r = fb.j.after.best; arrows.push({ from: r.slice(0, 2), to: r.slice(2, 4), color: 'rgba(255,93,108,0.9)' }); }
   const yourTurn = !g.over && !busy && c.turn() === g.you && !(fb && 'paused' in fb && fb.paused);
 
   let coach: React.ReactNode;
@@ -246,7 +248,7 @@ export default function PlayScreen() {
   const strip = (who: 'you' | 'bot') => (
     <Row style={{ justifyContent: 'space-between', paddingVertical: 6, width: size }}>
       <Row gap={8}>
-        <View style={{ width: 22, height: 22, borderRadius: 5, backgroundColor: (who === 'you' ? g.you : g.you === 'w' ? 'b' : 'w') === 'w' ? '#f4f4fb' : '#403f56', borderWidth: 1, borderColor: t.line }} />
+        <View style={{ width: 22, height: 22, borderRadius: 5, backgroundColor: (who === 'you' ? g.you : g.you === 'w' ? 'b' : 'w') === 'w' ? BRAND.white : BRAND.black, borderWidth: 1, borderColor: t.line }} />
         <T v="label">{who === 'you' ? (settings.user || 'Você') : `Bot ${lv.name} (${lv.elo})`}</T>
       </Row>
       {who === 'bot' && busy?.startsWith('O bot') ? <T v="small" muted>pensando…</T> : null}

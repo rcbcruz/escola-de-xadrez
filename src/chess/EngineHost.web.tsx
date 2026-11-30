@@ -1,6 +1,6 @@
 /* Web (computador e app da Tela de Início): o Stockfish roda num Web Worker. */
 import { useEffect } from 'react';
-import { SF19_JS, SF19_WASM, SF_URL, onEngineLine, setTransport, setEngineFailed } from './engine';
+import { SF19_JS, SF19_WASM, SF_URL, onEngineLine, setRestart, setTransport, setEngineFailed } from './engine';
 
 function boot(js: string, hash: string, timeoutMs: number): Promise<Worker> {
   return new Promise((res, rej) => {
@@ -16,13 +16,17 @@ function boot(js: string, hash: string, timeoutMs: number): Promise<Worker> {
 export default function EngineHost() {
   useEffect(() => {
     let w: Worker | null = null; let alive = true;
-    (async () => {
+    const start = async () => {
       try { w = await boot(SF19_JS, '#' + encodeURIComponent(SF19_WASM), 20000); }
       catch { try { w = await boot(SF_URL, '', 20000); } catch { if (alive) setEngineFailed(); return; } }
       if (!alive) { w.terminate(); return; }
-      w.onmessage = e => onEngineLine(String(e.data));
-      setTransport(cmd => w!.postMessage(cmd));
-    })();
+      const mine = w;
+      mine.onmessage = e => onEngineLine(String(e.data));
+      mine.onerror = () => { if (alive && w === mine) { w = null; mine.terminate(); start(); } };
+      setTransport(cmd => mine.postMessage(cmd));
+    };
+    setRestart(() => { try { w?.terminate(); } catch {} w = null; start(); });
+    start();
     return () => { alive = false; w?.terminate(); };
   }, []);
   return null;

@@ -11,7 +11,7 @@ import EvalGraph from '../components/EvalGraph';
 import { useNav } from '../nav';
 import { useLog } from '../progress';
 import { useStore } from '../store';
-import { CLS, CLS_ORDER, Cls, F, useTheme } from '../theme';
+import { CLS, CLS_ORDER, Cls, F, useTheme, BRAND } from '../theme';
 import { Btn, Card, Header, Progress, Row, Screen, T } from '../ui';
 
 function phaseIcon(a: number | null): Cls | null {
@@ -68,8 +68,8 @@ export default function SummaryScreen({ id }: { id: string }) {
       <Card style={{ flexDirection: 'row', gap: 10 }}>
         {players.map(p => (
           <View key={p.s} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-            <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: p.s === 'w' ? '#f4f4fb' : '#403f56', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.line }}>
-              <Text style={{ fontFamily: F.bold, fontSize: 18, color: p.s === 'w' ? '#1a1c3a' : '#f4f4fb' }}>{p.name.slice(0, 1).toUpperCase()}</Text>
+            <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: p.s === 'w' ? BRAND.white : BRAND.black, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.line }}>
+              <Text style={{ fontFamily: F.bold, fontSize: 18, color: p.s === 'w' ? BRAND.navy : BRAND.white }}>{p.name.slice(0, 1).toUpperCase()}</Text>
             </View>
             <T v="label" numberOfLines={1}>{p.name}{side === p.s ? ' (você)' : ''}</T>
             {p.elo ? <T v="small" muted>{p.elo}</T> : null}

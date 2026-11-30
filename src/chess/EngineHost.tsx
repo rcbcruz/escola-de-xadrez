@@ -1,7 +1,7 @@
 /* iOS / Android: o Stockfish roda dentro de uma WebView invisível. */
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { WebView } from 'react-native-webview';
-import { SF19_JS, SF19_WASM, SF_URL, onEngineLine, setTransport, setEngineFailed } from './engine';
+import { SF19_JS, SF19_WASM, SF_URL, onEngineLine, setRestart, setTransport, setEngineFailed } from './engine';
 
 const HTML = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script>
 var SF19=${JSON.stringify(SF19_JS)}, WASM=${JSON.stringify(SF19_WASM)}, SF10=${JSON.stringify(SF_URL)};
@@ -27,8 +27,11 @@ const WV: any = WebView;
 
 export default function EngineHost() {
   const ref = useRef<any>(null);
+  const [gen, setGen] = useState(0);
+  useEffect(() => { setRestart(() => setGen(g => g + 1)); }, []);
   return (
     <WV
+      key={gen}
       ref={ref}
       style={{ width: 1, height: 1, position: 'absolute', opacity: 0 }}
       originWhitelist={['*']}

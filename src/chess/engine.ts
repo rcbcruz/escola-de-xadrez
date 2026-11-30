@@ -27,6 +27,15 @@ export function setTransport(fn: (cmd: string) => void) {
   const w = readyWaiters; readyWaiters = []; w.forEach(f => f());
 }
 export function setEngineFailed() { failed = true; setState('failed'); }
+
+/** O EngineHost registra como recriar o motor; usado quando ele trava ou some. */
+let restartFn: (() => void) | null = null;
+export function setRestart(fn: () => void) { restartFn = fn; }
+function restart() {
+  if (!restartFn) return;
+  send = null; listener = null; failed = false; setState('loading');
+  restartFn();
+}
 export function onEngineLine(l: string) { if (listener) listener(l); }
 
 function waitReady(): Promise<void> {
@@ -41,7 +50,7 @@ function waitReady(): Promise<void> {
 function run(fen: string, depth: number, multipv: number, skill: number): Promise<EvalResult> {
   return new Promise((res, rej) => {
     const lines = new Map<number, Line>();
-    const to = setTimeout(() => { listener = null; rej(new Error('tempo esgotado')); }, 120000);
+    const to = setTimeout(() => { listener = null; rej(new Error('tempo esgotado')); restart(); }, 60000);
     listener = (l: string) => {
       if (l.startsWith('info') && l.includes(' pv ') && l.includes(' score ') && !/ (lower|upper)bound/.test(l)) {
         const d = +(l.match(/ depth (\d+)/)?.[1] ?? 0);

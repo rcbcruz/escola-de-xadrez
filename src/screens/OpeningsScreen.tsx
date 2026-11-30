@@ -48,7 +48,7 @@ export default function OpeningsScreen() {
               return (
                 <ListItem key={l.id} first={i === 0} title={l.nome}
                   sub={`${l.estilo}${pf ? `. Nas suas partidas: ${Math.round((pf.pts / pf.n) * 100)}% em ${pf.n} jogo${pf.n > 1 ? 's' : ''}` : ''}`}
-                  right={pr?.ok ? <Pill text="Dominada" bg={t.primary} fg="#fff" /> : pr?.n ? <Pill text="Em treino" bg={t.surf2} fg={t.ink} /> : null}
+                  right={pr?.ok ? <Pill text="Dominada" bg={t.primary} fg={t.primaryInk} /> : pr?.n ? <Pill text="Em treino" bg={t.surf2} fg={t.ink} /> : null}
                   onPress={() => nav.push({ name: 'lesson', id: l.id })} />
               );
             })}
@@ -58,7 +58,7 @@ export default function OpeningsScreen() {
       <Section title="Princípios de abertura">
         <Card style={{ gap: 8 }}>
           {['Ocupe ou controle o centro.', 'Desenvolva cavalos e bispos antes de mexer de novo na mesma peça.', 'Roque cedo: rei seguro primeiro, ataque depois.', 'Não saia com a dama cedo.', 'Conecte as torres e leve-as às colunas abertas.', 'Antes de pegar um peão de graça, veja o que o adversário ganha.', 'Entenda o plano: se o adversário sair da linha, os princípios guiam você.'].map((s, i) => (
-            <Row key={i} gap={10} style={{ alignItems: 'flex-start' }}><T v="label" color={t.primary} style={{ width: 16 }}>{i + 1}</T><T style={{ flex: 1 }}>{s}</T></Row>
+            <Row key={i} gap={10} style={{ alignItems: 'flex-start' }}><T v="label" color={t.accent} style={{ width: 16 }}>{i + 1}</T><T style={{ flex: 1 }}>{s}</T></Row>
           ))}
         </Card>
       </Section>

@@ -103,7 +103,7 @@ export default function TestScreen({ lessonId = null }: { lessonId?: string | nu
     );
   }
   const showFen = state.k === 'answered' && !state.ok ? ln.fens[q.k] : state.k === 'answered' ? state.fen : ln.fens[q.k];
-  const arrows = state.k === 'answered' && !state.ok ? [{ from: exp.from, to: exp.to }, { from: state.last.from, to: state.last.to, color: 'rgba(214,58,58,0.8)' }] : [];
+  const arrows = state.k === 'answered' && !state.ok ? [{ from: exp.from, to: exp.to }, { from: state.last.from, to: state.last.to, color: 'rgba(255,93,108,0.9)' }] : [];
   const board = (
     <View style={{ alignSelf: 'center', borderRadius: 8, overflow: 'hidden' }}>
       <Board fen={showFen} size={size} flip={q.L.cor === 'b'} last={state.k === 'answered' && state.ok ? state.last : q.k ? ln.moves[q.k - 1] : null}

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Escola de xadrez",
+    "name": "rcpolgar",
     "slug": "escola-de-xadrez",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -12,27 +12,30 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#ffd25e",
+        "foregroundImage": "./assets/adaptive-icon.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "favicon": "./assets/favicon.png",
-      "name": "Escola de xadrez",
-      "shortName": "Xadrez",
-      "themeColor": "#14152a",
-      "backgroundColor": "#14152a",
+      "name": "rcpolgar",
+      "shortName": "rcpolgar",
+      "themeColor": "#121a2b",
+      "backgroundColor": "#121a2b",
       "lang": "pt-BR"
     },
     "plugins": [
       "expo-font"
     ],
-    "backgroundColor": "#14152a",
+    "backgroundColor": "#121a2b",
     "experiments": {
       "baseUrl": "/escola-de-xadrez"
+    },
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#121a2b"
     }
   }
 }

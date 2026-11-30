@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { winPct } from '../chess/core';
 import { Review } from '../chess/review';
-import { CLS } from '../theme';
+import { CLS, BRAND } from '../theme';
 
 /** Gráfico da partida: área clara = brancas melhor. Pontos coloridos marcam erros e lances especiais. */
 export default function EvalGraph({ review, ply, onSeek, height = 110, side }: { review: Review; ply: number; onSeek?: (p: number) => void; height?: number; side?: 'w' | 'b' | null }) {
@@ -17,10 +17,10 @@ export default function EvalGraph({ review, ply, onSeek, height = 110, side }: {
     <Pressable onLayout={e => setW(e.nativeEvent.layout.width)} onPress={e => onSeek?.(Math.round((e.nativeEvent.locationX / Math.max(1, w)) * n))} style={{ height, borderRadius: 12, overflow: 'hidden' }} accessibilityLabel="Gráfico de avaliação da partida">
       {w > 0 ? (
         <Svg width={w} height={height}>
-          <Rect width={w} height={height} fill="#403f56" />
-          <Path d={`M0,${height} L${pts.join(' L')} L${w},${height}Z`} fill="#f4f4fb" />
-          <Line x1={0} x2={w} y1={height / 2} y2={height / 2} stroke="#7a7fc9" strokeDasharray="3 4" />
-          <Line x1={X(ply)} x2={X(ply)} y1={0} y2={height} stroke="#12b886" strokeWidth={2} />
+          <Rect width={w} height={height} fill={BRAND.black} />
+          <Path d={`M0,${height} L${pts.join(' L')} L${w},${height}Z`} fill={BRAND.white} />
+          <Line x1={0} x2={w} y1={height / 2} y2={height / 2} stroke="#50638f" strokeDasharray="3 4" />
+          <Line x1={X(ply)} x2={X(ply)} y1={0} y2={height} stroke="#ffd25e" strokeWidth={2} />
           {marks.map(m => <Circle key={m.ply} cx={X(m.ply + 1)} cy={Y(m.ply + 1)} r={4.5} fill={CLS[m.cls].color} stroke="#fff" strokeWidth={1.5} />)}
         </Svg>
       ) : <View />}

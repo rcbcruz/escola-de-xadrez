@@ -12,6 +12,12 @@ import { useStore } from '../store';
 import { CLS, Cls } from '../theme';
 import { Btn, Card, Row, T } from '../ui';
 
+/** Repetição espaçada: acertou de primeira, o erro volta mais tarde (1, 3, 7 dias); errou, volta amanhã. */
+export type SRec = { t: number; box: number };
+export const norm = (v: SRec | number | undefined): SRec | null => (v == null ? null : typeof v === 'number' ? { t: v, box: 1 } : v);
+const DAYS = [0, 1, 3, 7];
+export const isDue = (r: SRec | null, now: number) => !r || (r.box < 4 && now - r.t >= DAYS[r.box] * 864e5);
+
 export type Puzzle = { key: string; fen: string; before: PosEval; played: string; playedCls: Cls; color: 'w' | 'b'; ply: number; gameId: string };
 
 export function usePuzzles(): Puzzle[] {
@@ -40,15 +46,20 @@ type St =
 export default function Puzzles() {
   const nav = useNav(); const { getJSON, setJSON } = useStore(); const log = useLog();
   const list = usePuzzles();
-  const solved = getJSON<Record<string, number>>('solved', {});
-  const pending = list.filter(p => !solved[p.key]);
+  const solved = getJSON<Record<string, SRec | number>>('solved', {});
+  const now = Date.now();
+  const recOf = (k: string) => norm(solved[k]);
+  const pending = list.filter(p => isDue(recOf(p.key), now));
+  const fresh = pending.filter(p => !recOf(p.key)).length;
+  const mastered = list.filter(p => (recOf(p.key)?.box ?? 0) >= 4).length;
+  const [curKey, setCurKey] = useState<string | null>(null);
   const [idx, setIdx] = useState(0);
   const [st, setSt] = useState<St>({ k: 'solve', hint: 0, tries: 0 });
-  const pz = pending.length ? pending[idx % pending.length] : null;
+  const pz = (curKey ? list.find(p => p.key === curKey) : null) ?? pending[idx % Math.max(1, pending.length)] ?? null;
   const size = nav.wide ? Math.min(nav.height - 200, 540) : Math.min(nav.width - 16, 560);
 
-  if (!list.length) return <Card><T muted>Aqui aparecem as posições em que você errou nas suas partidas analisadas. Preencha seu usuário em Progresso → Ajustes e analise algumas partidas na aba Revisar para ganhar exercícios.</T></Card>;
-  if (!pz) return <Card style={{ gap: 10 }}><T v="strong">Você resolveu todos os {list.length} exercícios!</T><T muted>Analise mais partidas para ganhar exercícios novos, ou recomece os que já fez.</T><Btn kind="secondary" small title="Recomeçar exercícios" onPress={() => setJSON('solved', {})} /></Card>;
+  if (!list.length) return <Card><T muted>Aqui aparecem as posições em que você errou nas suas partidas analisadas. Busque suas partidas do chess.com na aba Revisar e analise algumas: cada erro seu vira um exercício aqui, e eles voltam em 1, 3 e 7 dias até você fixar.</T></Card>;
+  if (!pz) return <Card style={{ gap: 10 }}><T v="strong">Nada para revisar hoje.</T><T muted>{mastered} de {list.length} erros já estão fixados. Os outros voltam nos próximos dias (depois de 1, 3 e 7 dias). Analise mais partidas para ganhar exercícios novos.</T><Btn kind="secondary" small title="Treinar todos agora" onPress={() => setJSON('solved', {})} /></Card>;
 
   const best = pz.before.best!;
   const bestSan = pvSan(pz.fen, [best]).sans[0] ?? best;
@@ -64,13 +75,16 @@ export default function Puzzles() {
     log({ puzzles: 1, puzzlesOk: ok ? 1 : 0 });
     if (ok) {
       setSt({ k: 'solved', j, fen: j.move.after, last: j.move, san: j.move.san, tries });
-      setJSON('solved', { ...solved, [pz.key]: Date.now() });
+      const firstTry = tries === 1 && st.hint === 0;
+      setJSON('solved', { ...solved, [pz.key]: { t: Date.now(), box: firstTry ? (recOf(pz.key)?.box ?? 0) + 1 : 1 } });
+      setCurKey(pz.key);
     } else setSt({ k: 'wrong', j, hint: st.hint, tries });
   };
-  const next = () => { setIdx(i => i + 1); setSt({ k: 'solve', hint: 0, tries: 0 }); };
+  const next = () => { const nx = pending.find(p => p.key !== pz.key); setCurKey(nx ? nx.key : null); setIdx(i => i + 1); setSt({ k: 'solve', hint: 0, tries: 0 }); };
   const showSolution = () => {
     const line = pvSan(pz.fen, pz.before.pv, 6);
     setSt({ k: 'solved', j: null, fen: line.fens[0], last: line.moves[0], san: line.sans[0], tries: (st as any).tries ?? 0 });
+    setCurKey(pz.key); setJSON('solved', { ...solved, [pz.key]: { t: Date.now(), box: 1 } });
   };
 
   // Tabuleiro
@@ -82,7 +96,7 @@ export default function Puzzles() {
     if (st.hint >= 2) arrows = [{ from: best.slice(0, 2), to: best.slice(2, 4) }];
   } else if (st.k === 'wrong') {
     fen = st.j.move.after; last = st.j.move; badge = { square: st.j.move.to, cls: st.j.cls };
-    const r = st.j.after.best; if (r) arrows = [{ from: r.slice(0, 2), to: r.slice(2, 4), color: 'rgba(214,58,58,0.85)' }];
+    const r = st.j.after.best; if (r) arrows = [{ from: r.slice(0, 2), to: r.slice(2, 4), color: 'rgba(255,93,108,0.9)' }];
   } else if (st.k === 'solved') {
     fen = st.fen; last = st.last; badge = { square: st.last.to, cls: st.j?.cls === 'great' ? 'great' : 'best' };
   }
@@ -131,7 +145,7 @@ export default function Puzzles() {
       </View>
       <View style={{ flex: 1, gap: 10 }}>
         {coach}
-        <T v="small" muted style={{ paddingHorizontal: 4 }}>{pending.length} exercício{pending.length > 1 ? 's' : ''} pendente{pending.length > 1 ? 's' : ''} de {list.length}. Vez das {sideName}.</T>
+        <T v="small" muted style={{ paddingHorizontal: 4 }}>Para hoje: {pending.length} ({fresh} novo{fresh === 1 ? '' : 's'}, {pending.length - fresh} para revisar). Fixados: {mastered} de {list.length}. Vez das {sideName}.</T>
         {st.k === 'solve' ? <Btn small kind="ghost" title="Pular este" onPress={next} style={{ alignSelf: 'flex-start' }} /> : null}
       </View>
     </View>

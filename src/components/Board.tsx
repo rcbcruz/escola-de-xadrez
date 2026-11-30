@@ -59,7 +59,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
     const light = (f + r) % 2 === 0;
     squares.push(<Rect key={sq} x={x} y={y} width={1} height={1} fill={light ? t.boardLight : t.boardDark} />);
     if (last && (last.from === sq || last.to === sq)) squares.push(<Rect key={'l' + sq} x={x} y={y} width={1} height={1} fill={t.lastMove} />);
-    if (highlight.includes(sq)) squares.push(<Rect key={'h' + sq} x={x} y={y} width={1} height={1} fill="rgba(79,134,198,0.55)" />);
+    if (highlight.includes(sq)) squares.push(<Rect key={'h' + sq} x={x} y={y} width={1} height={1} fill="rgba(132,169,255,0.55)" />);
     if (sel === sq) squares.push(<Rect key={'s' + sq} x={x} y={y} width={1} height={1} fill={t.selected} />);
     if (checkSq === sq) squares.push(<Circle key={'c' + sq} cx={x + 0.5} cy={y + 0.5} r={0.5} fill={t.check} />);
     const p = board[r][f];
@@ -77,15 +77,15 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
   targets.forEach(sq => {
     const { x, y } = pos(sq); const occupied = !!chess.get(sq as any);
     overlay.push(occupied
-      ? <Circle key={'t' + sq} cx={x + 0.5} cy={y + 0.5} r={0.45} stroke="rgba(20,21,42,0.35)" strokeWidth={0.08} fill="none" />
-      : <Circle key={'t' + sq} cx={x + 0.5} cy={y + 0.5} r={0.16} fill="rgba(20,21,42,0.3)" />);
+      ? <Circle key={'t' + sq} cx={x + 0.5} cy={y + 0.5} r={0.45} stroke="rgba(18,26,43,0.35)" strokeWidth={0.08} fill="none" />
+      : <Circle key={'t' + sq} cx={x + 0.5} cy={y + 0.5} r={0.16} fill="rgba(18,26,43,0.32)" />);
   });
   arrows.forEach((a, i) => {
     const A = pos(a.from), B = pos(a.to);
     const x1 = A.x + 0.5, y1 = A.y + 0.5, x2 = B.x + 0.5, y2 = B.y + 0.5;
     const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
     const hx = x2 - ux * 0.38, hy = y2 - uy * 0.38;
-    const col = a.color ?? 'rgba(18,184,134,0.85)';
+    const col = a.color ?? 'rgba(95,211,154,0.92)';
     overlay.push(<G key={'a' + i} opacity={0.9}>
       <Line x1={x1 + ux * 0.15} y1={y1 + uy * 0.15} x2={hx} y2={hy} stroke={col} strokeWidth={0.17} strokeLinecap="round" />
       <Polygon points={`${x2 - ux * 0.08},${y2 - uy * 0.08} ${hx - uy * 0.27},${hy + ux * 0.27} ${hx + uy * 0.27},${hy - ux * 0.27}`} fill={col} />

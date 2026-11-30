@@ -4,7 +4,7 @@ import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { F, useTheme } from '../theme';
 
 /** Gráfico de linha simples com rótulos de mínimo e máximo. */
-export default function LineChart({ values, height = 140, color = '#12b886', fmt = (v: number) => String(Math.round(v)) }: { values: number[]; height?: number; color?: string; fmt?: (v: number) => string }) {
+export default function LineChart({ values, height = 140, color = '#ffd25e', fmt = (v: number) => String(Math.round(v)) }: { values: number[]; height?: number; color?: string; fmt?: (v: number) => string }) {
   const t = useTheme(); const [w, setW] = useState(0);
   if (values.length < 2) return <View style={{ height: 40 }} />;
   const min = Math.min(...values), max = Math.max(...values), span = Math.max(1, max - min);

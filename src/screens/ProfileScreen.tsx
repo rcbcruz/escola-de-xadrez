@@ -47,7 +47,7 @@ export default function ProfileScreen() {
       <Section title="Sobre">
         <Card style={{ gap: 6 }}>
           <T v="small" muted>Análise com Stockfish 19 (GPL, via stockfish.js), rodando no seu aparelho. Partidas pela API pública do chess.com. Nomes de aberturas: lichess chess-openings (CC0). Peças cburnett de Colin M.L. Burnett (CC BY-SA 3.0).</T>
-          <T v="small" color={t.primary} onPress={() => Linking.openURL('https://github.com/rcbcruz/escola-de-xadrez')}>Código no GitHub</T>
+          <T v="small" color={t.accent} onPress={() => Linking.openURL('https://github.com/rcbcruz/escola-de-xadrez')}>Código no GitHub</T>
         </Card>
         <Btn kind="danger" small title={confirm ? 'Toque de novo para apagar' : 'Apagar partidas e análises'} onPress={() => { if (confirm) { removeAll(); setConfirm(false); } else setConfirm(true); }} />
       </Section>

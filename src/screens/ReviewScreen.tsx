@@ -14,7 +14,7 @@ import EvalBar from '../components/EvalBar';
 import EvalGraph from '../components/EvalGraph';
 import { useNav } from '../nav';
 import { useStore } from '../store';
-import { BAD, CLS, Cls, F, useTheme } from '../theme';
+import { BAD, CLS, Cls, F, useTheme, BRAND } from '../theme';
 import { Btn, Header, Row, T } from '../ui';
 
 type Mode = { k: 'normal' } | { k: 'best' } | { k: 'line'; idx: number } | { k: 'retry'; msg?: string; cls?: Cls | null; tries: number; solved?: boolean; fen?: string; last?: { from: string; to: string } };
@@ -122,7 +122,7 @@ export default function ReviewScreen({ id, ply: startPly = 0, onlyMine = false }
     return (
       <Row style={{ justifyContent: 'space-between', paddingVertical: 6, width: boardSize + barW + 6 }}>
         <Row gap={8}>
-          <View style={{ width: 22, height: 22, borderRadius: 5, backgroundColor: color === 'w' ? '#f4f4fb' : '#403f56', borderWidth: 1, borderColor: t.line }} />
+          <View style={{ width: 22, height: 22, borderRadius: 5, backgroundColor: color === 'w' ? BRAND.white : BRAND.black, borderWidth: 1, borderColor: t.line }} />
           <T v="label" numberOfLines={1}>{name}{elo ? ` (${elo})` : ''}{side === color ? ', você' : ''}</T>
         </Row>
         {clk ? <View style={{ backgroundColor: t.surf2, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ fontFamily: F.bold, fontSize: 14, color: t.ink, fontVariant: ['tabular-nums'] }}>{clk}</Text></View> : null}
@@ -201,7 +201,7 @@ export default function ReviewScreen({ id, ply: startPly = 0, onlyMine = false }
       <Row gap={8}>
         {([['first', 'first'], ['prev', -1], ['next', 1], ['last', 'last']] as const).map(([ic, d]) => (
           <Pressable key={ic} accessibilityLabel={ic} onPress={() => go(d as any)} style={({ pressed }) => ({ flex: 1, height: 48, borderRadius: 12, backgroundColor: ic === 'next' ? t.primary : t.surf2, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
-            <NavIcon d={ICONS[ic]} color={ic === 'next' ? '#fff' : t.ink} />
+            <NavIcon d={ICONS[ic]} color={ic === 'next' ? t.primaryInk : t.ink} />
           </Pressable>
         ))}
         <Pressable accessibilityLabel="Virar tabuleiro" onPress={() => setFlip(f => !f)} style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: t.surf2, alignItems: 'center', justifyContent: 'center' }}><NavIcon d={ICONS.flip} color={t.ink} /></Pressable>

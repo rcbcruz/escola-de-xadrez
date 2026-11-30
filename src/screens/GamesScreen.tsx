@@ -9,9 +9,9 @@ import { Btn, Card, ListItem, Pill, Row, Screen, Section, Segmented, T } from '.
 
 export function ResultPill({ rec, user }: { rec: GameRec; user: string }) {
   const r = resultFor(rec, sideOf(rec, user));
-  if (!r) return <Pill text={rec.result} bg="#2a2d52" fg="#eef0ff" />;
-  const map = { win: ['Vitória', '#12b886'], loss: ['Derrota', '#d63a3a'], draw: ['Empate', '#8a8fb5'] } as const;
-  return <Pill text={map[r][0]} bg={map[r][1]} fg="#fff" />;
+  if (!r) return <Pill text={rec.result} bg="#263552" fg="#e9eef7" />;
+  const map = { win: ['Vitória', '#5fd39a', '#0b1120'], loss: ['Derrota', '#ff5d6c', '#0b1120'], draw: ['Empate', '#93a1ba', '#0b1120'] } as const;
+  return <Pill text={map[r][0]} bg={map[r][1]} fg={map[r][2]} />;
 }
 
 export function GameRow({ rec, first }: { rec: GameRec; first?: boolean }) {

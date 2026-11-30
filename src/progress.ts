@@ -2,10 +2,10 @@ import { useCallback } from 'react';
 import { useStore } from './store';
 
 /** Contadores de estudo por dia (chave AAAA-MM-DD, horário local). */
-export type DayLog = { puzzles?: number; puzzlesOk?: number; tests?: number; testQ?: number; testOk?: number; lessons?: number; botGames?: number; reviews?: number };
+export type DayLog = { puzzles?: number; puzzlesOk?: number; tactics?: number; tacticsOk?: number; tests?: number; testQ?: number; testOk?: number; lessons?: number; botGames?: number; reviews?: number; endgames?: number; endgamesWon?: number };
 export type Activity = Record<string, DayLog>;
 export type TestResult = { at: number; lessonId: string | null; score: number; total: number };
-export type BotResult = { at: number; level: number; result: 'win' | 'loss' | 'draw'; color: 'w' | 'b' };
+export type BotResult = { at: number; level: number; result: 'win' | 'loss' | 'draw'; color: 'w' | 'b'; coach?: boolean; blunders?: number; moves?: number };
 
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -21,7 +21,7 @@ export function useLog() {
 
 export function dayTotal(d?: DayLog) {
   if (!d) return 0;
-  return (d.puzzles || 0) + (d.testQ || 0) + (d.lessons || 0) * 3 + (d.botGames || 0) * 3 + (d.reviews || 0) * 3;
+  return (d.puzzles || 0) + (d.tactics || 0) + (d.testQ || 0) + (d.lessons || 0) * 3 + (d.botGames || 0) * 3 + (d.reviews || 0) * 3 + (d.endgames || 0) * 2;
 }
 
 /** Dias seguidos com estudo, contando hoje (ou ontem, se hoje ainda não teve). */

@@ -1,31 +1,35 @@
 import { createContext, useContext } from 'react';
 
+/** Identidade rcpolgar: irmã do pcpolgar (azul-marinho + amarelo "polegar", Archivo largo). */
 export type Theme = {
   dark: boolean;
   bg: string; surf: string; surf2: string; line: string; ink: string; mute: string;
-  primary: string; primaryInk: string; warn: string;
+  accent: string; primary: string; primaryInk: string; primaryEdge: string; warn: string; ok: string; info: string; alert: string;
   boardLight: string; boardDark: string; lastMove: string; selected: string; check: string;
 };
 
+export const BRAND = { navy: '#121a2b', yellow: '#ffd25e', white: '#eef2f8', black: '#0b1120', best: 'rgba(95,211,154,0.92)', refute: 'rgba(255,93,108,0.9)', hint: 'rgba(132,169,255,0.55)' };
+
 const shared = {
-  primary: '#12b886', primaryInk: '#ffffff', warn: '#ff6b5e',
-  boardLight: '#e4e5f6', boardDark: '#7a7fc9',
-  lastMove: 'rgba(255,205,70,0.55)', selected: 'rgba(18,184,134,0.55)', check: 'rgba(255,90,78,0.75)',
+  primary: '#ffd25e', primaryInk: '#121a2b', primaryEdge: '#d4a63a', warn: '#ff5d6c', ok: '#5fd39a', info: '#84a9ff', alert: '#ff8a4c',
+  boardLight: '#efe3c2', boardDark: '#50638f',
+  lastMove: 'rgba(255,196,40,0.62)', selected: 'rgba(132,169,255,0.6)', check: 'rgba(255,93,108,0.8)',
 };
 
-export const DARK: Theme = { dark: true, bg: '#14152a', surf: '#1f2140', surf2: '#2a2d52', line: '#34385f', ink: '#eef0ff', mute: '#a4a8cf', ...shared };
-export const LIGHT: Theme = { dark: false, bg: '#f4f4fa', surf: '#ffffff', surf2: '#ebebf5', line: '#e0e0ee', ink: '#1a1c3a', mute: '#63678a', ...shared };
+export const DARK: Theme = { dark: true, bg: '#121a2b', surf: '#172238', surf2: '#1c2943', line: '#263552', ink: '#e9eef7', mute: '#93a1ba', accent: '#ffd25e', ...shared };
+export const LIGHT: Theme = { dark: false, bg: '#eef1f6', surf: '#ffffff', surf2: '#e3e8f0', line: '#d5dce7', ink: '#121a2b', mute: '#5b6a85', accent: '#9a6b00', ...shared };
 
 export const ThemeCtx = createContext<Theme>(DARK);
 export const useTheme = () => useContext(ThemeCtx);
 
 export const F = {
-  display: 'Unbounded_700Bold',
-  displayMed: 'Unbounded_500Medium',
-  body: 'SchibstedGrotesk_400Regular',
-  med: 'SchibstedGrotesk_500Medium',
-  semi: 'SchibstedGrotesk_600SemiBold',
-  bold: 'SchibstedGrotesk_700Bold',
+  display: 'ArchivoX-Bold',
+  displayMed: 'ArchivoX-SemiBold',
+  black: 'ArchivoX-Black',
+  body: 'Archivo_400Regular',
+  med: 'Archivo_500Medium',
+  semi: 'Archivo_600SemiBold',
+  bold: 'Archivo_700Bold',
 };
 
 /* Classificação de lances, no espírito do Game Review do chess.com */

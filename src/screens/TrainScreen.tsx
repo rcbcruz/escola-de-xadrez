@@ -12,7 +12,9 @@ import { useNav } from '../nav';
 import { useStore } from '../store';
 import { CLS, F, useTheme } from '../theme';
 import { Btn, Card, Row, Screen, Section, Segmented, T } from '../ui';
+import { EndgameList } from './EndgameScreen';
 import Puzzles from './PuzzlesScreen';
+import Tactics from './TacticsScreen';
 
 function Quiz() {
   const t = useTheme(); const nav = useNav(); const { getJSON, setJSON } = useStore();
@@ -30,8 +32,8 @@ function Quiz() {
         <T v="small" muted>{ln.sans.slice(0, q.k).map((s, i) => (i % 2 ? '' : `${i / 2 + 1}.`) + pt(s)).join(' ')}</T>
         {q.opts.map(o => {
           const right = pick && o.id === q.L.id, wrong = pick === o.id && o.id !== q.L.id;
-          return <Pressable key={o.id} onPress={() => choose(o.id)} style={{ minHeight: 52, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: right ? t.primary : wrong ? '#d63a3a' : t.surf }}>
-            <Text style={{ fontFamily: F.semi, fontSize: 16, color: right || wrong ? '#fff' : t.ink }}>{o.nome}</Text></Pressable>;
+          return <Pressable key={o.id} onPress={() => choose(o.id)} style={{ minHeight: 52, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: right ? t.ok : wrong ? t.warn : t.surf }}>
+            <Text style={{ fontFamily: F.semi, fontSize: 16, color: right || wrong ? '#0b1120' : t.ink }}>{o.nome}</Text></Pressable>;
         })}
         <T v="small" muted>{score.n ? `${score.ok} acerto${score.ok === 1 ? '' : 's'} em ${score.n}` : 'Escolha o nome da abertura.'}</T>
         {pick ? <Row gap={8}><Btn small title="Próxima posição" onPress={() => { setQ(make()); setPick(null); }} /><Btn small kind="ghost" title="Abrir a lição" onPress={() => nav.push({ name: 'lesson', id: q.L.id })} /></Row> : null}
@@ -42,13 +44,13 @@ function Quiz() {
 
 export default function TrainScreen() {
   const nav = useNav();
-  const [tab, setTab] = useState<'erros' | 'quiz'>('erros');
+  const tab = nav.sub ?? 'taticas';
   return (
     <Screen maxWidth={1000}>
       <T v="title" style={{ marginTop: 8 }}>Treinar</T>
-      <Segmented value={tab} onChange={setTab} options={[{ key: 'erros', label: 'Meus erros' }, { key: 'quiz', label: 'Quiz de aberturas' }]} />
+      <Segmented value={tab} onChange={nav.setSub} options={[{ key: 'taticas', label: 'Táticas' }, { key: 'erros', label: 'Meus erros' }, { key: 'finais', label: 'Finais' }, { key: 'quiz', label: 'Quiz' }]} />
       {tab === 'quiz' ? <Btn kind="secondary" title="Fazer teste de aberturas (10 perguntas)" onPress={() => nav.push({ name: 'test' })} /> : null}
-      {tab === 'erros' ? <Puzzles /> : <Quiz />}
+      {tab === 'taticas' ? <Tactics /> : tab === 'erros' ? <Puzzles /> : tab === 'finais' ? <EndgameList /> : <Quiz />}
     </Screen>
   );
 }

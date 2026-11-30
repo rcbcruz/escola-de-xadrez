@@ -27,7 +27,7 @@ export function Btn({ title, onPress, kind = 'primary', disabled, icon, style, s
   const fg = kind === 'primary' ? t.primaryInk : kind === 'danger' ? t.warn : t.ink;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled || loading}
-      style={({ pressed }) => [{ minHeight: small ? 40 : 50, paddingHorizontal: small ? 14 : 18, borderRadius: 12, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, opacity: disabled ? 0.45 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }, kind === 'primary' && { shadowColor: '#0d8f68', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0, elevation: 0, borderBottomWidth: 3, borderBottomColor: '#0e9b71' }, style]}>
+      style={({ pressed }) => [{ minHeight: small ? 40 : 50, paddingHorizontal: small ? 14 : 18, borderRadius: 12, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, opacity: disabled ? 0.45 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }, kind === 'primary' && { borderBottomWidth: 3, borderBottomColor: t.primaryEdge }, style]}>
       {loading ? <ActivityIndicator color={fg} /> : icon}
       <Text style={{ fontFamily: F.bold, fontSize: small ? 15 : 17, color: fg }}>{title}</Text>
     </Pressable>
