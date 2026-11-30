@@ -8,9 +8,11 @@ import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import AutoSync from './src/autoSync';
 import EngineHost from './src/chess/EngineHost';
 import { Lockup } from './src/components/Logo';
 import { NavCtx, Route, TabKey, TrainSub } from './src/nav';
+import AtlasScreen from './src/screens/AtlasScreen';
 import EndgameScreen from './src/screens/EndgameScreen';
 import GamesScreen from './src/screens/GamesScreen';
 import LessonScreen from './src/screens/LessonScreen';
@@ -20,6 +22,7 @@ import PlayScreen from './src/screens/PlayScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import ProgressScreen from './src/screens/ProgressScreen';
 import ReviewScreen from './src/screens/ReviewScreen';
+import RushScreen from './src/screens/RushScreen';
 import SummaryScreen from './src/screens/SummaryScreen';
 import TestScreen from './src/screens/TestScreen';
 import TrainScreen from './src/screens/TrainScreen';
@@ -58,6 +61,8 @@ function Shell() {
   else if (top?.name === 'review') screen = <ReviewScreen key={top.id + (top.ply ?? '') + (top.onlyMine ? 'm' : '')} id={top.id} ply={top.ply} onlyMine={top.onlyMine} />;
   else if (top?.name === 'lesson') screen = <LessonScreen key={top.id + (top.ply ?? '')} id={top.id} mode={top.mode} ply={top.ply} />;
   else if (top?.name === 'test') screen = <TestScreen key={String(top.lessonId)} lessonId={top.lessonId ?? null} />;
+  else if (top?.name === 'atlas') screen = <AtlasScreen id={top.id} />;
+  else if (top?.name === 'rush') screen = <RushScreen />;
   else if (top?.name === 'endgame') screen = <EndgameScreen key={top.id} id={top.id} />;
   else if (top?.name === 'progress') screen = <ProgressScreen />;
   else if (top?.name === 'settings') screen = <ProfileScreen />;
@@ -79,6 +84,7 @@ function Shell() {
   return (
     <ThemeCtx.Provider value={theme}>
       <NavCtx.Provider value={nav}>
+        <AutoSync />
         <StatusBar style={theme.dark ? 'light' : 'dark'} />
         <EngineHost />
         <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: theme.bg, flexDirection: wide ? 'row' : 'column' }}>

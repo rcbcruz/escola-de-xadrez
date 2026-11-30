@@ -31,7 +31,7 @@ export default function SummaryScreen({ id }: { id: string }) {
   const [job, setJob] = useState(currentJob());
   useEffect(() => subscribe(setJob), []);
   const running = job && job.id === id && !job.done && !job.error;
-  const start = () => parsed && runAnalysis(parsed, settings.depth, a => { saveAnalysis(id, a); log({ reviews: 1 }); });
+  const start = () => parsed && runAnalysis(parsed, settings.depth, a => saveAnalysis(id, a));
   useEffect(() => { if (parsed && !an && !running) start(); }, [parsed]);
 
   if (!rec || !parsed) return <Screen><Header title="Partida" onBack={nav.pop} /><T>Não consegui ler esta partida.</T></Screen>;

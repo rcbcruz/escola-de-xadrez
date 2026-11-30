@@ -9,11 +9,13 @@ import { useNav } from '../nav';
 import { PlanState, THEMES, WEEKS, themeLabel } from '../plan';
 import { useLog } from '../progress';
 import { useStore } from '../store';
+import { recordTactic, useWeakThemes } from '../weak';
 import { BRAND, F, useTheme } from '../theme';
 import { Btn, Row, Segmented, T } from '../ui';
 
-type Pz = { id: string; rating: number; themes: string[]; fen: string; color: 'w' | 'b'; solution: string[]; last: Move | null; ply: number };
+export type Pz = { id: string; rating: number; themes: string[]; fen: string; color: 'w' | 'b'; solution: string[]; last: Move | null; ply: number };
 type Diff = 'easier' | 'normal' | 'harder';
+export type AnyDiff = 'easiest' | Diff | 'hardest';
 type St =
   | { k: 'loading' } | { k: 'error'; msg: string }
   | { k: 'solve'; fen: string; step: number; last: Move | null; hint: number; errors: number }
@@ -22,9 +24,9 @@ type St =
   | { k: 'done'; fen: string; last: Move | null; ok: boolean; errors: number; shown: boolean };
 
 const EXTRA: Record<string, string> = { crushing: 'vantagem decisiva', advantage: 'ganha vantagem', short: 'curto', long: 'longo', veryLong: 'muito longo', oneMove: 'um lance', middlegame: 'meio-jogo', master: 'partida de mestre', mate: 'mate', equality: 'salva o empate', kingsideAttack: 'ataque ao rei', exposedKing: 'rei exposto', rookEndgame: 'final de torres', pawnEndgame: 'final de peões', queenEndgame: 'final de damas', bishopEndgame: 'final de bispos', knightEndgame: 'final de cavalos', promotion: 'promoção', interference: 'interferência', intermezzo: 'lance intermediário', xRayAttack: 'raio X', zugzwang: 'zugzwang', capturingDefender: 'captura o defensor', clearance: 'liberação', doubleCheck: 'xeque duplo', smotheredMate: 'mate abafado', anastasiaMate: 'mate de Anastasia', arabianMate: 'mate árabe', hookMate: 'mate do gancho' };
-const themeName = (k: string) => themeLabel(k)?.toLowerCase() ?? EXTRA[k] ?? null;
+export const themeName = (k: string) => themeLabel(k)?.toLowerCase() ?? EXTRA[k] ?? null;
 
-async function fetchPuzzle(theme: string, diff: Diff): Promise<Pz> {
+export async function fetchPuzzle(theme: string, diff: AnyDiff): Promise<Pz> {
   const r = await fetch(`https://lichess.org/api/puzzle/next?angle=${encodeURIComponent(theme)}&difficulty=${diff}`, { headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error('lichess ' + r.status);
   const j = await r.json();
@@ -54,7 +56,10 @@ export default function Tactics() {
   const timer = useRef<any>(null);
   const size = nav.wide ? Math.min(nav.height - 230, 540) : Math.min(nav.width - 16, 560);
 
-  const pickTheme = () => (theme === 'semana' ? week.themes[Math.floor(Math.random() * week.themes.length)] : theme);
+  const weak = useWeakThemes();
+  const weakKeys = weak.slice(0, 3).map(w => w.key);
+  const pickFrom = (ks: string[]) => ks[Math.floor(Math.random() * ks.length)];
+  const pickTheme = () => (theme === 'semana' ? pickFrom(week.themes) : theme === 'fracos' ? pickFrom(weakKeys.length ? weakKeys : week.themes) : theme);
   const load = async (useNext = true) => {
     clearTimeout(timer.current);
     setSt({ k: 'loading' });
@@ -71,6 +76,7 @@ export default function Tactics() {
     setSt({ k: 'done', fen, last, ok, errors, shown });
     setSession(s => ({ n: s.n + 1, ok: s.ok + (ok ? 1 : 0) }));
     log({ tactics: 1, tacticsOk: ok ? 1 : 0 });
+    if (pz) setJSON('tacticStats', recordTactic(getJSON('tacticStats', {}), pz.themes, ok));
   };
 
   const onMove = async (m: { from: string; to: string; promotion?: string }) => {
@@ -162,12 +168,13 @@ export default function Tactics() {
   const controls = (
     <View style={{ gap: 10 }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-        {[{ key: 'semana', label: `Tema da semana ${plan?.week ?? 1}` }, ...THEMES].map(o => {
+        {[{ key: 'semana', label: `Tema da semana ${plan?.week ?? 1}` }, { key: 'fracos', label: 'Meus pontos fracos' }, ...THEMES].map(o => {
           const on = theme === o.key;
           return <Pressable key={o.key} onPress={() => setTheme(o.key)} style={{ paddingHorizontal: 12, minHeight: 38, justifyContent: 'center', borderRadius: 10, backgroundColor: on ? t.primary : t.surf }}>
             <Text style={{ fontFamily: F.semi, fontSize: 14, color: on ? t.primaryInk : t.ink }}>{o.label}</Text></Pressable>;
         })}
       </ScrollView>
+      {theme === 'fracos' ? <T v="small" muted>{weakKeys.length ? `Treinando o que você mais erra: ${weak.slice(0, 3).map(w => w.label.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' e $1')}.` : 'Ainda não sei seus pontos fracos. Por enquanto vão os temas da semana; conforme você resolve exercícios e analisa partidas, eu ajusto.'}</T> : null}
       <Segmented value={diff} onChange={setDiff} options={[{ key: 'easier', label: 'Fácil' }, { key: 'normal', label: 'Normal' }, { key: 'harder', label: 'Difícil' }]} />
     </View>
   );
@@ -177,8 +184,16 @@ export default function Tactics() {
       <T v="small" muted>Hoje nesta sessão: {session.ok}/{session.n} de primeira</T>
     </Row>
   );
+  const best = getJSON<number>('rushBest', 0);
   return (
     <View style={{ gap: 12 }}>
+      <Pressable onPress={() => nav.push({ name: 'rush' })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, backgroundColor: t.primary, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 })}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: F.display, fontSize: 17, color: t.primaryInk }}>Corrida de 3 minutos</Text>
+          <Text style={{ fontFamily: F.body, fontSize: 13, color: t.primaryInk }}>Resolva o máximo que conseguir. 3 erros e acaba.</Text>
+        </View>
+        <Text style={{ fontFamily: F.bold, fontSize: 14, color: t.primaryInk }}>{best ? `Recorde: ${best}` : 'Começar'}</Text>
+      </Pressable>
       {controls}
       <View style={{ gap: 12, flexDirection: nav.wide ? 'row' : 'column', alignItems: nav.wide ? 'flex-start' : 'stretch' }}>
         <View style={{ alignSelf: 'center', borderRadius: 8, overflow: 'hidden', opacity: st.k === 'loading' ? 0.55 : 1 }}>

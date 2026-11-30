@@ -9,6 +9,8 @@ export type Route =
   | { name: 'test'; lessonId?: string | null }
   | { name: 'endgame'; id: string }
   | { name: 'progress' }
+  | { name: 'atlas'; id?: string }
+  | { name: 'rush' }
   | { name: 'settings' };
 
 export type Nav = {

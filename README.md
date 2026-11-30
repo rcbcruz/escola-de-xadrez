@@ -8,40 +8,38 @@ App de xadrez para voltar a subir de rating: revisa suas partidas do chess.com c
 
 - **Plano:** plano de férias de 4 semanas (Tirar a ferrugem, Repertório, Finais e conversão, Competição). Cada dia tem missões que se marcam sozinhas pela atividade no app, e cada semana tem uma meta medida (capivaradas contra o bot, nota nos testes, finais conquistados, rating). Inclui a checklist antes de cada lance e o link para o guia do treinador.
 - **Treinar:**
-  - Táticas do Lichess por tema (peça pendurada, garfo, cravada, mates...) e dificuldade, com explicação do erro e seta da refutação.
+  - Táticas do Lichess por tema (peça pendurada, garfo, cravada, mates...) e dificuldade, com explicação do erro e seta da refutação. Opção "Meus pontos fracos" puxa os temas em que você mais erra (nas táticas e nas suas partidas).
+  - Corrida de 3 minutos: o máximo de exercícios com 3 vidas, com recorde.
   - Meus erros: posições das suas partidas com repetição espaçada (voltam em 1, 3 e 7 dias até fixar).
   - Finais essenciais (mate com dama e com torre, oposição, regra do quadrado, Lucena, Philidor) jogados contra o Stockfish na força máxima.
   - Quiz de aberturas.
 - **Tabuleiro:** mova tocando na peça e no destino ou arrastando. Contra o bot e nos finais dá para deixar um pré-lance na vez do adversário (desligável em Ajustes).
-- **Jogar:** partidas contra o Stockfish em 6 níveis (≈ 800 a 2400+), com o treinador comentando cada lance, dica, voltar lance e opção de começar por uma abertura estudada. Conta as capivaradas da partida.
-- **Revisar:** busca suas partidas do chess.com pelo usuário (ou cole um PGN). O Stockfish analisa no aparelho e classifica cada lance como no Game Review (Brilhante, Ótimo, Melhor, Excelente, Bom, Livro, Imprecisão, Erro, Chance perdida, Capivarada), com explicação automática.
-- **Aberturas:** 9 lições com prática, armadilhas e testes com nota.
+- **Jogar:** partidas contra o Stockfish em 6 níveis (≈ 800 a 2400+), com o treinador comentando cada lance, dica, voltar lance e opção de começar por uma abertura estudada. Conta as capivaradas da partida. No modo Desafio, o treinador não entrega a resposta nos seus erros: você volta o lance e procura.
+- **Revisar:** busca suas partidas do chess.com pelo usuário (ou cole um PGN) e, com o usuário preenchido, busca e analisa sozinho as partidas novas em segundo plano. No modo desafio, nos seus erros você procura o lance antes de ver a explicação. O Stockfish analisa no aparelho e classifica cada lance como no Game Review (Brilhante, Ótimo, Melhor, Excelente, Bom, Livro, Imprecisão, Erro, Chance perdida, Capivarada), com explicação automática.
+- **Aberturas:** 9 lições com prática, armadilhas e testes com nota, e um atlas com o básico de 40 aberturas (lances, ideia, plano, armadilha), com filtro de agressivas e gambitos e uma indicação de repertório para quem gosta de atacar.
 - **Progresso:** sequência de estudo, rating e precisão, táticas, finais, erros fixados, onde você perde pontos e quanto dos seus erros graves acontece com menos de 1 minuto no relógio.
 
-## Como usar no iPhone
+## Instalar como app
 
-### Opção 1: pelo Expo Go (app nativo, sem App Store)
+A versão web é um app instalável que funciona sem internet: o service worker guarda o app e o Stockfish no aparelho. Só a busca de partidas do chess.com e as táticas do Lichess precisam de conexão.
 
-1. No iPhone, instale o **Expo Go** pela App Store (é grátis).
-2. No computador, instale o [Node.js](https://nodejs.org) (versão LTS).
-3. No terminal do computador:
+- **iPhone:** abra https://rcbcruz.github.io/escola-de-xadrez/ no Safari, toque em Compartilhar e em **Adicionar à Tela de Início**.
+- **Computador (Chrome ou Edge):** abra o site e clique no ícone de instalar na barra de endereço (ou no botão "Instalar agora" do app). O rcpolgar ganha ícone na área de trabalho e no menu Iniciar e abre numa janela própria.
+- **Levar o progresso de um aparelho para outro:** Ajustes, Salvar backup; no outro aparelho, Ajustes, Restaurar backup.
+
+### Pelo Expo Go (app nativo, sem App Store)
+
+1. No iPhone, instale o **Expo Go** pela App Store.
+2. No computador, com o [Node.js](https://nodejs.org) instalado:
    ```bash
    git clone https://github.com/rcbcruz/escola-de-xadrez.git
    cd escola-de-xadrez
    npm install
    npx expo start
    ```
-4. Aponte a câmera do iPhone para o QR code que aparece no terminal. O app abre dentro do Expo Go.
+3. Aponte a câmera do iPhone para o QR code. Os dois precisam estar na mesma rede Wi-Fi (ou use `npx expo start --tunnel`).
 
-O iPhone e o computador precisam estar na mesma rede Wi-Fi. Se não estiverem, use `npx expo start --tunnel`.
-
-### Opção 2: pela versão web
-
-Abra https://rcbcruz.github.io/escola-de-xadrez/ no Safari e toque em **Compartilhar → Adicionar à Tela de Início**.
-
-### Instalar de forma permanente, como app próprio
-
-Fora da App Store, isso exige um Mac com Xcode (`npx expo run:ios --device`; com Apple ID gratuito, a assinatura vale 7 dias) ou uma conta Apple Developer (US$ 99/ano) com `eas build`.
+Fora da App Store, um app nativo permanente exige um Mac com Xcode (com Apple ID gratuito a assinatura vale 7 dias) ou uma conta Apple Developer (US$ 99/ano) com `eas build`.
 
 ## Desenvolvimento
 
@@ -63,11 +61,14 @@ A cada push na branch `main`, o GitHub Actions publica a versão web no GitHub P
 - `src/data/lessons.ts`: conteúdo das lições de abertura. `src/data/endgames.ts`: posições dos finais (conferidas com o motor).
 - `src/plan.ts`: semanas, missões e metas do plano; temas de tática do Lichess.
 - `src/progress.ts`: atividade diária (táticas, finais, revisões, partidas contra o bot).
+- `src/autoSync.tsx`: busca e análise automática das partidas novas. `src/weak.ts`: pontos fracos. `src/backup.ts`: backup em arquivo.
+- `src/data/atlas.ts`: atlas de aberturas (conferido por `npx tsx scripts/atlas-test.ts`).
+- `scripts/pwa.mjs`: manifest e service worker (lista de arquivos gerada no build). O Stockfish fica em `public/engine/` (GPL-3.0, ver COPYING.txt).
 - `src/screens/`: telas. `src/components/`: tabuleiro, barra de avaliação, ícones, logo (`Logo.tsx`) e balão do treinador.
 
 ## Créditos
 
-- [Stockfish.js](https://github.com/nmrugg/stockfish.js) 19 lite (GPL-3.0), carregado do jsDelivr na primeira análise; Stockfish 10 asm.js como reserva.
+- [Stockfish.js](https://github.com/nmrugg/stockfish.js) 19 lite (GPL-3.0), distribuído junto com o site em `public/engine/` (código-fonte no link); jsDelivr e Stockfish 10 asm.js como reserva.
 - [chess.js](https://github.com/jhlywa/chess.js) (BSD-2).
 - Táticas pela [API do Lichess](https://lichess.org/api) (banco de problemas CC0).
 - Fonte Archivo (SIL OFL 1.1); as versões largas em `assets/fonts/ArchivoX-*` são instâncias da fonte variável.

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ATLAS } from '../data/atlas';
 import { parseGame, resultFor, sideOf } from '../chess/game';
 import { matchLesson } from '../chess/lessons';
 import { CoachAvatar } from '../components/Coach';
@@ -39,7 +40,13 @@ export default function OpeningsScreen() {
           <T v="small" muted>Italiana com brancas, Caro-Kann contra 1.e4 e Eslava contra 1.d4. As duas defesas usam a mesma ideia: peão em c6 e o bispo sai antes de ...e6. Menos teoria, mais partidas.</T>
         </View>
       </Card>
-      <Btn title="Fazer teste de aberturas" onPress={() => nav.push({ name: 'test' })} />
+      <Pressable onPress={() => nav.push({ name: 'atlas' })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
+        <Card style={{ backgroundColor: t.primary, gap: 4 }}>
+          <T v="h2" color={t.primaryInk}>Atlas: o básico de {ATLAS.length} aberturas</T>
+          <T v="small" color={t.primaryInk}>Lances, ideia, plano e armadilha de cada uma, com filtro de agressivas e gambitos. E a indicação para o seu estilo.</T>
+        </Card>
+      </Pressable>
+      <Btn title="Fazer teste de aberturas" kind="secondary" onPress={() => nav.push({ name: 'test' })} />
       {groups.map(g => (
         <Section key={g} title={g}>
           <Card pad={0} style={{ overflow: 'hidden' }}>

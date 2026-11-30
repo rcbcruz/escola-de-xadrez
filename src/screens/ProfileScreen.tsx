@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Linking, Text, TextInput, View } from 'react-native';
+import { Linking, Platform, Text, TextInput, View } from 'react-native';
 import { pct } from '../chess/core';
 import { parseGame, resultFor, sideOf } from '../chess/game';
 import { buildReview } from '../chess/review';
 import ClassIcon from '../components/ClassIcon';
+import { exportBackup, importBackup } from '../backup';
+import InstallCard from '../components/Install';
 import { useStore } from '../store';
 import { BAD, CLS, F, useTheme } from '../theme';
 import { Btn, Card, Header, Row, Screen, Section, Segmented, T } from '../ui';
@@ -14,6 +16,13 @@ export default function ProfileScreen() {
   const { settings, setSettings, games, getAnalysis, analysisVersion, removeAll } = useStore();
   const [user, setUser] = useState(settings.user);
   const [confirm, setConfirm] = useState(false);
+  const [bk, setBk] = useState<{ msg: string; sure?: boolean } | null>(null);
+  const doExport = async () => { try { const n = await exportBackup(); setBk({ msg: `Backup salvo: ${n}. Abra o rcpolgar no outro aparelho e use Restaurar backup com esse arquivo.` }); } catch (e: any) { setBk({ msg: e.message }); } };
+  const doImport = async () => {
+    if (!bk?.sure) { setBk({ msg: 'Restaurar substitui todo o progresso deste aparelho pelo do arquivo. Toque de novo para escolher o arquivo.', sure: true }); return; }
+    try { const r = await importBackup(); setBk({ msg: `Pronto: ${r.n} itens restaurados (backup de ${r.at.slice(0, 10).split('-').reverse().join('/')}). Recarregando…` }); setTimeout(() => window.location.reload(), 1200); }
+    catch (e: any) { setBk({ msg: e.message }); }
+  };
 
   const stats = useMemo(() => {
     let n = 0, acc = 0, w = 0, d = 0, l = 0;
@@ -40,15 +49,32 @@ export default function ProfileScreen() {
         <Row><TextInput value={user} onChangeText={setUser} onBlur={() => setSettings({ user: user.trim() })} onSubmitEditing={() => setSettings({ user: user.trim() })} autoCapitalize="none" autoCorrect={false} placeholder="ex.: rodrigo123" placeholderTextColor={t.mute} style={[input, { flex: 1 }]} /></Row>
         <T v="label" muted>Profundidade da análise</T>
         <Segmented value={String(settings.depth) as any} onChange={(v: string) => setSettings({ depth: +v })} options={[{ key: '14', label: 'Rápida' }, { key: '16', label: 'Padrão' }, { key: '18', label: 'Profunda' }]} />
+        <T v="label" muted>Buscar e analisar minhas partidas novas sozinho</T>
+        <Segmented value={settings.auto ? 'on' : 'off'} onChange={v => setSettings({ auto: v === 'on' })} options={[{ key: 'on', label: 'Ligado' }, { key: 'off', label: 'Desligado' }]} />
         <T v="label" muted>Pré-lance (contra o bot e nos finais)</T>
         <Segmented value={settings.premove ? 'on' : 'off'} onChange={v => setSettings({ premove: v === 'on' })} options={[{ key: 'on', label: 'Ligado' }, { key: 'off', label: 'Desligado' }]} />
+        <T v="label" muted>Modo desafio na revisão (achar o lance antes de ver a resposta)</T>
+        <Segmented value={settings.challenge ? 'on' : 'off'} onChange={v => setSettings({ challenge: v === 'on' })} options={[{ key: 'on', label: 'Ligado' }, { key: 'off', label: 'Desligado' }]} />
         <T v="label" muted>Aparência</T>
         <Segmented value={settings.theme} onChange={v => setSettings({ theme: v })} options={[{ key: 'system', label: 'Automática' }, { key: 'dark', label: 'Escura' }, { key: 'light', label: 'Clara' }]} />
       </Card>
 
+      <InstallCard />
+      {Platform.OS === 'web' ? (
+        <Section title="Levar o progresso para outro aparelho">
+          <Card style={{ gap: 10 }}>
+            <T v="small" muted>Cada aparelho guarda o próprio progresso. Para continuar no celular o que você fez no computador: aqui, toque em Salvar backup; no outro aparelho, abra Ajustes, toque em Restaurar backup e escolha o arquivo.</T>
+            <Row gap={8} style={{ flexWrap: 'wrap' }}>
+              <Btn small title="Salvar backup" onPress={doExport} />
+              <Btn small kind={bk?.sure ? 'danger' : 'secondary'} title={bk?.sure ? 'Escolher arquivo e substituir' : 'Restaurar backup'} onPress={doImport} />
+            </Row>
+            {bk ? <T v="small">{bk.msg}</T> : null}
+          </Card>
+        </Section>
+      ) : null}
       <Section title="Sobre">
         <Card style={{ gap: 6 }}>
-          <T v="small" muted>Análise com Stockfish 19 (GPL, via stockfish.js), rodando no seu aparelho. Partidas pela API pública do chess.com. Nomes de aberturas: lichess chess-openings (CC0). Peças cburnett de Colin M.L. Burnett (CC BY-SA 3.0).</T>
+          <T v="small" muted>Análise com Stockfish 19 (licença GPL-3.0, via stockfish.js), que vem junto com o app e roda no seu aparelho; código-fonte em github.com/nmrugg/stockfish.js. Táticas do banco aberto do Lichess (CC0). Partidas pela API pública do chess.com. Nomes de aberturas: lichess chess-openings (CC0). Peças cburnett de Colin M.L. Burnett (CC BY-SA 3.0).</T>
           <T v="small" color={t.accent} onPress={() => Linking.openURL('https://github.com/rcbcruz/escola-de-xadrez')}>Código no GitHub</T>
         </Card>
         <Btn kind="danger" small title={confirm ? 'Toque de novo para apagar' : 'Apagar partidas e análises'} onPress={() => { if (confirm) { removeAll(); setConfirm(false); } else setConfirm(true); }} />

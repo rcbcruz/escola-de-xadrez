@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { TextInput, View } from 'react-native';
+import { autoQueue, isAuto, useJob } from '../autoSync';
 import { fetchArchives, fetchMonth, monthLabel } from '../api/chesscom';
 import { GameRec, fmtDate, recFromPgn, resultFor, sideOf, splitPgn, timeLabel } from '../chess/game';
 import { useNav } from '../nav';
@@ -28,7 +29,11 @@ export function GameRow({ rec, first }: { rec: GameRec; first?: boolean }) {
 
 export default function GamesScreen() {
   const t = useTheme();
-  const { settings, setSettings, games, addGames } = useStore();
+  const { settings, setSettings, games, addGames, getAnalysis, analysisVersion, getJSON } = useStore();
+  const job = useJob();
+  const queue = autoQueue(games, settings.user, getAnalysis);
+  const autoRunning = job && !job.done && !job.error && isAuto(job.id) ? games.find(g => g.id === job.id) : null;
+  const lastNew = getJSON<number>('lastSyncNew', 0);
   const [mode, setMode] = useState<'chesscom' | 'pgn'>('chesscom');
   const [user, setUser] = useState(settings.user);
   const [busy, setBusy] = useState(false);
@@ -85,6 +90,18 @@ export default function GamesScreen() {
         )}
         {msg ? <T v="small" muted>{msg}</T> : null}
       </Card>
+      {settings.auto && settings.user ? (
+        <Card style={{ gap: 6 }}>
+          <T v="strong">Análise automática</T>
+          {autoRunning ? (
+            <T v="small" muted>Analisando a partida contra {sideOf(autoRunning, settings.user) === 'w' ? autoRunning.black : autoRunning.white}: posição {job!.i + 1} de {job!.n}.{queue.length > 1 ? ` Depois dela, mais ${queue.length - 1}.` : ''} Pausa sozinha quando você vai jogar ou treinar.</T>
+          ) : queue.length ? (
+            <T v="small" muted>{queue.length} partida{queue.length > 1 ? 's' : ''} na fila. A análise continua quando você estiver no Plano, em Revisar ou em Aberturas.</T>
+          ) : (
+            <T v="small" muted>Suas partidas dos últimos 30 dias já estão analisadas{lastNew ? ` (${lastNew} nova${lastNew > 1 ? 's' : ''} na última busca)` : ''}. Os erros viram exercícios em Treinar, Meus erros.</T>
+          )}
+        </Card>
+      ) : null}
       <Section title={`Partidas (${games.length})`}>
         <Card pad={0} style={{ overflow: 'hidden' }}>
           {games.slice(0, 120).map((g, i) => <GameRow key={g.id} rec={g} first={i === 0} />)}

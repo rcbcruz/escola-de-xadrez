@@ -4,7 +4,7 @@ import { GameRec, recFromPgn } from './chess/game';
 import { Analysis } from './chess/review';
 import { SAMPLE } from './data/lessons';
 
-export type Settings = { user: string; depth: number; theme: 'system' | 'dark' | 'light'; premove: boolean };
+export type Settings = { user: string; depth: number; theme: 'system' | 'dark' | 'light'; premove: boolean; challenge: boolean; auto: boolean };
 type Store = {
   ready: boolean;
   settings: Settings; setSettings: (s: Partial<Settings>) => void;
@@ -20,7 +20,7 @@ const SAMPLE_REC = recFromPgn(SAMPLE, 'sample', { id: 'exemplo-opera' })!;
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
-  const [settings, setS] = useState<Settings>({ user: '', depth: 16, theme: 'system', premove: true });
+  const [settings, setS] = useState<Settings>({ user: '', depth: 16, theme: 'system', premove: true, challenge: false, auto: true });
   const [games, setGames] = useState<GameRec[]>([]);
   const [analysisVersion, setAV] = useState(0);
   const analyses = useRef(new Map<string, Analysis>());

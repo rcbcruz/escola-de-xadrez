@@ -26,10 +26,10 @@ export const LEVELS = [
 ];
 
 type Feedback =
-  | { k: 'judge'; j: Judgement; ply: number; paused: boolean }
+  | { k: 'judge'; j: Judgement; ply: number; paused: boolean; hide?: boolean }
   | { k: 'book'; text: string; ok: boolean; paused: boolean }
   | { k: 'info'; text: string };
-type Game = { sans: string[]; you: 'w' | 'b'; level: number; lessonId: string | null; coach: boolean; over: string | null; savedId?: string; blunders?: number };
+type Game = { sans: string[]; you: 'w' | 'b'; level: number; lessonId: string | null; coach: boolean; challenge?: boolean; over: string | null; savedId?: string; blunders?: number };
 
 function build(sans: string[]) { const c = new Chess(); const moves: Move[] = []; for (const s of sans) moves.push(c.move(s)); return { c, moves }; }
 
@@ -39,7 +39,8 @@ export default function PlayScreen() {
   const [level, setLevel] = useState<number>(getJSON('botLevel', 3));
   const [color, setColor] = useState<'w' | 'b' | 'r'>('w');
   const [lessonId, setLessonId] = useState<string | null>(null);
-  const [coachOn, setCoachOn] = useState(true);
+  const [coachMode, setCoachMode] = useState<'on' | 'challenge' | 'off'>(getJSON('coachMode', 'on'));
+  const coachOn = coachMode !== 'off';
   const [g, setG] = useState<Game | null>(null);
   const [fb, setFb] = useState<Feedback | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -109,7 +110,8 @@ export default function PlayScreen() {
     gen.current++;
     const L = lessonId ? lessonById(lessonId)! : null;
     const you: 'w' | 'b' = L ? L.cor : color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : color;
-    const game: Game = { sans: [], you, level, lessonId, coach: coachOn, over: null };
+    const game: Game = { sans: [], you, level, lessonId, coach: coachOn, challenge: coachMode === 'challenge', over: null };
+    setJSON('coachMode', coachMode);
     setJSON('botLevel', level);
     setG(game); setFlip(you === 'b'); setHint(null);
     setFb(L ? { k: 'info', text: `Vamos jogar a ${L.nome}. Enquanto a partida seguir a lição, o bot responde com os lances da teoria e eu aviso se você sair da linha.` } : null);
@@ -141,7 +143,7 @@ export default function PlayScreen() {
     if (!j) { botMove(ng, ns); return; }
     const paused = !j.good;
     if (j.cls === 'blunder') { ng = { ...ng, blunders: (ng.blunders ?? 0) + 1 }; setG(ng); gRef.current = ng; }
-    setFb({ k: 'judge', j, ply, paused });
+    setFb({ k: 'judge', j, ply, paused, hide: paused && !!g.challenge });
     if (!paused) botMove(ng, ns);
   };
 
@@ -196,7 +198,8 @@ export default function PlayScreen() {
         </Section>
         {!lessonId ? <Section title="Sua cor"><Segmented value={color} onChange={setColor} options={[{ key: 'w', label: 'Brancas' }, { key: 'b', label: 'Pretas' }, { key: 'r', label: 'Sortear' }]} /></Section> : null}
         <Section title="Treinador">
-          <Segmented value={coachOn ? 'on' : 'off'} onChange={v => setCoachOn(v === 'on')} options={[{ key: 'on', label: 'Comentar cada lance' }, { key: 'off', label: 'Só jogar' }]} />
+          <Segmented value={coachMode} onChange={setCoachMode} options={[{ key: 'on', label: 'Comentar' }, { key: 'challenge', label: 'Desafio' }, { key: 'off', label: 'Só jogar' }]} />
+          <T v="small" muted>{coachMode === 'on' ? 'Comento cada lance seu e, nos erros, mostro o melhor lance e a resposta do bot.' : coachMode === 'challenge' ? 'Nos seus erros eu não entrego a resposta: você volta o lance e tenta achar um melhor. A explicação fica a um toque.' : 'Partida sem comentários. Você pode revisar tudo no final.'}</T>
         </Section>
         <Btn title="Começar partida" onPress={start} style={{ marginTop: 8 }} />
       </Screen>
@@ -210,8 +213,8 @@ export default function PlayScreen() {
   if (hint) arrows.push({ from: hint.slice(0, 2), to: hint.slice(2, 4) });
   let badge = null as any;
   if (fb?.k === 'judge' && last && moves.length - 1 === fb.ply) badge = { square: last.to, cls: fb.j.cls };
-  if (fb?.k === 'judge' && fb.paused && fb.j.before.best) { const b = fb.j.before.best; arrows.push({ from: b.slice(0, 2), to: b.slice(2, 4) }); }
-  if (fb?.k === 'judge' && fb.paused && fb.j.after.best) { const r = fb.j.after.best; arrows.push({ from: r.slice(0, 2), to: r.slice(2, 4), color: 'rgba(255,93,108,0.9)' }); }
+  if (fb?.k === 'judge' && fb.paused && !fb.hide && fb.j.before.best) { const b = fb.j.before.best; arrows.push({ from: b.slice(0, 2), to: b.slice(2, 4) }); }
+  if (fb?.k === 'judge' && fb.paused && !fb.hide && fb.j.after.best) { const r = fb.j.after.best; arrows.push({ from: r.slice(0, 2), to: r.slice(2, 4), color: 'rgba(255,93,108,0.9)' }); }
   const yourTurn = !g.over && !busy && c.turn() === g.you && !(fb && 'paused' in fb && fb.paused);
 
   let coach: React.ReactNode;
@@ -222,6 +225,16 @@ export default function PlayScreen() {
           {g.savedId ? <Btn small title="Revisar partida" onPress={() => nav.push({ name: 'summary', id: g.savedId! })} /> : null}
           <Btn small kind="secondary" title="Jogar de novo" onPress={start} />
           <Btn small kind="ghost" title="Mudar opções" onPress={() => { gen.current++; setG(null); setFb(null); }} />
+        </Row>
+      </Coach>
+    );
+  } else if (fb?.k === 'judge' && fb.hide) {
+    coach = (
+      <Coach cls={fb.j.cls} headline={fb.j.ex.headline} body="Antes de eu explicar, tente achar um lance melhor. Volte o lance e procure: quais xeques, capturas e ameaças existem?">
+        <Row gap={8} style={{ marginTop: 6, flexWrap: 'wrap' }}>
+          <Btn small title="Voltar e tentar" onPress={undo} />
+          <Btn small kind="secondary" title="Mostrar a explicação" onPress={() => setFb({ ...fb, hide: false })} />
+          <Btn small kind="ghost" title="Continuar assim" onPress={cont} />
         </Row>
       </Coach>
     );

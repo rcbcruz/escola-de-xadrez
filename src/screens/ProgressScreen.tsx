@@ -11,6 +11,7 @@ import { LESSONS } from '../data/lessons';
 import { useNav } from '../nav';
 import { Activity, BotResult, TestResult, dayKey, dayTotal, streak } from '../progress';
 import { useStore } from '../store';
+import { useWeakThemes } from '../weak';
 import { BAD, CLS, F, useTheme } from '../theme';
 import { Btn, Card, Header, Row, Screen, Section, Segmented, T } from '../ui';
 import { LEVELS } from './PlayScreen';
@@ -26,8 +27,10 @@ function Bar({ value, color }: { value: number; color: string }) {
 }
 
 export default function ProgressScreen() {
+  const weak = useWeakThemes();
   const t = useTheme(); const nav = useNav();
-  const { settings, games, getAnalysis, analysisVersion, getJSON } = useStore();
+  const { settings, games, getAnalysis, analysisVersion, getJSON, setJSON } = useStore();
+  const rushBest = getJSON<number>('rushBest', 0);
   const act = getJSON<Activity>('activity', {});
   const tests = getJSON<TestResult[]>('tests', []);
   const bot = getJSON<BotResult[]>('bot', []);
@@ -113,7 +116,7 @@ export default function ProgressScreen() {
               {classes.length > 1 ? <Segmented value={cls} onChange={setTc} options={classes.slice(0, 3).map(k => ({ key: k, label: tcName[k] || k }))} /> : null}
               <Row gap={16}>
                 <Stat label="Atual" value={String(rseries[rseries.length - 1])} />
-                <Stat label="Variação" value={`${rseries[rseries.length - 1] - rseries[0] >= 0 ? '+' : ''}${rseries[rseries.length - 1] - rseries[0]}`} sub={`em ${rseries.length} partidas`} />
+                <Stat label="Variação" value={`${rseries[rseries.length - 1] - rseries[0] >= 0 ? '+' : ''}${rseries[rseries.length - 1] - rseries[0]}`} sub={`em ${rseries.length} partida${rseries.length === 1 ? '' : 's'}`} />
                 <Stat label="Máximo" value={String(Math.max(...rseries))} />
               </Row>
               <LineChart values={rseries} />
@@ -126,6 +129,20 @@ export default function ProgressScreen() {
         <Card>{data.accs.length >= 2 ? <LineChart values={data.accs.slice(-30).map(x => x.a)} color="#84a9ff" fmt={v => v.toFixed(0) + '%'} /> : <T muted>Analise pelo menos 2 partidas suas para ver a curva de precisão.</T>}</Card>
       </Section>
 
+      {weak.length ? (
+        <Section title="Pontos fracos">
+          <Card style={{ gap: 10 }}>
+            {weak.slice(0, 4).map(w => (
+              <Row key={w.key} style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <T v="label" style={{ flex: 1 }}>{w.label}</T>
+                <T v="small" muted style={{ textAlign: 'right', flex: 1.4 }}>{[w.n ? `${Math.round((w.ok / w.n) * 100)}% de primeira em ${w.n}` : null, w.games ? `${w.games} erro${w.games > 1 ? 's' : ''} nas partidas` : null].filter(Boolean).join('; ')}</T>
+              </Row>
+            ))}
+            <Btn small kind="secondary" title="Treinar meus pontos fracos" onPress={() => { setJSON('tacticTheme', 'fracos'); nav.setTab('train', 'taticas'); }} />
+            {rushBest ? <T v="small" muted>Recorde na corrida de 3 minutos: {rushBest}.</T> : null}
+          </Card>
+        </Section>
+      ) : null}
       <Section title="Aprendizado">
         <Card style={{ gap: 14 }}>
           <View style={{ gap: 6 }}><Row style={{ justifyContent: 'space-between' }}><T v="label">Táticas (Lichess)</T><T v="label">{tacTried ? `${Math.round((tacOk / tacTried) * 100)}% de primeira` : 'nenhuma ainda'}</T></Row><Bar value={tacTried ? tacOk / tacTried : 0} color="#5fd39a" />

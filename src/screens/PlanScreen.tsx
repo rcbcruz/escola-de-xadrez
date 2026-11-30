@@ -3,6 +3,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { parseGame, sideOf } from '../chess/game';
 import { buildReview } from '../chess/review';
+import InstallCard from '../components/Install';
 import { Lockup } from '../components/Logo';
 import { ENDGAMES } from '../data/endgames';
 import { useNav } from '../nav';
@@ -109,6 +110,7 @@ export default function PlanScreen() {
           <Text style={{ fontFamily: F.med, fontSize: 16, lineHeight: 22, color: t.primaryInk }}>90 minutos por dia. Táticas primeiro, depois repertório, finais e competição. Eu acompanho tudo e marco as missões sozinho.</Text>
           <Btn kind="secondary" title="Começar o plano hoje" onPress={start} style={{ backgroundColor: t.primaryInk, marginTop: 4 }} />
         </View>
+        <InstallCard dismissable />
         {!settings.user ? <Card style={{ gap: 6 }}><T v="strong">Antes de começar</T><T muted>Preencha seu usuário do chess.com em Ajustes e analise suas 10 últimas partidas em Revisar. É assim que eu descubro onde você perde pontos.</T></Card> : null}
         {rules}
         <Btn kind="ghost" title="Ler o guia completo do treinador" onPress={() => Linking.openURL(GUIDE_URL)} />
@@ -135,6 +137,7 @@ export default function PlanScreen() {
         </View>
       </View>
 
+      <InstallCard dismissable />
       <Section title={`Missões de hoje · ${doneCount}/${wk.missions.length}`}>
         <Card pad={0} style={{ overflow: 'hidden' }}>
           {wk.missions.map((m, k) => {

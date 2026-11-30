@@ -13,11 +13,14 @@ import Coach from '../components/Coach';
 import EvalBar from '../components/EvalBar';
 import EvalGraph from '../components/EvalGraph';
 import { useNav } from '../nav';
+import { useLog } from '../progress';
 import { useStore } from '../store';
 import { BAD, CLS, Cls, F, useTheme, BRAND } from '../theme';
 import { Btn, Header, Row, T } from '../ui';
 
-type Mode = { k: 'normal' } | { k: 'best' } | { k: 'line'; idx: number } | { k: 'retry'; msg?: string; cls?: Cls | null; tries: number; solved?: boolean; fen?: string; last?: { from: string; to: string } };
+type Mode = { k: 'normal' } | { k: 'best' } | { k: 'line'; idx: number } | { k: 'retry'; msg?: string; cls?: Cls | null; tries: number; solved?: boolean; fen?: string; last?: { from: string; to: string }; challenge?: boolean };
+// Erros que o modo desafio pergunta antes de explicar.
+const CHALLENGE: Cls[] = ['mistake', 'blunder', 'miss'];
 const NOTABLE: Cls[] = ['brilliant', 'great', ...BAD];
 
 function NavIcon({ d, color }: { d: string; color: string }) {
@@ -28,13 +31,22 @@ const ICONS = { first: 'M6 5h2.4v14H6zM19 5l-9 7 9 7z', prev: 'M16 5l-9 7 9 7z',
 export default function ReviewScreen({ id, ply: startPly = 0, onlyMine = false }: { id: string; ply?: number; onlyMine?: boolean }) {
   const t = useTheme();
   const nav = useNav();
-  const { games, settings, getAnalysis } = useStore();
+  const { games, settings, setSettings, getAnalysis, getJSON, setJSON } = useStore();
+  const log = useLog();
   const rec = games.find(g => g.id === id)!;
   const p = useMemo(() => parseGame(rec)!, [rec]);
   const an = getAnalysis(id);
   const review = useMemo(() => (an ? buildReview(p, an) : null), [p, an]);
   const side = sideOf(rec, settings.user);
   const [ply, setPly] = useState(startPly);
+  useEffect(() => {
+    if (!side || !an) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const r = getJSON<{ d: string; ids: string[] }>('reviewed', { d: '', ids: [] });
+    const ids = r.d === today ? r.ids : [];
+    if (ids.includes(id)) return;
+    setJSON('reviewed', { d: today, ids: [...ids, id] }); log({ reviews: 1 });
+  }, []);
   const [flip, setFlip] = useState(side === 'b');
   const [mode, setMode] = useState<Mode>({ k: 'normal' });
   const [mineOnly, setMineOnly] = useState(onlyMine && !!side);
@@ -45,7 +57,14 @@ export default function ReviewScreen({ id, ply: startPly = 0, onlyMine = false }
 
   const key = useMemo(() => (review ? review.moves.filter(m => BAD.includes(m.cls) && (!side || m.color === side)).map(m => m.ply + 1) : []), [review, side]);
   useEffect(() => { if (onlyMine && key.length && startPly === 0) setPly(key[0]); }, [key.length]);
-  useEffect(() => { setMode({ k: 'normal' }); }, [ply]);
+  // Modo desafio: nos seus erros, primeiro você procura o lance; a explicação vem depois.
+  const asked = useRef(new Set<number>());
+  useEffect(() => {
+    const m = review && ply > 0 ? review.moves[ply - 1] : null;
+    if (settings.challenge && m && side && m.color === side && CHALLENGE.includes(m.cls) && !asked.current.has(ply)) {
+      asked.current.add(ply); setFlip(m.color === 'b'); setMode({ k: 'retry', tries: 0, challenge: true });
+    } else setMode({ k: 'normal' });
+  }, [ply, !!review, settings.challenge]);
 
   const go = (d: number | 'first' | 'last') => {
     if (d === 'first') return setPly(0);
@@ -95,7 +114,7 @@ export default function ReviewScreen({ id, ply: startPly = 0, onlyMine = false }
     try { played = c.move(m as any); } catch { return; }
     const uci = uciOf(played); const best = review.evals[i].best;
     const won = { solved: true, fen: c.fen(), last: { from: played.from, to: played.to } };
-    if (uci === best) { setMode({ k: 'retry', tries: mode.tries + 1, cls: 'best', msg: `Isso! ${pt(played.san)} é o melhor lance.`, ...won }); return; }
+    if (uci === best) { setMode({ k: 'retry', challenge: mode.challenge, tries: mode.tries + 1, cls: 'best', msg: `Isso! ${pt(played.san)} é o melhor lance.`, ...won }); return; }
     if (uci === mv!.uci) { setMode({ ...mode, tries: mode.tries + 1, cls: mv!.cls, msg: 'Esse foi o lance da partida. Procure outro.' }); return; }
     setMode({ ...mode, msg: 'Conferindo com o motor…', cls: null });
     try {
@@ -104,8 +123,8 @@ export default function ReviewScreen({ id, ply: startPly = 0, onlyMine = false }
       const cpMover = -raw; // a posição é do adversário
       const sign = played.color === 'w' ? 1 : -1;
       const loss = Math.max(0, ep(sign * review.evals[i].cp) - ep(cpMover));
-      if (loss < 0.03) setMode({ k: 'retry', tries: mode.tries + 1, ...won, cls: 'excellent', msg: `Muito bem! ${pt(played.san)} também funciona. O motor prefere ${pt(ex!.bestSan!)}.` });
-      else { const c2: Cls = loss < 0.05 ? 'good' : loss < 0.1 ? 'inaccuracy' : loss < 0.2 ? 'mistake' : 'blunder'; setMode({ k: 'retry', tries: mode.tries + 1, cls: c2, msg: `${pt(played.san)} ${CLS[c2].title}. Tente de novo.${mode.tries >= 1 ? ` Dica: mexa ${['o peão', 'o cavalo', 'o bispo', 'a torre', 'a dama', 'o rei'][['p', 'n', 'b', 'r', 'q', 'k'].indexOf(ex!.bestLine!.moves[0].piece)]}.` : ''}` }); }
+      if (loss < 0.03) setMode({ k: 'retry', challenge: mode.challenge, tries: mode.tries + 1, ...won, cls: 'excellent', msg: `Muito bem! ${pt(played.san)} também funciona. O motor prefere ${pt(ex!.bestSan!)}.` });
+      else { const c2: Cls = loss < 0.05 ? 'good' : loss < 0.1 ? 'inaccuracy' : loss < 0.2 ? 'mistake' : 'blunder'; setMode({ k: 'retry', challenge: mode.challenge, tries: mode.tries + 1, cls: c2, msg: `${pt(played.san)} ${CLS[c2].title}. Tente de novo.${mode.tries >= 1 ? ` Dica: mexa ${['o peão', 'o cavalo', 'o bispo', 'a torre', 'a dama', 'o rei'][['p', 'n', 'b', 'r', 'q', 'k'].indexOf(ex!.bestLine!.moves[0].piece)]}.` : ''}` }); }
     } catch { setMode({ ...mode, msg: 'O motor não respondeu. Tente de novo.' }); }
   };
 
@@ -133,13 +152,14 @@ export default function ReviewScreen({ id, ply: startPly = 0, onlyMine = false }
   // ---------- Treinador ----------
   let coach: React.ReactNode;
   if (!mv) {
-    coach = <Coach headline="Vamos rever a partida" body={`${review.opening?.name ? `Abertura: ${review.opening.name}. ` : ''}Avance os lances com ▶. Nos seus erros eu explico o que aconteceu e você pode tentar achar o lance certo.`} />;
+    coach = <Coach headline="Vamos rever a partida" body={`${review.opening?.name ? `Abertura: ${review.opening.name}. ` : ''}Avance os lances com ▶. Nos seus erros eu explico o que aconteceu e você pode tentar achar o lance certo. Com o modo desafio ligado, você procura o lance antes de ver a explicação.`} />;
   } else if (mode.k === 'retry') {
     coach = (
-      <Coach cls={mode.cls ?? null} headline={mode.solved ? 'Você encontrou!' : 'Encontre o melhor lance'} body={mode.msg ?? `Você joga de ${p.moves[i].color === 'w' ? 'brancas' : 'pretas'}. Toque numa peça e depois na casa de destino.`} evalCp={null}>
+      <Coach cls={mode.cls ?? null} headline={mode.solved ? 'Você encontrou!' : mode.challenge ? 'Desafio: ache um lance melhor' : 'Encontre o melhor lance'}
+        body={mode.msg ?? (mode.challenge ? `Na partida você jogou ${pt(mv.san)} aqui e perdeu pontos. Antes de eu explicar: qual lance você jogaria? Arraste ou toque na peça.` : `Você joga de ${p.moves[i].color === 'w' ? 'brancas' : 'pretas'}. Arraste a peça ou toque nela e depois na casa de destino.`)} evalCp={null}>
         <Row gap={8} style={{ marginTop: 6, flexWrap: 'wrap' }}>
           {!mode.solved ? <Btn small kind="secondary" title="Mostrar a resposta" onPress={() => setMode({ k: 'best' })} /> : <Btn small kind="secondary" title="Ver continuação" onPress={() => setMode({ k: 'line', idx: 0 })} />}
-          <Btn small kind="ghost" title="Voltar" onPress={() => setMode({ k: 'normal' })} />
+          <Btn small kind="ghost" title={mode.challenge ? 'Ver o que aconteceu' : 'Voltar'} onPress={() => setMode({ k: 'normal' })} />
         </Row>
       </Coach>
     );
@@ -193,10 +213,14 @@ export default function ReviewScreen({ id, ply: startPly = 0, onlyMine = false }
   const controls = (
     <View style={{ gap: 8 }}>
       {side ? (
-        <Pressable onPress={() => setMineOnly(x => !x)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', minHeight: 36 }}>
-          <View style={{ width: 20, height: 20, borderRadius: 5, borderWidth: 2, borderColor: mineOnly ? t.primary : t.mute, backgroundColor: mineOnly ? t.primary : 'transparent' }} />
-          <T v="label">Pular para os meus erros ({key.length})</T>
-        </Pressable>
+        <Row gap={16} style={{ flexWrap: 'wrap' }}>
+          {([[mineOnly, () => setMineOnly(x => !x), `Só os meus erros (${key.length})`], [settings.challenge, () => { asked.current.clear(); setSettings({ challenge: !settings.challenge }); }, 'Modo desafio']] as const).map(([on, fn, label]) => (
+            <Pressable key={label} onPress={fn} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34 }}>
+              <View style={{ width: 20, height: 20, borderRadius: 5, borderWidth: 2, borderColor: on ? t.primary : t.mute, backgroundColor: on ? t.primary : 'transparent' }} />
+              <T v="label">{label}</T>
+            </Pressable>
+          ))}
+        </Row>
       ) : null}
       <Row gap={8}>
         {([['first', 'first'], ['prev', -1], ['next', 1], ['last', 'last']] as const).map(([ic, d]) => (
