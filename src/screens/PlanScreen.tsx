@@ -94,10 +94,12 @@ export default function PlanScreen() {
     </Card>
   );
 
+  const name = getJSON<{ name: string } | null>('profile', null)?.name;
+  const h = new Date().getHours();
   const header = (
-    <Row style={{ justifyContent: 'space-between', marginTop: 10, marginBottom: 4 }}>
-      {nav.wide ? <T v="title">Plano de férias</T> : <Lockup size={34} color={t.ink} sub="xadrez" subColor={t.accent} />}
-      <Btn small kind="secondary" title="Ajustes" onPress={() => nav.push({ name: 'settings' })} />
+    <Row style={{ justifyContent: 'space-between', marginTop: 6, marginBottom: 2 }}>
+      <T v="title">{name ? `${h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}, ${name.split(' ')[0]}` : 'Plano de férias'}</T>
+      {nav.wide ? <Btn small kind="secondary" title="Ajustes" onPress={() => nav.push({ name: 'settings' })} /> : null}
     </Row>
   );
 

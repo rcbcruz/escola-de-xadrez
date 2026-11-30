@@ -27,6 +27,53 @@ const head = `
     </script>
   </head>`;
 html = html.replace('</head>', head);
+
+// Tela de abertura animada (um cavalo pulando em L num tabuleiro de madeira) até o app carregar,
+// e o ajuste de altura do app da Tela de Início do iPhone.
+const K = 'M20.5 44.5 L26.5 33.5 L18.5 35 Q12 35.8 11.6 30.6 L12 27.6 L24.6 14.6 L28.4 7.6 L33.4 12 Q49 15.4 49 32.6 L49 44.5 Z';
+let cells = '';
+for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) cells += `<rect x="${c * 30}" y="${r * 30}" width="30" height="30" fill="${(r + c) % 2 ? '#a97a50' : '#ecd6ac'}"/>`;
+const splash = `
+    <div id="splash" aria-label="Carregando o rcpolgar">
+      <div class="sp-board">
+        <svg width="120" height="120" viewBox="0 0 120 120">${cells}</svg>
+        <div class="sp-k"><div class="sp-lift"><svg width="30" height="30" viewBox="0 0 64 64"><rect x="14.5" y="48.5" width="35" height="7" rx="3.5" fill="#0e1f18"/><path d="${K}" fill="#0e1f18" stroke="#ffd25e" stroke-width="3.5" stroke-linejoin="round"/><circle cx="25" cy="21.6" r="2.4" fill="#ffd25e"/></svg></div></div>
+      </div>
+      <div class="sp-word">rcpolgar</div>
+      <div class="sp-sub">arrumando as peças…</div>
+    </div>
+    <style>
+      #splash{position:fixed;inset:0;z-index:9999;background:#0e1f18;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .4s ease, transform .4s ease;font-family:-apple-system,system-ui,'Segoe UI',sans-serif}
+      #splash.out{opacity:0;transform:scale(1.04);pointer-events:none}
+      .sp-board{position:relative;width:120px;height:120px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 4px #1c3429, 0 18px 40px rgba(0,0,0,.45)}
+      .sp-k{position:absolute;left:0;top:0;width:30px;height:30px;animation:sp-hop 2.4s cubic-bezier(.5,0,.3,1) infinite}
+      .sp-lift{animation:sp-lift 2.4s ease-in-out infinite}
+      @keyframes sp-hop{0%,14%{transform:translate(0,90px)}25%,39%{transform:translate(30px,30px)}50%,64%{transform:translate(90px,0)}75%,89%{transform:translate(60px,60px)}100%{transform:translate(0,90px)}}
+      @keyframes sp-lift{0%,14%,25%,39%,50%,64%,75%,89%,100%{transform:scale(1)}19%,44%,69%,94%{transform:scale(1.35)}}
+      .sp-word{color:#eeede3;font-weight:800;font-size:26px;letter-spacing:.5px;font-stretch:125%}
+      .sp-sub{color:#a2b2a6;font-size:14px;margin-top:-10px}
+      @media (prefers-reduced-motion: reduce){.sp-k,.sp-lift{animation:none;transform:translate(30px,30px)}}
+    </style>
+    <script>
+      window.__t0 = Date.now();
+      window.__hideSplash = function () {
+        var s = document.getElementById('splash'); if (!s || s.classList.contains('out')) return;
+        setTimeout(function () { s.classList.add('out'); setTimeout(function () { s.remove(); }, 450); }, Math.max(0, 1300 - (Date.now() - window.__t0)));
+      };
+      setTimeout(function () { window.__hideSplash(); }, 12000);
+      // App da Tela de Início do iPhone: a altura informada às vezes vem menor que a tela (sobra uma faixa embaixo).
+      function fitIOS() {
+        var r = document.getElementById('root'); if (!r || !navigator.standalone) return;
+        var portrait = window.innerHeight >= window.innerWidth;
+        var h = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+        if (h > window.innerHeight + 1) { r.style.bottom = 'auto'; r.style.height = h + 'px'; } else { r.style.bottom = '0'; r.style.height = 'auto'; }
+      }
+      document.addEventListener('DOMContentLoaded', fitIOS);
+      window.addEventListener('resize', fitIOS);
+      window.addEventListener('orientationchange', function () { setTimeout(fitIOS, 250); });
+    </script>
+  </body>`;
+html = html.replace('</body>', splash);
 writeFileSync(file, html);
 
 writeFileSync(join(DIST, 'manifest.webmanifest'), JSON.stringify({

@@ -5,13 +5,15 @@ import { Archivo_700Bold } from '@expo-google-fonts/archivo/700Bold';
 import { YoungSerif_400Regular } from '@expo-google-fonts/young-serif/400Regular';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, Platform, Pressable, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import AutoSync from './src/autoSync';
 import EngineHost from './src/chess/EngineHost';
+import Drawer from './src/components/Drawer';
 import { Lockup } from './src/components/Logo';
+import WelcomeScreen from './src/screens/WelcomeScreen';
 import { NavCtx, Route, TabKey, TrainSub } from './src/nav';
 import AtlasScreen from './src/screens/AtlasScreen';
 import EndgameScreen from './src/screens/EndgameScreen';
@@ -39,7 +41,11 @@ const TABS: { key: TabKey; label: string; icon: (c: string) => React.ReactNode }
 ];
 
 function Shell() {
-  const { ready, settings } = useStore();
+  const { ready, settings, getJSON } = useStore();
+  const [menu, setMenu] = useState(false);
+  const profile = ready ? getJSON<{ name: string } | null>('profile', null) : null;
+  // Tira a tela de abertura animada (index.html) quando o app está pronto.
+  useEffect(() => { if (ready && Platform.OS === 'web') (window as any).__hideSplash?.(); }, [ready]);
   const sys = useColorScheme();
   const theme = settings.theme === 'light' || (settings.theme === 'system' && sys === 'light') ? LIGHT : DARK;
   const { width, height } = useWindowDimensions();
@@ -67,6 +73,7 @@ function Shell() {
   else if (top?.name === 'endgame') screen = <EndgameScreen key={top.id} id={top.id} />;
   else if (top?.name === 'progress') screen = <ProgressScreen />;
   else if (top?.name === 'settings') screen = <ProfileScreen />;
+  else if (!profile) screen = <WelcomeScreen />;
   else screen = tab === 'plan' ? <PlanScreen /> : tab === 'train' ? <TrainScreen /> : tab === 'play' ? <PlayScreen /> : tab === 'games' ? <GamesScreen /> : <OpeningsScreen />;
 
   const tabButton = (x: (typeof TABS)[number], vertical: boolean) => {
@@ -95,15 +102,40 @@ function Shell() {
               {TABS.map(x => tabButton(x, true))}
             </View>
           ) : null}
-          <View style={{ flex: 1 }}>{screen}</View>
+          <View style={{ flex: 1 }}>
+            {!wide && !top && profile ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', height: 52, paddingHorizontal: 6, gap: 4 }}>
+                <Pressable accessibilityLabel="Abrir menu" onPress={() => setMenu(true)} hitSlop={6} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                  <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M4 7h16M4 12h11M4 17h16" stroke={theme.ink} strokeWidth={2} strokeLinecap="round" /></Svg>
+                </Pressable>
+                <View style={{ flex: 1 }}><Lockup size={26} color={theme.ink} /></View>
+                <Pressable accessibilityLabel="Ajustes e perfil" onPress={() => nav.push({ name: 'settings' })} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 8, backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontFamily: F.display, fontSize: 17, color: theme.primaryInk }}>{profile.name.slice(0, 1).toUpperCase()}</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            <Enter key={top ? `${top.name}:${stack.length}` : `tab:${tab}:${profile ? 1 : 0}`} push={!!top}>{screen}</Enter>
+          </View>
         </SafeAreaView>
-        {!wide ? (
+        {!wide && profile ? (
           <SafeAreaView edges={['bottom']} style={{ backgroundColor: theme.surf, borderTopWidth: 1, borderTopColor: theme.line }}>
             <View style={{ flexDirection: 'row', paddingHorizontal: 4 }}>{TABS.map(x => tabButton(x, false))}</View>
           </SafeAreaView>
         ) : null}
+        {profile ? <Drawer open={menu} onClose={() => setMenu(false)} tab={tab} go={it => { if (it.route) { setStack([it.route]); } else if (it.tab) nav.setTab(it.tab, it.trainSub); }} /> : null}
       </NavCtx.Provider>
     </ThemeCtx.Provider>
+  );
+}
+
+/** Entrada suave de cada tela: as abas aparecem com um fade curto; telas empilhadas deslizam da direita. */
+function Enter({ children, push }: { children: React.ReactNode; push: boolean }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(v, { toValue: 1, duration: push ? 240 : 170, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start(); }, []);
+  return (
+    <Animated.View style={{ flex: 1, opacity: v, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [push ? 28 : 0, 0] }) }] }}>
+      {children}
+    </Animated.View>
   );
 }
 
@@ -115,7 +147,10 @@ export default function App() {
     'ArchivoX-SemiBold': require('./assets/fonts/ArchivoX-SemiBold.ttf'),
     'ArchivoX-Black': require('./assets/fonts/ArchivoX-Black.ttf'),
   });
-  if (!loaded && Platform.OS !== 'web') return <View style={{ flex: 1, backgroundColor: DARK.bg }} />;
+  // Na web, espera as fontes (no máximo 4 s) para não aparecer letra trocada; a tela de abertura cobre a espera.
+  const [late, setLate] = useState(false);
+  useEffect(() => { const id = setTimeout(() => setLate(true), 4000); return () => clearTimeout(id); }, []);
+  if (!loaded && !(Platform.OS === 'web' && late)) return <View style={{ flex: 1, backgroundColor: DARK.bg }} />;
   return (
     <SafeAreaProvider>
       <StoreProvider><Shell /></StoreProvider>
