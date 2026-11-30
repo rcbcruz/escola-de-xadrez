@@ -33,7 +33,7 @@ export function EndgameList() {
               <T v="strong">{e.nome}</T>
               <T v="small" muted>{e.objetivo}</T>
             </View>
-            {rec[e.id]?.won ? <Pill text="Conquistado" bg={t.ok} fg="#0b1120" /> : rec[e.id]?.tries ? <Pill text={`${rec[e.id].tries} tentativa${rec[e.id].tries > 1 ? 's' : ''}`} bg={t.surf2} fg={t.ink} /> : null}
+            {rec[e.id]?.won ? <Pill text="Conquistado" bg={t.ok} fg="#0a1611" /> : rec[e.id]?.tries ? <Pill text={`${rec[e.id].tries} tentativa${rec[e.id].tries > 1 ? 's' : ''}`} bg={t.surf2} fg={t.ink} /> : null}
           </Pressable>
         ))}
       </Card>

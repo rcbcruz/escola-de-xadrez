@@ -15,10 +15,10 @@ const head = `
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="rcpolgar" />
-    <meta name="theme-color" content="#121a2b" />
+    <meta name="theme-color" content="#0e1f18" />
     <link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png" />
     <link rel="manifest" href="${BASE}manifest.webmanifest" />
-    <style>html,body{background:#121a2b;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}</style>
+    <style>html,body{background:#0e1f18;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}</style>
     <script>
       window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__installPrompt = e; window.dispatchEvent(new Event('rc-install')); });
       if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('${BASE}sw.js', { scope: '${BASE}' }).catch(function () {}); });
@@ -37,8 +37,8 @@ writeFileSync(join(DIST, 'manifest.webmanifest'), JSON.stringify({
   scope: BASE,
   display: 'standalone',
   orientation: 'any',
-  background_color: '#121a2b',
-  theme_color: '#121a2b',
+  background_color: '#0e1f18',
+  theme_color: '#0e1f18',
   icons: [
     { src: `${BASE}icon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },
     { src: `${BASE}icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },

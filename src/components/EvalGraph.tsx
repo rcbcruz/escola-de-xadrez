@@ -19,7 +19,7 @@ export default function EvalGraph({ review, ply, onSeek, height = 110, side }: {
         <Svg width={w} height={height}>
           <Rect width={w} height={height} fill={BRAND.black} />
           <Path d={`M0,${height} L${pts.join(' L')} L${w},${height}Z`} fill={BRAND.white} />
-          <Line x1={0} x2={w} y1={height / 2} y2={height / 2} stroke="#50638f" strokeDasharray="3 4" />
+          <Line x1={0} x2={w} y1={height / 2} y2={height / 2} stroke="#a97a50" strokeDasharray="3 4" />
           <Line x1={X(ply)} x2={X(ply)} y1={0} y2={height} stroke="#ffd25e" strokeWidth={2} />
           {marks.map(m => <Circle key={m.ply} cx={X(m.ply + 1)} cy={Y(m.ply + 1)} r={4.5} fill={CLS[m.cls].color} stroke="#fff" strokeWidth={1.5} />)}
         </Svg>

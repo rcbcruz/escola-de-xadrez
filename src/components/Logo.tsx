@@ -22,7 +22,7 @@ export function Lockup({ size = 32, color, sub, subColor = BRAND.yellow }: { siz
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.32 }}>
       <Mark size={size} />
       <View>
-        <Text style={{ fontFamily: F.display, fontSize: size * 0.62, lineHeight: size * 0.72, color, letterSpacing: -0.2 }}>rcpolgar</Text>
+        <Text style={{ fontFamily: F.brand, fontSize: size * 0.62, lineHeight: size * 0.72, color, letterSpacing: -0.2 }}>rcpolgar</Text>
         {sub ? <Text style={{ fontFamily: F.med, fontSize: Math.max(11, size * 0.32), color: subColor }}>{sub}</Text> : null}
       </View>
     </View>

@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 
-/** Identidade rcpolgar: irmã do pcpolgar (azul-marinho + amarelo "polegar", Archivo largo). */
+/** Identidade rcpolgar, versão "clube de xadrez": feltro verde-escuro da mesa, tabuleiro de madeira (bordo e nogueira),
+ *  o amarelo "polegar" da marca como latão, títulos em serifa de livro de xadrez antigo (Young Serif) e texto em Archivo. */
 export type Theme = {
   dark: boolean;
   bg: string; surf: string; surf2: string; line: string; ink: string; mute: string;
@@ -8,24 +9,26 @@ export type Theme = {
   boardLight: string; boardDark: string; lastMove: string; selected: string; check: string;
 };
 
-export const BRAND = { navy: '#121a2b', yellow: '#ffd25e', white: '#eef2f8', black: '#0b1120', best: 'rgba(95,211,154,0.92)', refute: 'rgba(255,93,108,0.9)', hint: 'rgba(132,169,255,0.55)' };
+export const BRAND = { navy: '#0e1f18', yellow: '#ffd25e', white: '#f3f1e8', black: '#0a1611', best: 'rgba(95,211,154,0.92)', refute: 'rgba(255,93,108,0.9)', hint: 'rgba(132,169,255,0.55)' };
 
 const shared = {
-  primary: '#ffd25e', primaryInk: '#121a2b', primaryEdge: '#d4a63a', warn: '#ff5d6c', ok: '#5fd39a', info: '#84a9ff', alert: '#ff8a4c',
-  boardLight: '#efe3c2', boardDark: '#50638f',
-  lastMove: 'rgba(255,196,40,0.62)', selected: 'rgba(132,169,255,0.6)', check: 'rgba(255,93,108,0.8)',
+  primary: '#ffd25e', primaryInk: '#0e1f18', primaryEdge: '#d4a63a', warn: '#ff5d6c', ok: '#5fd39a', info: '#84a9ff', alert: '#ff8a4c',
+  boardLight: '#ecd6ac', boardDark: '#a97a50',
+  lastMove: 'rgba(240,190,40,0.6)', selected: 'rgba(46,150,118,0.62)', check: 'rgba(255,93,108,0.8)',
 };
 
-export const DARK: Theme = { dark: true, bg: '#121a2b', surf: '#172238', surf2: '#1c2943', line: '#263552', ink: '#e9eef7', mute: '#93a1ba', accent: '#ffd25e', ...shared };
-export const LIGHT: Theme = { dark: false, bg: '#eef1f6', surf: '#ffffff', surf2: '#e3e8f0', line: '#d5dce7', ink: '#121a2b', mute: '#5b6a85', accent: '#9a6b00', ...shared };
+export const DARK: Theme = { dark: true, bg: '#0e1f18', surf: '#152a21', surf2: '#1c3429', line: '#284537', ink: '#eeede3', mute: '#a2b2a6', accent: '#ffd25e', ...shared };
+export const LIGHT: Theme = { dark: false, bg: '#f3efe4', surf: '#fffcf5', surf2: '#e9e3d3', line: '#dad2bd', ink: '#13261d', mute: '#5e6c62', accent: '#9a6b00', ...shared };
 
 export const ThemeCtx = createContext<Theme>(DARK);
 export const useTheme = () => useContext(ThemeCtx);
 
 export const F = {
-  display: 'ArchivoX-Bold',
+  display: 'YoungSerif_400Regular',
   displayMed: 'ArchivoX-SemiBold',
-  black: 'ArchivoX-Black',
+  black: 'YoungSerif_400Regular',
+  /** Só na marca "rcpolgar", igual ao pcpolgar. */
+  brand: 'ArchivoX-Bold',
   body: 'Archivo_400Regular',
   med: 'Archivo_500Medium',
   semi: 'Archivo_600SemiBold',

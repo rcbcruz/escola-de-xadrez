@@ -33,7 +33,7 @@ function Quiz() {
         {q.opts.map(o => {
           const right = pick && o.id === q.L.id, wrong = pick === o.id && o.id !== q.L.id;
           return <Pressable key={o.id} onPress={() => choose(o.id)} style={{ minHeight: 52, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: right ? t.ok : wrong ? t.warn : t.surf }}>
-            <Text style={{ fontFamily: F.semi, fontSize: 16, color: right || wrong ? '#0b1120' : t.ink }}>{o.nome}</Text></Pressable>;
+            <Text style={{ fontFamily: F.semi, fontSize: 16, color: right || wrong ? '#0a1611' : t.ink }}>{o.nome}</Text></Pressable>;
         })}
         <T v="small" muted>{score.n ? `${score.ok} acerto${score.ok === 1 ? '' : 's'} em ${score.n}` : 'Escolha o nome da abertura.'}</T>
         {pick ? <Row gap={8}><Btn small title="Próxima posição" onPress={() => { setQ(make()); setPick(null); }} /><Btn small kind="ghost" title="Abrir a lição" onPress={() => nav.push({ name: 'lesson', id: q.L.id })} /></Row> : null}

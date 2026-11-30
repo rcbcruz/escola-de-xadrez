@@ -21,21 +21,21 @@
       "favicon": "./assets/favicon.png",
       "name": "rcpolgar",
       "shortName": "rcpolgar",
-      "themeColor": "#121a2b",
-      "backgroundColor": "#121a2b",
+      "themeColor": "#0e1f18",
+      "backgroundColor": "#0e1f18",
       "lang": "pt-BR"
     },
     "plugins": [
       "expo-font"
     ],
-    "backgroundColor": "#121a2b",
+    "backgroundColor": "#0e1f18",
     "experiments": {
       "baseUrl": "/escola-de-xadrez"
     },
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#121a2b"
+      "backgroundColor": "#0e1f18"
     }
   }
 }

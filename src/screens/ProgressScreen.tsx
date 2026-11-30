@@ -126,7 +126,7 @@ export default function ProgressScreen() {
       </Section>
 
       <Section title="Precisão nas partidas analisadas">
-        <Card>{data.accs.length >= 2 ? <LineChart values={data.accs.slice(-30).map(x => x.a)} color="#84a9ff" fmt={v => v.toFixed(0) + '%'} /> : <T muted>Analise pelo menos 2 partidas suas para ver a curva de precisão.</T>}</Card>
+        <Card>{data.accs.length >= 2 ? <LineChart values={data.accs.slice(-30).map(x => x.a)} color="#ffd25e" fmt={v => v.toFixed(0) + '%'} /> : <T muted>Analise pelo menos 2 partidas suas para ver a curva de precisão.</T>}</Card>
       </Section>
 
       {weak.length ? (

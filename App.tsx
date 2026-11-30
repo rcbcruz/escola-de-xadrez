@@ -2,6 +2,7 @@ import { Archivo_400Regular } from '@expo-google-fonts/archivo/400Regular';
 import { Archivo_500Medium } from '@expo-google-fonts/archivo/500Medium';
 import { Archivo_600SemiBold } from '@expo-google-fonts/archivo/600SemiBold';
 import { Archivo_700Bold } from '@expo-google-fonts/archivo/700Bold';
+import { YoungSerif_400Regular } from '@expo-google-fonts/young-serif/400Regular';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import React, { useMemo, useState } from 'react';
@@ -108,6 +109,7 @@ function Shell() {
 
 export default function App() {
   const [loaded] = useFonts({
+    YoungSerif_400Regular,
     Archivo_400Regular, Archivo_500Medium, Archivo_600SemiBold, Archivo_700Bold,
     'ArchivoX-Bold': require('./assets/fonts/ArchivoX-Bold.ttf'),
     'ArchivoX-SemiBold': require('./assets/fonts/ArchivoX-SemiBold.ttf'),

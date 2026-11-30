@@ -11,7 +11,7 @@ import { Btn, Card, ListItem, Pill, Row, Screen, Section, Segmented, T } from '.
 export function ResultPill({ rec, user }: { rec: GameRec; user: string }) {
   const r = resultFor(rec, sideOf(rec, user));
   if (!r) return <Pill text={rec.result} bg="#263552" fg="#e9eef7" />;
-  const map = { win: ['Vitória', '#5fd39a', '#0b1120'], loss: ['Derrota', '#ff5d6c', '#0b1120'], draw: ['Empate', '#93a1ba', '#0b1120'] } as const;
+  const map = { win: ['Vitória', '#5fd39a', '#0a1611'], loss: ['Derrota', '#ff5d6c', '#0a1611'], draw: ['Empate', '#a2b2a6', '#0a1611'] } as const;
   return <Pill text={map[r][0]} bg={map[r][1]} fg={map[r][2]} />;
 }
 
