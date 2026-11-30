@@ -61,13 +61,19 @@ const splash = `
         setTimeout(function () { s.classList.add('out'); setTimeout(function () { s.remove(); }, 450); }, Math.max(0, 1300 - (Date.now() - window.__t0)));
       };
       setTimeout(function () { window.__hideSplash(); }, 12000);
-      // App da Tela de Início do iPhone: a altura informada às vezes vem menor que a tela (sobra uma faixa embaixo).
+      // App da Tela de Início do iPhone (barra de status translúcida): o iOS calcula 100% e "bottom:0" com uma altura menor
+      // que a tela (falta a altura da barra de status), e sobra uma faixa embaixo. Como o app começa no topo da tela,
+      // a altura certa é sempre a da tela inteira: fixamos em pixels.
       function fitIOS() {
         var r = document.getElementById('root'); if (!r || !navigator.standalone) return;
-        var portrait = window.innerHeight >= window.innerWidth;
+        var portrait = window.matchMedia('(orientation: portrait)').matches;
         var h = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-        if (h > window.innerHeight + 1) { r.style.bottom = 'auto'; r.style.height = h + 'px'; } else { r.style.bottom = '0'; r.style.height = 'auto'; }
+        var de = document.documentElement;
+        de.style.height = h + 'px'; document.body.style.height = h + 'px';
+        r.style.bottom = 'auto'; r.style.height = h + 'px';
+        window.__fit = { h: h, inner: window.innerHeight, client: de.clientHeight };
       }
+      fitIOS();
       document.addEventListener('DOMContentLoaded', fitIOS);
       window.addEventListener('resize', fitIOS);
       window.addEventListener('orientationchange', function () { setTimeout(fitIOS, 250); });
