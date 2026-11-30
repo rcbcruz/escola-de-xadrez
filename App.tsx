@@ -75,8 +75,8 @@ function Shell() {
       <Pressable key={x.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => nav.setTab(x.key)}
         style={vertical
           ? { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingHorizontal: 12, borderRadius: 10, backgroundColor: on ? theme.surf2 : 'transparent' }
-          : { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 54 }}>
-        {x.icon(on ? theme.accent : c)}
+          : { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: 8, paddingBottom: 6 }}>
+        {vertical ? x.icon(on ? theme.accent : c) : <View style={{ width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? theme.primary : 'transparent' }}>{x.icon(on ? theme.primaryInk : c)}</View>}
         <Text style={{ fontFamily: on ? F.bold : F.med, fontSize: vertical ? 15 : 11, color: c }}>{x.label}</Text>
       </Pressable>
     );
@@ -98,7 +98,7 @@ function Shell() {
           <View style={{ flex: 1 }}>{screen}</View>
         </SafeAreaView>
         {!wide ? (
-          <SafeAreaView edges={['bottom']} style={{ backgroundColor: theme.bg, borderTopWidth: 1, borderTopColor: theme.line }}>
+          <SafeAreaView edges={['bottom']} style={{ backgroundColor: theme.surf, borderTopWidth: 1, borderTopColor: theme.line }}>
             <View style={{ flexDirection: 'row', paddingHorizontal: 4 }}>{TABS.map(x => tabButton(x, false))}</View>
           </SafeAreaView>
         ) : null}

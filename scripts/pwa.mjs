@@ -18,7 +18,9 @@ const head = `
     <meta name="theme-color" content="#0e1f18" />
     <link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png" />
     <link rel="manifest" href="${BASE}manifest.webmanifest" />
-    <style>html,body{background:#0e1f18;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}</style>
+    <style>html,body{background:#0e1f18;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
+      /* No app da Tela de Início do iPhone (barra de status translúcida), height:100% fica mais curto que a tela e o rodapé sobe. Fixar o #root nas quatro bordas ocupa a tela inteira. */
+      #root{position:fixed;top:0;right:0;bottom:0;left:0;height:auto}</style>
     <script>
       window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__installPrompt = e; window.dispatchEvent(new Event('rc-install')); });
       if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('${BASE}sw.js', { scope: '${BASE}' }).catch(function () {}); });
