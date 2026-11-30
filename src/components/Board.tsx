@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
-import React, { memo, useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, PanResponder, Platform, View } from 'react-native';
 import Svg, { Circle, G, Line, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import { SvgXml } from 'react-native-svg';
 import { PIECES } from '../data/pieces';
@@ -8,14 +8,17 @@ import { Cls, F, useTheme } from '../theme';
 import ClassIcon from './ClassIcon';
 
 export type Arrow = { from: string; to: string; color?: string };
+type Mv = { from: string; to: string; promotion?: string };
 type Props = {
   fen: string; size: number; flip?: boolean;
   last?: { from: string; to: string } | null;
   arrows?: Arrow[];
   badge?: { square: string; cls: Cls } | null;
-  /** Se definido, o usuário pode mover peças desta cor tocando nelas. */
+  /** Se definido, o usuário pode mover peças desta cor (tocando ou arrastando). */
   movable?: 'w' | 'b' | null;
-  onMove?: (m: { from: string; to: string; promotion?: string }) => void;
+  onMove?: (m: Mv) => void;
+  /** Cor que pode deixar um pré-lance enquanto o adversário pensa. Ele é jogado assim que `movable` voltar para essa cor. */
+  premove?: 'w' | 'b' | null;
   coords?: boolean;
   /** Casas destacadas (dicas). */
   highlight?: string[];
@@ -23,33 +26,130 @@ type Props = {
 
 const FILES = 'abcdefgh';
 const Piece = memo(({ code, size }: { code: string; size: number }) => <SvgXml xml={PIECES[code]} width={size} height={size} />);
+const PRE = 'rgba(96,140,255,0.78)';
 
-export default function Board({ fen, size, flip = false, last, arrows = [], badge, movable = null, onMove, coords = true, highlight = [] }: Props) {
+/** Casas para onde a peça poderia ir num pré-lance: só a geometria da peça, sem olhar bloqueios (o adversário ainda vai mexer). */
+function premoveDests(chess: Chess, sq: string): string[] {
+  const p = chess.get(sq as any); if (!p) return [];
+  const f = FILES.indexOf(sq[0]), r = +sq[1] - 1;
+  const out: string[] = [];
+  const add = (df: number, dr: number) => { const nf = f + df, nr = r + dr; if (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) out.push(FILES[nf] + (nr + 1)); };
+  const ray = (df: number, dr: number) => { for (let k = 1; k < 8; k++) add(df * k, dr * k); };
+  const dir = p.color === 'w' ? 1 : -1;
+  switch (p.type) {
+    case 'p': add(0, dir); if (r === (p.color === 'w' ? 1 : 6)) add(0, 2 * dir); add(-1, dir); add(1, dir); break;
+    case 'n': [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]].forEach(([a, b]) => add(a, b)); break;
+    case 'b': ray(1, 1); ray(1, -1); ray(-1, 1); ray(-1, -1); break;
+    case 'r': ray(1, 0); ray(-1, 0); ray(0, 1); ray(0, -1); break;
+    case 'q': ray(1, 1); ray(1, -1); ray(-1, 1); ray(-1, -1); ray(1, 0); ray(-1, 0); ray(0, 1); ray(0, -1); break;
+    case 'k':
+      for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) if (a || b) add(a, b);
+      if (sq === (p.color === 'w' ? 'e1' : 'e8')) { add(2, 0); add(-2, 0); }
+      break;
+  }
+  return out;
+}
+
+export default function Board({ fen, size, flip = false, last, arrows = [], badge, movable = null, onMove, premove = null, coords = true, highlight = [] }: Props) {
   const t = useTheme();
   const s = size / 8;
   const [sel, setSel] = useState<string | null>(null);
+  const [pre, setPre] = useState<Mv | null>(null);
+  const [drag, setDrag] = useState<{ from: string; code: string } | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
   useEffect(() => setSel(null), [fen, movable]);
   const chess = useMemo(() => { try { return new Chess(fen); } catch { return new Chess(); } }, [fen]);
   const board = chess.board();
-  const targets = useMemo(() => (sel ? (chess.moves({ square: sel as any, verbose: true }) as any[]).map(m => m.to) : []), [sel, chess]);
+  // Quem o usuário controla agora: a jogada normal ou o pré-lance.
+  const mode: 'move' | 'pre' | null = movable && onMove && chess.turn() === movable ? 'move' : premove && onMove && chess.turn() !== premove ? 'pre' : null;
+  const me = mode === 'move' ? movable : mode === 'pre' ? premove : null;
+  const destsOf = (sq: string) => mode === 'move' ? (chess.moves({ square: sq as any, verbose: true }) as any[]).map(m => m.to) : mode === 'pre' ? premoveDests(chess, sq) : [];
+  const targets = useMemo(() => (sel ? destsOf(sel) : []), [sel, chess, mode]);
   const checkSq = useMemo(() => {
     if (!chess.inCheck()) return null;
     for (const row of board) for (const p of row) if (p && p.type === 'k' && p.color === chess.turn()) return p.square;
     return null;
   }, [chess]);
 
-  const pos = (sq: string) => { const f = FILES.indexOf(sq[0]), r = 8 - +sq[1]; return flip ? { x: 7 - f, y: 7 - r } : { x: f, y: r }; };
+  // Pré-lance: some se o modo for desligado; é jogado quando chega a vez do usuário.
+  useEffect(() => { if (!premove) setPre(null); }, [premove]);
+  useEffect(() => {
+    if (!pre || !onMove || !movable || movable !== premove || chess.turn() !== movable) return;
+    setPre(null);
+    const legal = (chess.moves({ verbose: true }) as any[]).find(m => m.from === pre.from && m.to === pre.to);
+    if (legal) onMove({ from: pre.from, to: pre.to, promotion: legal.promotion ? 'q' : undefined });
+  }, [pre, movable, fen, premove]);
 
-  const tap = (sq: string) => {
-    if (!movable || !onMove) return;
-    if (sel && targets.includes(sq)) {
-      const p = chess.get(sel as any);
-      const promo = p?.type === 'p' && (sq[1] === '8' || sq[1] === '1') ? 'q' : undefined;
-      onMove({ from: sel, to: sq, promotion: promo }); setSel(null); return;
-    }
-    const p = chess.get(sq as any);
-    setSel(p && p.color === movable && p.color === chess.turn() && sq !== sel ? sq : null);
+  const pos = (sq: string) => { const f = FILES.indexOf(sq[0]), r = 8 - +sq[1]; return flip ? { x: 7 - f, y: 7 - r } : { x: f, y: r }; };
+  const sqAt = (px: number, py: number) => {
+    const x = Math.floor(px / s), y = Math.floor(py / s);
+    if (x < 0 || x > 7 || y < 0 || y > 7) return null;
+    const f = flip ? 7 - x : x, r = flip ? 7 - y : y;
+    return FILES[f] + (8 - r);
   };
+
+  const play = (from: string, to: string) => {
+    if (mode === 'move') {
+      const p = chess.get(from as any);
+      const promo = p?.type === 'p' && (to[1] === '8' || to[1] === '1') ? 'q' : undefined;
+      onMove!({ from, to, promotion: promo });
+    } else if (mode === 'pre') setPre({ from, to });
+    setSel(null);
+  };
+  const mine = (sq: string) => { const p = chess.get(sq as any); return !!p && p.color === me; };
+  const tap = (sq: string) => {
+    if (!mode) return;
+    if (pre) { setPre(null); if (!mine(sq)) { setSel(null); return; } }
+    if (sel && targets.includes(sq)) { play(sel, sq); return; }
+    setSel(mine(sq) && sq !== sel ? sq : null);
+  };
+
+  // Arrastar: um único "responder" cobre o tabuleiro todo; a peça arrastada segue o dedo sem redesenhar o tabuleiro.
+  const ghost = useRef(new Animated.ValueXY()).current;
+  const live = useRef<any>({});
+  live.current = { tap, play, mine, destsOf, sqAt, s, chess, pre, setPre, sel };
+  const g = useRef({ start: { x: 0, y: 0 }, down: null as string | null, can: false, dragging: false, hover: null as string | null }).current;
+  const lift = Platform.OS === 'web' ? 0 : 0.35;
+  const pan = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: e => {
+      const L = live.current;
+      g.start = { x: e.nativeEvent.locationX, y: e.nativeEvent.locationY };
+      g.down = L.sqAt(g.start.x, g.start.y); g.dragging = false; g.hover = null;
+      g.can = !!g.down && L.mine(g.down);
+      if (g.can) ghost.setValue({ x: g.start.x - L.s / 2, y: g.start.y - L.s / 2 });
+    },
+    onPanResponderMove: (_e, gs) => {
+      const L = live.current;
+      if (!g.can || !g.down) return;
+      const x = g.start.x + gs.dx, y = g.start.y + gs.dy;
+      if (!g.dragging && Math.hypot(gs.dx, gs.dy) > L.s * 0.18) {
+        g.dragging = true;
+        const p = L.chess.get(g.down);
+        if (L.pre) L.setPre(null);
+        setSel(g.down); setDrag({ from: g.down, code: p.color + p.type.toUpperCase() });
+      }
+      if (g.dragging) {
+        ghost.setValue({ x: x - L.s / 2, y: y - L.s / 2 - L.s * lift });
+        const h = L.sqAt(x, y - L.s * lift);
+        if (h !== g.hover) { g.hover = h; setHover(h); }
+      }
+    },
+    onPanResponderRelease: (_e, gs) => {
+      const L = live.current;
+      if (g.dragging && g.down) {
+        const to = L.sqAt(g.start.x + gs.dx, g.start.y + gs.dy - L.s * lift);
+        setDrag(null); setHover(null); g.dragging = false;
+        if (to && to !== g.down && L.destsOf(g.down).includes(to)) L.play(g.down, to);
+        else if (to !== g.down) setSel(null);
+        return;
+      }
+      if (g.down) L.tap(g.down);
+    },
+    onPanResponderTerminate: () => { g.dragging = false; setDrag(null); setHover(null); },
+  }), []);
 
   const squares: React.ReactNode[] = [];
   const pieces: React.ReactNode[] = [];
@@ -60,10 +160,11 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
     squares.push(<Rect key={sq} x={x} y={y} width={1} height={1} fill={light ? t.boardLight : t.boardDark} />);
     if (last && (last.from === sq || last.to === sq)) squares.push(<Rect key={'l' + sq} x={x} y={y} width={1} height={1} fill={t.lastMove} />);
     if (highlight.includes(sq)) squares.push(<Rect key={'h' + sq} x={x} y={y} width={1} height={1} fill="rgba(132,169,255,0.55)" />);
+    if (pre && (pre.from === sq || pre.to === sq)) squares.push(<Rect key={'p' + sq} x={x} y={y} width={1} height={1} fill={PRE} />);
     if (sel === sq) squares.push(<Rect key={'s' + sq} x={x} y={y} width={1} height={1} fill={t.selected} />);
     if (checkSq === sq) squares.push(<Circle key={'c' + sq} cx={x + 0.5} cy={y + 0.5} r={0.5} fill={t.check} />);
     const p = board[r][f];
-    if (p) pieces.push(<View key={sq + p.color + p.type} pointerEvents="none" style={{ position: 'absolute', left: x * s, top: y * s, width: s, height: s }}><Piece code={p.color + p.type.toUpperCase()} size={s} /></View>);
+    if (p) pieces.push(<View key={sq + p.color + p.type} pointerEvents="none" style={{ position: 'absolute', left: x * s, top: y * s, width: s, height: s, opacity: drag?.from === sq ? 0.3 : 1 }}><Piece code={p.color + p.type.toUpperCase()} size={s} /></View>);
   }
   const labels: React.ReactNode[] = [];
   if (coords) for (let i = 0; i < 8; i++) {
@@ -80,6 +181,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
       ? <Circle key={'t' + sq} cx={x + 0.5} cy={y + 0.5} r={0.45} stroke="rgba(18,26,43,0.35)" strokeWidth={0.08} fill="none" />
       : <Circle key={'t' + sq} cx={x + 0.5} cy={y + 0.5} r={0.16} fill="rgba(18,26,43,0.32)" />);
   });
+  if (hover && drag) { const { x, y } = pos(hover); overlay.push(<Rect key="hov" x={x + 0.04} y={y + 0.04} width={0.92} height={0.92} fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth={0.08} />); }
   arrows.forEach((a, i) => {
     const A = pos(a.from), B = pos(a.to);
     const x1 = A.x + 0.5, y1 = A.y + 0.5, x2 = B.x + 0.5, y2 = B.y + 0.5;
@@ -98,15 +200,13 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
       {pieces}
       <Svg width={size} height={size} viewBox="0 0 8 8" style={{ position: 'absolute' }} pointerEvents="none">{overlay}</Svg>
       {badge ? (() => { const { x, y } = pos(badge.square); const b = s * 0.42; return <View pointerEvents="none" style={{ position: 'absolute', left: Math.min(size - b, (x + 1) * s - b * 0.7), top: Math.max(0, y * s - b * 0.3) }}><ClassIcon cls={badge.cls} size={b} /></View>; })() : null}
-      {movable ? (
-        <View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size, flexDirection: 'row', flexWrap: 'wrap' }}>
-          {Array.from({ length: 64 }, (_, k) => {
-            const x = k % 8, y = Math.floor(k / 8);
-            const f = flip ? 7 - x : x, r = flip ? 7 - y : y;
-            const sq = FILES[f] + (8 - r);
-            return <Pressable key={k} onPress={() => tap(sq)} accessibilityLabel={sq} style={{ width: s, height: s }} />;
-          })}
-        </View>
+      {drag ? (
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: s, height: s, zIndex: 5, transform: [...ghost.getTranslateTransform(), { scale: Platform.OS === 'web' ? 1.08 : 1.3 }] }}>
+          <Piece code={drag.code} size={s} />
+        </Animated.View>
+      ) : null}
+      {mode ? (
+        <View {...pan.panHandlers} accessibilityLabel="Tabuleiro" style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size }, Platform.OS === 'web' ? ({ touchAction: 'none', userSelect: 'none', cursor: 'pointer' } as any) : null]} />
       ) : null}
     </View>
   );

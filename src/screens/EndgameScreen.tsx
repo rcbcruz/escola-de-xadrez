@@ -45,7 +45,7 @@ const userCp = (e: Endgame, whiteCp: number) => (e.you === 'w' ? whiteCp : -whit
 function countMine(e: Endgame, list: string[]) { const c = new Chess(e.fen); let n = 0; for (const s of list) { if (c.move(s).color === e.you) n++; } return n; }
 
 export default function EndgameScreen({ id }: { id: string }) {
-  const t = useTheme(); const nav = useNav(); const log = useLog(); const { getJSON, setJSON } = useStore();
+  const t = useTheme(); const nav = useNav(); const log = useLog(); const { getJSON, setJSON, settings } = useStore();
   const eg = ENDGAMES.find(e => e.id === id)!;
   const [sans, setSans] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -161,7 +161,7 @@ export default function EndgameScreen({ id }: { id: string }) {
       </Card>
     </View>
   );
-  const board = <View style={{ alignSelf: 'center', borderRadius: 8, overflow: 'hidden' }}><Board fen={c.fen()} size={size} flip={eg.you === 'b'} last={last} arrows={arrows} movable={yourTurn ? eg.you : null} onMove={onMove} /></View>;
+  const board = <View style={{ alignSelf: 'center', borderRadius: 8, overflow: 'hidden' }}><Board fen={c.fen()} size={size} flip={eg.you === 'b'} last={last} arrows={arrows} movable={yourTurn ? eg.you : null} premove={settings.premove && !over && !msg?.warn ? eg.you : null} onMove={onMove} /></View>;
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <Header title={eg.nome} onBack={nav.pop} right={<T v="small" muted style={{ marginRight: 12 }}>você joga de {eg.you === 'w' ? 'brancas' : 'pretas'}</T>} />

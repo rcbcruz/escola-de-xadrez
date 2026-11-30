@@ -40,6 +40,8 @@ export default function ProfileScreen() {
         <Row><TextInput value={user} onChangeText={setUser} onBlur={() => setSettings({ user: user.trim() })} onSubmitEditing={() => setSettings({ user: user.trim() })} autoCapitalize="none" autoCorrect={false} placeholder="ex.: rodrigo123" placeholderTextColor={t.mute} style={[input, { flex: 1 }]} /></Row>
         <T v="label" muted>Profundidade da análise</T>
         <Segmented value={String(settings.depth) as any} onChange={(v: string) => setSettings({ depth: +v })} options={[{ key: '14', label: 'Rápida' }, { key: '16', label: 'Padrão' }, { key: '18', label: 'Profunda' }]} />
+        <T v="label" muted>Pré-lance (contra o bot e nos finais)</T>
+        <Segmented value={settings.premove ? 'on' : 'off'} onChange={v => setSettings({ premove: v === 'on' })} options={[{ key: 'on', label: 'Ligado' }, { key: 'off', label: 'Desligado' }]} />
         <T v="label" muted>Aparência</T>
         <Segmented value={settings.theme} onChange={v => setSettings({ theme: v })} options={[{ key: 'system', label: 'Automática' }, { key: 'dark', label: 'Escura' }, { key: 'light', label: 'Clara' }]} />
       </Card>

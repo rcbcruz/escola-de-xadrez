@@ -11,4 +11,5 @@
 - Visual: marca rcpolgar (irmã do pcpolgar). Navy #121a2b, amarelo #ffd25e para ações (`t.primary`; texto amarelo usa `t.accent`, que escurece no tema claro), casas #efe3c2/#50638f, seta do motor verde #5fd39a. Fontes: ArchivoX (Archivo largo, `F.display`/`F.black`) nos títulos e Archivo no texto. Logo em `src/components/Logo.tsx`.
 - Plano de 4 semanas em `src/plan.ts`; missões contam pela atividade de `progress.ts`. Táticas vêm da API do Lichess (`/api/puzzle/next?angle=tema&difficulty=`): jogue todos os lances do `pgn`; `solution[0]` é o lance do usuário.
 - Finais em `src/data/endgames.ts`: confira toda posição nova com o motor (o SF19 lite chegou a travar em 8/8/8/3k4/8/8/8/4K2Q w; o motor reinicia sozinho após 60 s).
+- `Board` aceita tocar ou arrastar (um único PanResponder sobre o tabuleiro, com `aria-label` "Tabuleiro"; a peça arrastada é um `Animated.View`). Com `premove={cor}` o usuário deixa um pré-lance na vez do adversário, jogado assim que `movable` volta para essa cor; Jogar e Finais usam isso (ajuste `settings.premove`).
 - "Meus erros" usa repetição espaçada: `solved[id] = {t, box}`, intervalos 0/1/3/7 dias.

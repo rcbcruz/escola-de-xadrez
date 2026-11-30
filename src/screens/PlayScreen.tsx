@@ -243,7 +243,7 @@ export default function PlayScreen() {
         {fb.paused ? <Row gap={8} style={{ marginTop: 6, flexWrap: 'wrap' }}><Btn small title="Voltar o lance" onPress={undo} /><Btn small kind="secondary" title="Seguir assim" onPress={cont} /></Row> : null}
       </Coach>
     );
-  } else coach = <Coach headline={busy ?? (yourTurn ? 'Sua vez' : 'Vez do bot')} body={fb?.k === 'info' ? fb.text : yourTurn ? 'Toque na peça e depois na casa de destino.' : ''} />;
+  } else coach = <Coach headline={busy ?? (yourTurn ? 'Sua vez' : 'Vez do bot')} body={fb?.k === 'info' ? fb.text : yourTurn ? 'Arraste a peça ou toque nela e depois na casa de destino.' : settings.premove ? 'Você já pode deixar um pré-lance: ele sai assim que o bot jogar.' : ''} />;
 
   const strip = (who: 'you' | 'bot') => (
     <Row style={{ justifyContent: 'space-between', paddingVertical: 6, width: size }}>
@@ -258,7 +258,7 @@ export default function PlayScreen() {
     <View style={{ alignItems: 'center' }}>
       {strip(flip === (g.you === 'b') ? 'bot' : 'you')}
       <View style={{ borderRadius: 8, overflow: 'hidden' }}>
-        <Board fen={c.fen()} size={size} flip={flip} last={last} arrows={arrows} badge={badge} movable={yourTurn ? g.you : null} onMove={onMove} />
+        <Board fen={c.fen()} size={size} flip={flip} last={last} arrows={arrows} badge={badge} movable={yourTurn ? g.you : null} premove={settings.premove && !g.over && !(fb && 'paused' in fb && fb.paused) ? g.you : null} onMove={onMove} />
       </View>
       {strip(flip === (g.you === 'b') ? 'you' : 'bot')}
     </View>
