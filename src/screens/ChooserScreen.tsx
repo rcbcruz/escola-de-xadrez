@@ -1,0 +1,101 @@
+// "Quem vai jogar?": a primeira tela do app. Adulto (treino) ou uma criança (rcpolgar Kids).
+import React, { useState } from 'react';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Mark } from '../components/Logo';
+import { AVATARS } from '../kids/data';
+import { ParentGate } from '../kids/KidsApp';
+import { totalStars, useKids } from '../kids/profiles';
+import { K, KBtn, KF, KidPiece } from '../kids/ui';
+import { useStore } from '../store';
+import { F, useTheme } from '../theme';
+
+export default function ChooserScreen({ onAdult, onKid, onParents }: { onAdult: () => void; onKid: (id: string) => void; onParents: () => void }) {
+  const t = useTheme(); const ins = useSafeAreaInsets();
+  const { getJSON } = useStore();
+  const { kids, add } = useKids();
+  const adult = getJSON<{ name: string } | null>('profile', null);
+  const [creating, setCreating] = useState(false);
+  const [gate, setGate] = useState(false);
+  const [name, setName] = useState('');
+  const [avatar, setAvatar] = useState(AVATARS[0].kind);
+  const [age, setAge] = useState<'pequeno' | 'medio' | 'grande'>('medio');
+
+  const card = { borderRadius: 22, padding: 16, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 14 };
+  if (creating) {
+    return (
+      <View style={{ flex: 1, backgroundColor: K.bg }}>
+        <ScrollView contentContainerStyle={{ padding: 22, paddingTop: ins.top + 22, paddingBottom: ins.bottom + 30, gap: 16, width: '100%', maxWidth: 480, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+          <Text style={{ fontFamily: KF.title, fontSize: 30, color: K.ink }}>Novo jogador</Text>
+          <Text style={{ fontFamily: KF.med, fontSize: 16, color: K.mute }}>Só o primeiro nome ou um apelido. Não pedimos e-mail nem outros dados da criança.</Text>
+          <TextInput value={name} onChangeText={setName} placeholder="Nome da criança" placeholderTextColor="#8aa597" autoCapitalize="words"
+            style={{ fontFamily: KF.semi, fontSize: 20, color: K.ink, backgroundColor: K.card, borderRadius: 18, borderWidth: 2, borderColor: K.line, paddingHorizontal: 16, paddingVertical: 14 }} />
+          <Text style={{ fontFamily: KF.semi, fontSize: 17, color: K.ink }}>Escolha um amigo</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {AVATARS.map(a => (
+              <Pressable key={a.kind} onPress={() => setAvatar(a.kind)} style={{ alignItems: 'center', gap: 4, padding: 8, borderRadius: 18, backgroundColor: avatar === a.kind ? K.card : 'transparent', borderWidth: 3, borderColor: avatar === a.kind ? a.color : 'transparent' }}>
+                <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={a.kind} size={54} /></View>
+                <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{a.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={{ fontFamily: KF.semi, fontSize: 17, color: K.ink }}>Idade</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {([['pequeno', '4 a 6'], ['medio', '7 a 9'], ['grande', '10 a 12']] as const).map(([k, l]) => (
+              <Pressable key={k} onPress={() => setAge(k)} style={{ flex: 1, paddingVertical: 12, borderRadius: 16, alignItems: 'center', backgroundColor: age === k ? K.yellow : K.card, borderWidth: 2, borderColor: age === k ? K.yellowEdge : K.line }}>
+                <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink }}>{l} anos</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.mute }}>Para 4 a 6 anos, o app lê tudo em voz alta.</Text>
+          <KBtn title="Criar e começar" onPress={() => { if (!name.trim()) return; const k = add({ name: name.trim().slice(0, 20), avatar, age, voice: age === 'pequeno' }); setCreating(false); setName(''); onKid(k.id); }} />
+          <KBtn kind="white" title="Cancelar" onPress={() => setCreating(false)} />
+        </ScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <ScrollView contentContainerStyle={{ padding: 22, paddingTop: ins.top + 30, paddingBottom: ins.bottom + 30, gap: 14, width: '100%', maxWidth: 480, alignSelf: 'center', flexGrow: 1, justifyContent: 'center' }}>
+        <Mark size={56} />
+        <Text style={{ fontFamily: F.display, fontSize: 34, lineHeight: 40, color: t.ink }}>Quem vai jogar?</Text>
+        <Pressable onPress={onAdult} style={({ pressed }) => ({ ...card, backgroundColor: t.surf, borderWidth: 1, borderColor: t.line, opacity: pressed ? 0.85 : 1 })}>
+          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: F.display, fontSize: 26, color: t.primaryInk }}>{adult ? adult.name.slice(0, 1).toUpperCase() : 'A'}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: F.bold, fontSize: 18, color: t.ink }}>{adult ? adult.name : 'Adulto'}</Text>
+            <Text style={{ fontFamily: F.body, fontSize: 14, color: t.mute }}>Treino de xadrez: plano, táticas, revisão</Text>
+          </View>
+        </Pressable>
+        <Text style={{ fontFamily: F.semi, fontSize: 15, color: t.mute, marginTop: 8 }}>rcpolgar Kids</Text>
+        {kids.map(k => {
+          const a = AVATARS.find(x => x.kind === k.avatar)!;
+          return (
+            <Pressable key={k.id} onPress={() => onKid(k.id)} style={({ pressed }) => ({ ...card, backgroundColor: K.bg, opacity: pressed ? 0.85 : 1 })}>
+              <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={k.avatar} size={46} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>{k.name}</Text>
+                <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.mute }}>{totalStars(k)} estrelas</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+        <Pressable onPress={() => setCreating(true)} style={({ pressed }) => ({ ...card, backgroundColor: K.yellow, opacity: pressed ? 0.85 : 1 })}>
+          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#fff6dc', alignItems: 'center', justifyContent: 'center' }}><KidPiece kind="p" size={46} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>{kids.length ? 'Adicionar criança' : 'Modo Kids'}</Text>
+            <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.ink }}>Aprender xadrez brincando, uma peça de cada vez</Text>
+          </View>
+        </Pressable>
+        {kids.length ? (
+          <Pressable onPress={() => setGate(true)} style={{ alignSelf: 'center', padding: 12 }}>
+            <Text style={{ fontFamily: F.semi, fontSize: 15, color: t.mute }}>Área dos pais</Text>
+          </Pressable>
+        ) : null}
+      </ScrollView>
+      {gate ? <ParentGate title="Área dos pais" onCancel={() => setGate(false)} onPass={() => { setGate(false); onParents(); }} /> : null}
+    </View>
+  );
+}

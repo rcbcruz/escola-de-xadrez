@@ -1,0 +1,124 @@
+// Conteúdo do setor Kids: personagens, mundos e fases. Tudo original (personagens próprios do rcpolgar).
+import { Kind, Piece } from './engine';
+
+export type Collect = { type: 'collect'; size: number; hero: Piece; stars?: string[]; enemies?: Piece[]; rocks?: string[]; guards?: Piece[]; par: number };
+export type Escape = { type: 'escape'; size: number; rounds: { hero: Piece; enemies: Piece[]; rocks?: string[] }[] };
+export type RaceL = { type: 'race'; size: number; files: string };
+export type Quiz = { type: 'quiz'; items: { fen: string; check: boolean }[] };
+export type Mate = { type: 'mate'; fens: string[] };
+export type Level = { id: string; name: string; say: string; tip: string } & (Collect | Escape | RaceL | Quiz | Mate);
+export type World = { id: string; name: string; hero: Kind; char: string; color: string; intro: string[]; levels: Level[]; belt?: Belt; sticker: string };
+export type Belt = { name: string; color: string; ink: string };
+
+export const BELTS: Belt[] = [
+  { name: 'Faixa branca', color: '#ffffff', ink: '#173b2a' },
+  { name: 'Faixa amarela', color: '#ffd25e', ink: '#173b2a' },
+  { name: 'Faixa laranja', color: '#ff9a3d', ink: '#173b2a' },
+  { name: 'Faixa verde', color: '#3fbf7f', ink: '#ffffff' },
+];
+
+const e = (kind: Kind, at: string): Piece => ({ kind, at });
+
+export const WORLDS: World[] = [
+  {
+    id: 'peao', name: 'Vila dos Peões', hero: 'p', char: 'Pepe, o Peão', color: '#7ac74f', sticker: 'Pepe corajoso',
+    intro: ['Oi! Eu sou o Pepe, o Peão. Sou pequeno, mas muito corajoso!', 'Eu só ando para frente, uma casinha de cada vez. Na primeira vez, posso dar dois passos!', 'E tem um segredo: para comer, eu ando de ladinho, na diagonal.'],
+    levels: [
+      { id: 'p1', name: 'Passo a passo', say: 'Pegue as estrelas andando para frente!', tip: 'O peão só anda para frente: toque na bolinha.', type: 'collect', size: 5, hero: e('p', 'c1'), stars: ['c2', 'c3', 'c4'], par: 3 },
+      { id: 'p2', name: 'Comer de ladinho', say: 'Os peões pretos estão no caminho. Coma de ladinho!', tip: 'Para comer, o peão anda uma casa na diagonal para frente.', type: 'collect', size: 5, hero: e('p', 'b1'), stars: ['c3', 'd5'], enemies: [e('p', 'c2'), e('p', 'd4')], par: 4 },
+      { id: 'p3', name: 'Guerra dos Peões', say: 'Leve um peão até o outro lado antes do adversário!', tip: 'Peão que fica na frente de outro trava. Procure um caminho livre ou coma!', type: 'race', size: 6, files: 'bcde' },
+    ],
+  },
+  {
+    id: 'torre', name: 'Torre Fortaleza', hero: 'r', char: 'Teca, a Torre', color: '#4fb3ff', sticker: 'Teca fortaleza',
+    intro: ['Eu sou a Teca, a Torre! Eu ando reto: para frente, para trás e para os lados.', 'Posso andar quantas casas quiser, mas não pulo ninguém.'],
+    belt: BELTS[0],
+    levels: [
+      { id: 'r1', name: 'Linhas retas', say: 'Pegue as três estrelas!', tip: 'A torre anda reto, quantas casas quiser.', type: 'collect', size: 5, hero: e('r', 'a1'), stars: ['a4', 'd4', 'd1'], par: 3 },
+      { id: 'r2', name: 'Desvie das pedras', say: 'As pedras bloqueiam o caminho. Dê a volta!', tip: 'A torre não passa por cima das pedras.', type: 'collect', size: 5, hero: e('r', 'a1'), stars: ['e1', 'a5', 'e5'], rocks: ['c1', 'c2', 'c4'], par: 3 },
+      { id: 'r3', name: 'Torre comilona', say: 'Coma todos os peões pretos!', tip: 'Ao comer, a torre para naquela casa.', type: 'collect', size: 6, hero: e('r', 'a1'), enemies: [e('p', 'a4'), e('p', 'f4'), e('p', 'f1'), e('p', 'b1')], par: 4 },
+    ],
+  },
+  {
+    id: 'bispo', name: 'Floresta do Bispo', hero: 'b', char: 'Bia, a Bispa', color: '#b07cff', sticker: 'Bia na floresta',
+    intro: ['Eu sou a Bia! Eu ando na diagonal, de cantinho.', 'Repare: eu fico sempre nas casas da mesma cor. Que mágica!'],
+    levels: [
+      { id: 'b1', name: 'Diagonais', say: 'Pegue as estrelas andando na diagonal!', tip: 'O bispo anda de cantinho, quantas casas quiser.', type: 'collect', size: 5, hero: e('b', 'c1'), stars: ['e3', 'c5', 'a3'], par: 3 },
+      { id: 'b2', name: 'Bispo comilão', say: 'Coma os três peões!', tip: 'Olhe as diagonais de cada peão.', type: 'collect', size: 5, hero: e('b', 'a1'), enemies: [e('p', 'c3'), e('p', 'e1'), e('p', 'a5')], par: 3 },
+      { id: 'b3', name: 'Fuja!', say: 'A Bia está sendo atacada! Leve-a para uma casa segura.', tip: 'Casa segura é a que a peça preta não alcança. Às vezes dá para comer quem ataca!', type: 'escape', size: 5, rounds: [
+        { hero: e('b', 'c3'), enemies: [e('r', 'c5')] },
+        { hero: e('b', 'd4'), enemies: [e('n', 'b3')] },
+        { hero: e('b', 'b2'), enemies: [e('q', 'd4')] },
+      ] },
+    ],
+  },
+  {
+    id: 'cavalo', name: 'Vale do Cavalo', hero: 'n', char: 'Caco, o Cavalo', color: '#ff9a3d', sticker: 'Caco saltador',
+    intro: ['Eu sou o Caco! Eu pulo em forma de L: dois passos e uma curvinha.', 'E sou o único que pula por cima de todo mundo!'],
+    belt: BELTS[1],
+    levels: [
+      { id: 'n1', name: 'Pulo em L', say: 'Pule para pegar as estrelas!', tip: 'Dois passos para um lado e um para o outro: um L!', type: 'collect', size: 4, hero: e('n', 'a1'), stars: ['b3', 'd4', 'c2'], par: 3 },
+      { id: 'n2', name: 'Cavalo comilão', say: 'Coma os quatro peões pulando!', tip: 'Conte: dois e um. O cavalo sempre muda a cor da casa.', type: 'collect', size: 5, hero: e('n', 'b1'), enemies: [e('p', 'c3'), e('p', 'e4'), e('p', 'd2'), e('p', 'b3')], par: 4 },
+      { id: 'n3', name: 'Pula pedra', say: 'Pedras em volta? O Caco pula por cima!', tip: 'O cavalo é o único que pula outras peças e pedras.', type: 'collect', size: 5, hero: e('n', 'a1'), stars: ['c2', 'e3', 'd5'], rocks: ['a2', 'b2', 'b1'], par: 3 },
+    ],
+  },
+  {
+    id: 'rainha', name: 'Castelo da Rainha', hero: 'q', char: 'Rita, a Rainha', color: '#ff6b8a', sticker: 'Rainha Rita',
+    intro: ['Eu sou a Rita, a Rainha! Sou a peça mais forte do tabuleiro.', 'Eu ando reto como a torre e na diagonal como o bispo. Quantas casas quiser!'],
+    levels: [
+      { id: 'q1', name: 'Rainha poderosa', say: 'Pegue as estrelas!', tip: 'A rainha anda reto e na diagonal.', type: 'collect', size: 6, hero: e('q', 'd1'), stars: ['d6', 'a3', 'f3'], par: 3 },
+      { id: 'q2', name: 'Banquete', say: 'Coma todos os peões!', tip: 'Procure um caminho em que cada lance come um peão.', type: 'collect', size: 6, hero: e('q', 'a1'), enemies: [e('p', 'c3'), e('p', 'c6'), e('p', 'f6'), e('p', 'f1')], par: 4 },
+      { id: 'q3', name: 'Fuja, rainha!', say: 'A rainha é valiosa: leve-a para longe do perigo!', tip: 'Antes de mexer, veja onde a peça preta ataca.', type: 'escape', size: 6, rounds: [
+        { hero: e('q', 'd4'), enemies: [e('n', 'f5')] },
+        { hero: e('q', 'c3'), enemies: [e('p', 'd4'), e('p', 'b5')] },
+        { hero: e('q', 'e2'), enemies: [e('b', 'b5')] },
+      ] },
+    ],
+  },
+  {
+    id: 'rei', name: 'Trono do Rei', hero: 'k', char: 'Beto, o Rei', color: '#ffd25e', sticker: 'Rei Beto',
+    intro: ['Eu sou o Beto, o Rei! Eu ando só uma casinha, para qualquer lado.', 'Eu sou a peça mais importante: nunca posso ficar numa casa atacada.', 'Quando um rei é atacado, chamamos de XEQUE!'],
+    belt: BELTS[2],
+    levels: [
+      { id: 'k1', name: 'Um passinho', say: 'Pegue as estrelas, uma casa de cada vez!', tip: 'O rei anda uma casa para qualquer lado.', type: 'collect', size: 5, hero: e('k', 'c1'), stars: ['c2', 'd3', 'e3'], par: 3 },
+      { id: 'k2', name: 'Rei cuidadoso', say: 'A torre preta vigia a linha dela. Não pise onde ela ataca!', tip: 'A pedra protege uma casa da torre. Procure o caminho seguro.', type: 'collect', size: 5, hero: e('k', 'a1'), stars: ['b2', 'a4', 'c5'], rocks: ['b3'], guards: [e('r', 'e3')], par: 5 },
+      { id: 'k3', name: 'Xeque ou não?', say: 'O rei branco está sendo atacado? Responda!', tip: 'Siga as linhas de cada peça preta até o rei.', type: 'quiz', items: [
+        { fen: '4k3/8/8/8/8/8/8/r3K3 w - - 0 1', check: true },
+        { fen: '4k3/8/8/8/8/8/4p3/4K3 w - - 0 1', check: false },
+        { fen: '4k3/8/8/8/1b6/8/8/4K3 w - - 0 1', check: true },
+        { fen: '4k3/4r3/8/8/8/8/4P3/4K3 w - - 0 1', check: false },
+        { fen: '4k3/8/8/8/8/3n4/8/4K3 w - - 0 1', check: true },
+        { fen: '4k3/8/8/8/8/4n3/8/4K3 w - - 0 1', check: false },
+      ] },
+    ],
+  },
+  {
+    id: 'mate', name: 'Arena do Xeque-mate', hero: 'q', char: 'Todos juntos', color: '#3fbf7f', sticker: 'Campeões da arena',
+    intro: ['Chegou a hora de ganhar a partida!', 'XEQUE-MATE é quando o rei está atacado e não tem como escapar.', 'Encontre o lance que dá xeque-mate de uma vez!'],
+    belt: BELTS[3],
+    levels: [
+      { id: 'm1', name: 'Primeiros mates', say: 'Dê xeque-mate em um lance!', tip: 'Ataque o rei de um jeito que ele não tenha casa para fugir.', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', '7k/8/6K1/8/8/8/8/Q7 w - - 0 1', 'k7/1R6/2K5/8/8/8/8/7R w - - 0 1'] },
+      { id: 'm2', name: 'Mates famosos', say: 'Mais três mates! Esses são clássicos.', tip: 'Olhe as casas em volta do rei preto: quais estão livres?', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', '6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1'] },
+      { id: 'm3', name: 'Prova da faixa verde', say: 'A prova final! Três mates para ganhar a faixa verde.', tip: 'O seu rei também ajuda a prender o rei preto.', type: 'mate', fens: ['3k4/8/3K4/8/8/8/8/7R w - - 0 1', '4k3/8/4K3/8/8/8/8/7Q w - - 0 1', 'k7/pp6/8/8/8/8/8/K6R w - - 0 1'] },
+    ],
+  },
+];
+
+export const ALL_LEVELS = WORLDS.flatMap(w => w.levels.map(l => ({ ...l, world: w.id })));
+export const MAX_STARS = ALL_LEVELS.length * 3;
+
+/** Personagens que a criança pode escolher como avatar. */
+export const AVATARS: { kind: Kind; name: string; color: string }[] = [
+  { kind: 'p', name: 'Pepe', color: '#7ac74f' }, { kind: 'r', name: 'Teca', color: '#4fb3ff' }, { kind: 'b', name: 'Bia', color: '#b07cff' },
+  { kind: 'n', name: 'Caco', color: '#ff9a3d' }, { kind: 'q', name: 'Rita', color: '#ff6b8a' }, { kind: 'k', name: 'Beto', color: '#ffd25e' },
+];
+
+export const TIPS_FOR_PARENTS: Record<string, string> = {
+  peao: 'Jogue a Guerra dos Peões num tabuleiro de verdade: só peões, quem chegar primeiro ao outro lado ganha.',
+  torre: 'Peça para a criança mostrar com o dedo até onde a torre consegue ir. Esconda uma moeda e veja se a torre "alcança".',
+  bispo: 'Pergunte: "por que o bispo nunca muda de cor?" Deixe a criança descobrir.',
+  cavalo: 'Brinque de "pular em L" no chão da casa, com quadrados de fita crepe.',
+  rainha: 'Reforce: a rainha é valiosa. Antes de mexer, perguntem juntos "ela vai ficar segura lá?".',
+  rei: 'Jogue "xeque ou não?" com peças reais: monte uma posição e a criança responde.',
+  mate: 'Jogue partidas curtas só com rei e torre contra rei, ajudando a criança a dar o mate.',
+};

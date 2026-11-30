@@ -6,6 +6,9 @@ App de xadrez para voltar a subir de rating: revisa suas partidas do chess.com c
 
 ## O que tem
 
+- **Quem vai jogar?:** ao abrir, escolha o perfil adulto ou o de uma criança.
+- **rcpolgar Kids:** xadrez para crianças, uma peça de cada vez. Sete mundos com personagens (Pepe, o Peão; Teca, a Torre; Bia, a Bispa; Caco, o Cavalo; Rita, a Rainha; Beto, o Rei) e minijogos em tabuleiros pequenos: pegar estrelas, comer peças, fugir do ataque, Guerra dos Peões, xeque ou não e mate em 1. Estrelas, álbum de figurinhas, faixas com certificado para imprimir, narração em voz, pausa depois de 20 minutos e uma pergunta para adultos antes de sair. A Área dos pais mostra o que a criança aprendeu, o tempo da semana e o que fazer junto em casa. Perfis só com o primeiro nome, sem anúncios nem contato com estranhos.
+
 - **Plano:** plano de férias de 4 semanas (Tirar a ferrugem, Repertório, Finais e conversão, Competição). Cada dia tem missões que se marcam sozinhas pela atividade no app, e cada semana tem uma meta medida (capivaradas contra o bot, nota nos testes, finais conquistados, rating). Inclui a checklist antes de cada lance e o link para o guia do treinador.
 - **Treinar:**
   - Táticas do Lichess por tema (peça pendurada, garfo, cravada, mates...) e dificuldade, com explicação do erro e seta da refutação. Opção "Meus pontos fracos" puxa os temas em que você mais erra (nas táticas e nas suas partidas).

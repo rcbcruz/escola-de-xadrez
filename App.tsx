@@ -14,6 +14,12 @@ import EngineHost from './src/chess/EngineHost';
 import Drawer from './src/components/Drawer';
 import { Lockup } from './src/components/Logo';
 import WelcomeScreen from './src/screens/WelcomeScreen';
+import ChooserScreen from './src/screens/ChooserScreen';
+import ParentsScreen from './src/screens/ParentsScreen';
+import KidsApp from './src/kids/KidsApp';
+import { Fredoka_500Medium } from '@expo-google-fonts/fredoka/500Medium';
+import { Fredoka_600SemiBold } from '@expo-google-fonts/fredoka/600SemiBold';
+import { Fredoka_700Bold } from '@expo-google-fonts/fredoka/700Bold';
 import { NavCtx, Route, TabKey, TrainSub } from './src/nav';
 import AtlasScreen from './src/screens/AtlasScreen';
 import EndgameScreen from './src/screens/EndgameScreen';
@@ -43,6 +49,8 @@ const TABS: { key: TabKey; label: string; icon: (c: string) => React.ReactNode }
 function Shell() {
   const { ready, settings, getJSON } = useStore();
   const [menu, setMenu] = useState(false);
+  // Quem está usando: a tela de escolha (ao abrir o app), o adulto ou uma criança (modo Kids).
+  const [mode, setMode] = useState<'choose' | 'adult' | { kid: string }>('choose');
   const profile = ready ? getJSON<{ name: string } | null>('profile', null) : null;
   // Tira a tela de abertura animada (index.html) quando o app está pronto.
   useEffect(() => { if (ready && Platform.OS === 'web') (window as any).__hideSplash?.(); }, [ready]);
@@ -68,6 +76,7 @@ function Shell() {
   else if (top?.name === 'review') screen = <ReviewScreen key={top.id + (top.ply ?? '') + (top.onlyMine ? 'm' : '')} id={top.id} ply={top.ply} onlyMine={top.onlyMine} />;
   else if (top?.name === 'lesson') screen = <LessonScreen key={top.id + (top.ply ?? '')} id={top.id} mode={top.mode} ply={top.ply} />;
   else if (top?.name === 'test') screen = <TestScreen key={String(top.lessonId)} lessonId={top.lessonId ?? null} />;
+  else if (top?.name === 'parents') screen = <ParentsScreen />;
   else if (top?.name === 'atlas') screen = <AtlasScreen id={top.id} />;
   else if (top?.name === 'rush') screen = <RushScreen />;
   else if (top?.name === 'endgame') screen = <EndgameScreen key={top.id} id={top.id} />;
@@ -89,6 +98,19 @@ function Shell() {
     );
   };
 
+  if (ready && mode !== 'adult') {
+    return (
+      <ThemeCtx.Provider value={theme}>
+        <NavCtx.Provider value={nav}>
+          <View style={{ flex: 1, backgroundColor: theme.bg }}>
+            {mode === 'choose'
+              ? <ChooserScreen onAdult={() => { setStack([]); setMode('adult'); }} onKid={id => setMode({ kid: id })} onParents={() => { setStack([{ name: 'parents' }]); setMode('adult'); }} />
+              : <KidsApp kidId={mode.kid} onExit={() => setMode('choose')} />}
+          </View>
+        </NavCtx.Provider>
+      </ThemeCtx.Provider>
+    );
+  }
   return (
     <ThemeCtx.Provider value={theme}>
       <NavCtx.Provider value={nav}>
@@ -122,7 +144,7 @@ function Shell() {
             <View style={{ flexDirection: 'row', paddingHorizontal: 4 }}>{TABS.map(x => tabButton(x, false))}</View>
           </SafeAreaView>
         ) : null}
-        {profile ? <Drawer open={menu} onClose={() => setMenu(false)} tab={tab} go={it => { if (it.route) { setStack([it.route]); } else if (it.tab) nav.setTab(it.tab, it.trainSub); }} /> : null}
+        {profile ? <Drawer open={menu} onClose={() => setMenu(false)} tab={tab} onSwitch={() => { setMenu(false); setMode('choose'); }} go={it => { if (it.route) { setStack([it.route]); } else if (it.tab) nav.setTab(it.tab, it.trainSub); }} /> : null}
       </NavCtx.Provider>
     </ThemeCtx.Provider>
   );
@@ -141,7 +163,7 @@ function Enter({ children, push }: { children: React.ReactNode; push: boolean })
 
 export default function App() {
   const [loaded] = useFonts({
-    YoungSerif_400Regular,
+    YoungSerif_400Regular, Fredoka_500Medium, Fredoka_600SemiBold, Fredoka_700Bold,
     Archivo_400Regular, Archivo_500Medium, Archivo_600SemiBold, Archivo_700Bold,
     'ArchivoX-Bold': require('./assets/fonts/ArchivoX-Bold.ttf'),
     'ArchivoX-SemiBold': require('./assets/fonts/ArchivoX-SemiBold.ttf'),

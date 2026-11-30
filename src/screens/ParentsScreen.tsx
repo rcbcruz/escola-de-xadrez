@@ -1,0 +1,81 @@
+// Área dos pais: o que cada criança aprendeu, quanto tempo jogou e como ajudar em casa.
+import React, { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { AVATARS, BELTS, MAX_STARS, TIPS_FOR_PARENTS, WORLDS } from '../kids/data';
+import { currentBelt, nextLevel, today, totalStars, useKids, weekMinutes, worldDone } from '../kids/profiles';
+import { KidPiece } from '../kids/ui';
+import { useNav } from '../nav';
+import { useTheme } from '../theme';
+import { Btn, Card, Header, Progress, Row, Screen, Section, Segmented, T } from '../ui';
+
+export default function ParentsScreen() {
+  const t = useTheme(); const nav = useNav();
+  const { kids, update, remove } = useKids();
+  const [del, setDel] = useState<string | null>(null);
+  return (
+    <Screen>
+      <Header title="Área dos pais" onBack={nav.pop} />
+      <T muted>O progresso de cada criança no rcpolgar Kids. Os perfis guardam só o primeiro nome e ficam neste aparelho.</T>
+      {!kids.length ? <Card><T>Nenhuma criança ainda. Na tela "Quem vai jogar?", toque em Modo Kids para criar um perfil.</T></Card> : null}
+      {kids.map(k => {
+        const a = AVATARS.find(x => x.kind === k.avatar)!;
+        const done = WORLDS.filter(w => worldDone(k, w.id));
+        const cur = WORLDS.find(w => !worldDone(k, w.id));
+        const nl = nextLevel(k); const belt = currentBelt(k);
+        const nextBelt = BELTS.find(b => !k.belts.some(x => x.name === b.name));
+        const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); const key = d.toLocaleDateString('sv-SE'); return { key, m: k.minutes[key] ?? 0, l: d.toLocaleDateString('pt-BR', { weekday: 'narrow' }) }; });
+        const maxM = Math.max(20, ...days.map(d => d.m));
+        return (
+          <Section key={k.id} title={k.name}>
+            <Card style={{ gap: 14 }}>
+              <Row gap={12} style={{ alignItems: 'center' }}>
+                <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={k.avatar} size={44} /></View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T v="strong">{totalStars(k)} de {MAX_STARS} estrelas</T>
+                  <T v="small" muted>{belt ? belt.name : 'Ainda sem faixa'}{nextBelt ? `; próxima: ${nextBelt.name.toLowerCase()}` : '; todas as faixas!'}</T>
+                </View>
+              </Row>
+              <Progress value={totalStars(k) / MAX_STARS} />
+              <View style={{ gap: 4 }}>
+                <T v="label" muted>O que já aprendeu</T>
+                <T>{done.length ? done.map(w => w.name).join(', ') : 'Começando pela Vila dos Peões.'}</T>
+              </View>
+              {nl ? <View style={{ gap: 4 }}><T v="label" muted>Próxima fase</T><T>{nl.name} ({WORLDS.find(w => w.id === (nl as any).world)?.name})</T></View> : null}
+              <View style={{ gap: 6 }}>
+                <T v="label" muted>Tempo nos últimos 7 dias: {weekMinutes(k)} min</T>
+                <Row gap={6} style={{ alignItems: 'flex-end', height: 64 }}>
+                  {days.map(d => (
+                    <View key={d.key} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+                      <View style={{ width: '70%', height: Math.max(3, (d.m / maxM) * 44), borderRadius: 4, backgroundColor: d.key === today() ? t.primary : t.surf2 }} />
+                      <T v="small" muted>{d.l}</T>
+                    </View>
+                  ))}
+                </Row>
+              </View>
+              {cur ? (
+                <View style={{ borderLeftWidth: 3, borderLeftColor: t.primary, paddingLeft: 12, gap: 2 }}>
+                  <T v="label" color={t.accent}>Para fazer junto</T>
+                  <T>{TIPS_FOR_PARENTS[cur.id]}</T>
+                </View>
+              ) : null}
+              <View style={{ gap: 6 }}>
+                <T v="label" muted>Ler em voz alta</T>
+                <Segmented value={k.voice ? 'on' : 'off'} onChange={v => update(k.id, x => ({ ...x, voice: v === 'on' }))} options={[{ key: 'on', label: 'Ligado' }, { key: 'off', label: 'Desligado' }]} />
+              </View>
+              <Row gap={8} style={{ flexWrap: 'wrap' }}>
+                <Btn small kind={del === k.id ? 'danger' : 'ghost'} title={del === k.id ? 'Toque de novo para apagar' : 'Apagar perfil'} onPress={() => { if (del === k.id) { remove(k.id); setDel(null); } else setDel(k.id); }} />
+              </Row>
+            </Card>
+          </Section>
+        );
+      })}
+      <Section title="Como o rcpolgar Kids ensina">
+        <Card style={{ gap: 8 }}>
+          <T>Uma peça de cada vez, em minijogos curtos e em tabuleiros pequenos. A criança só vê a partida completa depois de conhecer todas as peças.</T>
+          <T>Errar nunca tira estrelas: o app mostra para onde a peça pode ir e deixa tentar de novo. Depois de {20} minutos seguidos, ele sugere uma pausa.</T>
+          <T>Sem anúncios, sem compras e sem conversa com estranhos.</T>
+        </Card>
+      </Section>
+    </Screen>
+  );
+}

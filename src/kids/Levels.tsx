@@ -1,0 +1,206 @@
+// Os minijogos: coletar/comer, fugir do ataque, guerra dos peões, xeque ou não e mate em 1.
+import { Chess, Square } from 'chess.js';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Text, View } from 'react-native';
+import Board from '../components/Board';
+import { DARK, ThemeCtx } from '../theme';
+import { Collect, Escape, Mate, Quiz, RaceL } from './data';
+import { Board as KB, danger, heroMoves, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner } from './engine';
+import { Cell, K, KBtn, KF, KidBoard } from './ui';
+
+type Done = (stars: number) => void;
+const kidTheme = { ...DARK, boardLight: K.light, boardDark: K.dark, lastMove: 'rgba(255,200,60,0.55)', selected: 'rgba(79,179,255,0.5)', check: 'rgba(255,90,90,0.75)' };
+
+function Line({ text, tone }: { text: string; tone?: 'ok' | 'bad' | null }) {
+  return <Text style={{ fontFamily: KF.semi, fontSize: 18, lineHeight: 24, color: tone === 'ok' ? K.ok : tone === 'bad' ? '#d9473f' : K.ink, textAlign: 'center', minHeight: 50 }}>{text}</Text>;
+}
+const starsFor = (mistakes: number) => (mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1);
+
+export function CollectGame({ level, px, onDone }: { level: Collect; px: number; onDone: Done }) {
+  const start = (): KB => ({ size: level.size, hero: level.hero, stars: level.stars ?? [], enemies: level.enemies ?? [], rocks: level.rocks ?? [], guards: level.guards ?? [] });
+  const [b, setB] = useState<KB>(start);
+  const [moves, setMoves] = useState(0);
+  const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>(null);
+  const [flash, setFlash] = useState<'ok' | 'bad' | null>(null);
+  const [showDanger, setShowDanger] = useState(false);
+  const [over, setOver] = useState(false);
+  const legal = useMemo(() => heroMoves(b), [b]);
+  const isKing = b.hero.kind === 'k';
+  const bad = (t: string) => { setMsg({ t, tone: 'bad' }); setFlash('bad'); setTimeout(() => setFlash(null), 450); };
+
+  const tap = (a: string) => {
+    if (over || a === b.hero.at) return;
+    if (!legal.includes(a)) { bad('Essa peça não anda assim. As bolinhas mostram aonde ela pode ir.'); return; }
+    const nb: KB = { ...b, hero: { ...b.hero, at: a }, stars: b.stars.filter(s => s !== a), enemies: b.enemies.filter(e => e.at !== a) };
+    if (isKing && danger(nb).has(a)) { setShowDanger(true); setTimeout(() => setShowDanger(false), 1800); bad('Ali a peça preta ataca! O rei nunca pode ir para uma casa atacada.'); return; }
+    const got = b.stars.includes(a) ? 'star' : b.enemies.some(e => e.at === a) ? 'eat' : null;
+    setB(nb); const m = moves + 1; setMoves(m);
+    if (!nb.stars.length && !nb.enemies.length) {
+      setOver(true); setFlash('ok'); setMsg({ t: m <= level.par ? 'Perfeito! Do jeito mais rápido!' : 'Conseguiu!', tone: 'ok' });
+      setTimeout(() => onDone(m <= level.par ? 3 : m <= level.par + 2 ? 2 : 1), 1100);
+    } else setMsg(got === 'star' ? { t: 'Pegou uma estrela!', tone: 'ok' } : got === 'eat' ? { t: 'Nham! Comeu!', tone: 'ok' } : null);
+  };
+  const cells: Record<string, Cell> = {};
+  b.stars.forEach(s => (cells[s] = { star: true }));
+  b.rocks.forEach(s => (cells[s] = { rock: true }));
+  b.enemies.forEach(e => (cells[e.at] = { kind: e.kind, color: 'b' }));
+  b.guards.forEach(g => (cells[g.at] = { kind: g.kind, color: 'b', shield: true }));
+  const dz = showDanger ? [...danger(b)] : [];
+  return (
+    <View style={{ gap: 14 }}>
+      <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Lances: {moves}   (meta: {level.par})</Text>
+      <KidBoard n={level.size} px={px} cells={cells} hero={b.hero} dots={over ? [] : legal} danger={dz} onTap={tap} flash={flash} />
+      <Line text={msg?.t ?? ''} tone={msg?.tone} />
+      {!over ? <KBtn small kind="white" title="Recomeçar" onPress={() => { setB(start()); setMoves(0); setMsg(null); }} /> : null}
+    </View>
+  );
+}
+
+export function EscapeGame({ level, px, onDone }: { level: Escape; px: number; onDone: Done }) {
+  const [i, setI] = useState(0);
+  const [hero, setHero] = useState(level.rounds[0].hero);
+  const [enemies, setEnemies] = useState(level.rounds[0].enemies);
+  const [mist, setMist] = useState(0);
+  const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>(null);
+  const [flash, setFlash] = useState<'ok' | 'bad' | null>(null);
+  const [dz, setDz] = useState<string[]>([]);
+  const [lock, setLock] = useState(false);
+  const r = level.rounds[i];
+  const b: KB = { size: level.size, hero, stars: [], enemies, rocks: r.rocks ?? [], guards: [] };
+  const legal = heroMoves(b);
+  useEffect(() => { setHero(r.hero); setEnemies(r.enemies); setDz([]); }, [i]);
+  const tap = (a: string) => {
+    if (lock || a === hero.at) return;
+    if (!legal.includes(a)) { setMsg({ t: 'Essa peça não anda assim. Use as bolinhas.', tone: 'bad' }); return; }
+    if (danger(b, a).has(a)) {
+      setMist(m => m + 1); setDz([...danger(b, a)]); setFlash('bad'); setTimeout(() => { setFlash(null); setDz([]); }, 1800);
+      setMsg({ t: 'Ali ela seria comida! As casas vermelhas são perigosas.', tone: 'bad' }); return;
+    }
+    const ate = enemies.some(e => e.at === a);
+    setHero({ ...hero, at: a }); setEnemies(enemies.filter(e => e.at !== a)); setFlash('ok'); setLock(true);
+    setMsg({ t: ate ? 'Uau! Comeu quem estava atacando!' : 'Boa! Aí ela está segura.', tone: 'ok' });
+    setTimeout(() => {
+      setFlash(null); setLock(false); setMsg(null);
+      if (i + 1 < level.rounds.length) setI(i + 1); else onDone(starsFor(mist));
+    }, 1200);
+  };
+  const cells: Record<string, Cell> = {};
+  enemies.forEach(e => (cells[e.at] = { kind: e.kind, color: 'b' }));
+  (r.rocks ?? []).forEach(s => (cells[s] = { rock: true }));
+  return (
+    <View style={{ gap: 14 }}>
+      <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Rodada {i + 1} de {level.rounds.length}</Text>
+      <KidBoard key={i} n={level.size} px={px} cells={cells} hero={hero} dots={lock ? [] : legal} danger={dz} onTap={tap} flash={flash} />
+      <Line text={msg?.t ?? ''} tone={msg?.tone} />
+    </View>
+  );
+}
+
+export function RaceGame({ level, px, onDone }: { level: RaceL; px: number; onDone: Done }) {
+  const [r, setR] = useState<Race>(() => raceStart(level.size, level.files));
+  const [sel, setSel] = useState<string | null>(null);
+  const [tries, setTries] = useState(1);
+  const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>({ t: 'Você é o branco e começa. Toque num peão.' });
+  const [end, setEnd] = useState<'w' | 'b' | null>(null);
+  const mine = sel ? raceMoves(r, 'w').filter(m => m.from === sel) : [];
+  useEffect(() => {
+    const w = raceWinner(r);
+    if (w) { setEnd(w); setMsg(w === 'w' ? { t: 'Você venceu a Guerra dos Peões!', tone: 'ok' } : { t: 'O adversário chegou primeiro. Vamos de novo?', tone: 'bad' }); if (w === 'w') setTimeout(() => onDone(tries === 1 ? 3 : tries === 2 ? 2 : 1), 1300); return; }
+    if (r.turn === 'b') { const id = setTimeout(() => { const m = raceBot(r); if (m) setR(racePlay(r, m)); }, 650); return () => clearTimeout(id); }
+  }, [r]);
+  const tap = (a: string) => {
+    if (end || r.turn !== 'w') return;
+    const m = mine.find(x => x.to === a);
+    if (m) { setR(racePlay(r, m)); setSel(null); setMsg(m.cap ? { t: 'Comeu de ladinho!', tone: 'ok' } : null); return; }
+    if (r.w.includes(a)) { setSel(a); if (!raceMoves(r, 'w').some(x => x.from === a)) setMsg({ t: 'Esse peão está travado. Tente outro!', tone: 'bad' }); return; }
+    setSel(null);
+  };
+  const cells: Record<string, Cell> = {};
+  r.w.forEach(p => (cells[p] = { kind: 'p', color: 'w' }));
+  r.b.forEach(p => (cells[p] = { kind: 'p', color: 'b' }));
+  return (
+    <View style={{ gap: 14 }}>
+      <KidBoard n={level.size} px={px} cells={cells} dots={mine.map(m => m.to)} sel={sel} onTap={tap} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} />
+      <Line text={msg?.t ?? (r.turn === 'b' ? 'O adversário está pensando…' : 'Sua vez!')} tone={msg?.tone} />
+      {end === 'b' ? <KBtn title="Jogar de novo" onPress={() => { setR(raceStart(level.size, level.files)); setEnd(null); setTries(t => t + 1); setMsg({ t: 'Você começa. Boa sorte!' }); }} /> : null}
+    </View>
+  );
+}
+
+export function QuizGame({ level, px, onDone }: { level: Quiz; px: number; onDone: Done }) {
+  const [i, setI] = useState(0);
+  const [ans, setAns] = useState<boolean | null>(null);
+  const [mist, setMist] = useState(0);
+  const q = level.items[i];
+  const chess = useMemo(() => new Chess(q.fen), [i]);
+  const king = useMemo(() => { for (const row of chess.board()) for (const p of row) if (p && p.type === 'k' && p.color === 'w') return p.square; return 'e1'; }, [i]);
+  const att = useMemo(() => chess.attackers(king as Square, 'b'), [i]);
+  const answer = (v: boolean) => {
+    if (ans !== null) return;
+    setAns(v); if (v !== q.check) setMist(m => m + 1);
+  };
+  const right = ans !== null && ans === q.check;
+  return (
+    <View style={{ gap: 14 }}>
+      <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Pergunta {i + 1} de {level.items.length}</Text>
+      <ThemeCtx.Provider value={kidTheme}>
+        <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: ans === null ? '#5aa874' : right ? K.ok : K.bad }}>
+          <Board fen={q.fen} size={px} coords={false} arrows={ans !== null ? att.map(a => ({ from: a, to: king, color: 'rgba(255,80,80,0.85)' })) : []} />
+        </View>
+      </ThemeCtx.Provider>
+      <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center' }}>O rei branco está em xeque?</Text>
+      {ans === null ? (
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <KBtn title="Sim, xeque!" onPress={() => answer(true)} style={{ flex: 1 }} />
+          <KBtn title="Não" kind="white" onPress={() => answer(false)} style={{ flex: 1 }} />
+        </View>
+      ) : (
+        <View style={{ gap: 10 }}>
+          <Line tone={right ? 'ok' : 'bad'} text={(right ? 'Acertou! ' : 'Quase! ') + (q.check ? 'A seta mostra quem ataca o rei.' : 'Nenhuma peça preta alcança o rei.')} />
+          <KBtn kind="green" title={i + 1 < level.items.length ? 'Próxima' : 'Terminar'} onPress={() => { if (i + 1 < level.items.length) { setI(i + 1); setAns(null); } else onDone(starsFor(mist)); }} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDone: Done }) {
+  const [i, setI] = useState(0);
+  const [fen, setFen] = useState(level.fens[0]);
+  const [mist, setMist] = useState(0);
+  const [errs, setErrs] = useState(0);
+  const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>(null);
+  const [lock, setLock] = useState(false);
+  const [last, setLast] = useState<{ from: string; to: string } | null>(null);
+  const hint = useMemo(() => {
+    const c = new Chess(level.fens[i]);
+    const m = c.moves({ verbose: true }).find(mv => { const d = new Chess(level.fens[i]); d.move(mv.san); return d.isCheckmate(); });
+    return m?.from ?? null;
+  }, [i]);
+  useEffect(() => { setFen(level.fens[i]); setErrs(0); setLast(null); setMsg(null); }, [i]);
+  const onMove = (m: { from: string; to: string; promotion?: string }) => {
+    if (lock) return;
+    const c = new Chess(fen); let mv;
+    try { mv = c.move(m); } catch { return; }
+    setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setLock(true);
+    if (c.isCheckmate()) {
+      setMsg({ t: 'XEQUE-MATE! Muito bem!', tone: 'ok' });
+      setTimeout(() => { setLock(false); if (i + 1 < level.fens.length) setI(i + 1); else onDone(starsFor(mist)); }, 1300);
+    } else {
+      setMist(x => x + 1); setErrs(x => x + 1);
+      setMsg({ t: c.inCheck() ? 'É xeque, mas o rei ainda consegue fugir!' : 'Esse lance não ataca o rei. Tente de novo!', tone: 'bad' });
+      setTimeout(() => { setFen(level.fens[i]); setLast(null); setLock(false); }, 1400);
+    }
+  };
+  return (
+    <View style={{ gap: 14 }}>
+      <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Mate {i + 1} de {level.fens.length}</Text>
+      <ThemeCtx.Provider value={kidTheme}>
+        <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: '#5aa874' }}>
+          <Board fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} highlight={errs >= 2 && hint ? [hint] : []} />
+        </View>
+      </ThemeCtx.Provider>
+      <Line text={msg?.t ?? (errs >= 2 ? 'Dica: a peça marcada dá o mate.' : 'Você joga com as brancas.')} tone={msg?.tone} />
+    </View>
+  );
+}

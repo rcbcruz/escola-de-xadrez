@@ -9,7 +9,7 @@ import { F, useTheme } from '../theme';
 import { Lockup } from './Logo';
 
 const GUIDE_URL = 'https://claude.ai/artifact/5kvNXFMQQBd1sP9BiBmHAY';
-type Item = { label: string; sub?: string; tab?: TabKey; trainSub?: TrainSub; route?: Route; url?: string; icon: (c: string) => React.ReactNode };
+type Item = { label: string; sub?: string; tab?: TabKey; trainSub?: TrainSub; route?: Route; url?: string; kids?: boolean; icon: (c: string) => React.ReactNode };
 
 const ic = {
   plan: (c: string) => <Svg width={22} height={22} viewBox="0 0 24 24" fill="none"><Rect x={4} y={4.5} width={16} height={16} rx={3} stroke={c} strokeWidth={1.8} /><Path d="M8 3v3M16 3v3M8 12l2.5 2.5L16 9" stroke={c} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg>,
@@ -46,9 +46,13 @@ const GROUPS: { title: string; items: Item[] }[] = [
     { label: 'Progresso', route: { name: 'progress' }, icon: ic.chart },
     { label: 'Ajustes', sub: 'Conta, backup, instalar', route: { name: 'settings' }, icon: ic.gear },
   ] },
+  { title: 'Família', items: [
+    { label: 'rcpolgar Kids', sub: 'Trocar de perfil', icon: ic.pawn, kids: true },
+    { label: 'Área dos pais', sub: 'Progresso das crianças', route: { name: 'parents' }, icon: ic.chart },
+  ] },
 ];
 
-export default function Drawer({ open, onClose, go, tab }: { open: boolean; onClose: () => void; go: (i: { tab?: TabKey; trainSub?: TrainSub; route?: Route }) => void; tab: TabKey }) {
+export default function Drawer({ open, onClose, go, tab, onSwitch }: { open: boolean; onClose: () => void; go: (i: { tab?: TabKey; trainSub?: TrainSub; route?: Route }) => void; tab: TabKey; onSwitch: () => void }) {
   const t = useTheme(); const ins = useSafeAreaInsets();
   const { settings, getJSON } = useStore();
   const name = getJSON<{ name: string } | null>('profile', null)?.name || 'Jogador';
@@ -84,7 +88,7 @@ export default function Drawer({ open, onClose, go, tab }: { open: boolean; onCl
               {g.items.map(it => {
                 const on = !!it.tab && it.tab === tab && !it.trainSub && !it.route;
                 return (
-                  <Pressable key={it.label} onPress={() => { if (it.url) Linking.openURL(it.url); else go(it); onClose(); }}
+                  <Pressable key={it.label} onPress={() => { if (it.kids) { onSwitch(); return; } if (it.url) Linking.openURL(it.url); else go(it); onClose(); }}
                     style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48, marginHorizontal: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: on ? t.primary : pressed ? t.surf2 : 'transparent' })}>
                     {it.icon(on ? t.primaryInk : t.ink)}
                     <View style={{ flex: 1 }}>
