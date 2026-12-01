@@ -161,7 +161,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
               <Pressable key={l.id} disabled={!prevOk} onPress={() => { setV({ k: 'level', w: w.id, l: l.id, run: Date.now() }); say(l.say); }}
                 style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22, backgroundColor: prevOk ? K.card : '#dfeee4', borderBottomWidth: pressed ? 1 : 5, borderColor: prevOk ? w.color : '#cfe0d5' })}>
                 <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: prevOk ? w.color : '#c9d9ce', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: KF.title, fontSize: 21, color: '#fff' }}>{i + 1}</Text></View>
-                <View style={{ flex: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 19, color: K.ink }}>{l.name}</Text><View style={{ flexDirection: 'row', gap: 3, marginTop: 4 }}>{[0, 1, 2].map(k => <Star key={k} size={18} on={k < st} />)}</View></View>
+                <View style={{ flex: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 19, color: K.ink }}>{l.name}{l.bonus ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.uva }}>  bônus</Text> : null}</Text><View style={{ flexDirection: 'row', gap: 3, marginTop: 4 }}>{[0, 1, 2].map(k => <Star key={k} size={18} on={k < st} />)}</View></View>
               </Pressable>
             );
           })}

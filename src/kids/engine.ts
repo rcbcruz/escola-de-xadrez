@@ -9,6 +9,12 @@ export type Board = {
   enemies: Piece[];         // peças pretas paradas que podem ser comidas
   rocks: string[];          // pedras: não dá para parar nem passar
   guards: Piece[];          // peças pretas que vigiam casas (não podem ser comidas)
+  holes?: string[];         // buraco: quem para nele cai e volta para a casa de saída
+  portals?: [string, string][]; // portal: quem para num sai no outro
+  ice?: string[];           // gelo: a peça escorrega mais uma casa na mesma direção
+  start?: string;           // casa de saída do herói (para onde volta quem cai no buraco)
+  /** O que aconteceu no último lance por causa de uma armadilha (para a animação). */
+  trap?: { kind: 'hole' | 'portal' | 'ice'; at: string; to: string } | null;
 };
 
 const FILES = 'abcdefgh';
@@ -128,6 +134,28 @@ export function raceBot(r: Race): { from: string; to: string } | null {
 
 /** Faz o lance do herói: pega estrela, come inimigo e, se for peão na última fileira, vira rainha. */
 export function afterMove(b: Board, to: string): Board {
-  const promote = b.hero.kind === 'p' && xy(to)[1] === b.size - 1;
-  return { ...b, hero: { kind: promote ? 'q' : b.hero.kind, at: to }, stars: b.stars.filter(s => s !== to), enemies: b.enemies.filter(e => e.at !== to) };
+  const from = b.hero.at;
+  const land = (bb: Board, s: string): Board => {
+    const promote = bb.hero.kind === 'p' && xy(s)[1] === bb.size - 1;
+    return { ...bb, hero: { kind: promote ? 'q' : bb.hero.kind, at: s }, stars: bb.stars.filter(x => x !== s), enemies: bb.enemies.filter(e => e.at !== s) };
+  };
+  let nb = land({ ...b, trap: null }, to);
+  // Gelo: escorrega mais uma casa na mesma direção (o cavalo pula, não escorrega).
+  if (b.ice?.includes(to) && b.hero.kind !== 'n') {
+    const [x0, y0] = xy(from), [x1, y1] = xy(to);
+    const nx = x1 + Math.sign(x1 - x0), ny = y1 + Math.sign(y1 - y0);
+    const s = inside(b.size, nx, ny) ? sq(nx, ny) : null;
+    const blocked = (c: string) => b.rocks.includes(c) || b.guards.some(g => g.at === c) || nb.enemies.some(e => e.at === c);
+    if (s && !blocked(s) && !(nb.hero.kind === 'p' && x1 !== nx)) { nb = { ...land(nb, s), trap: { kind: 'ice', at: to, to: s } }; to = s; }
+  }
+  const pair = b.portals?.find(p => p.includes(to));
+  if (pair) {
+    const out = pair[0] === to ? pair[1] : pair[0];
+    if (!nb.enemies.some(e => e.at === out)) { nb = { ...land(nb, out), trap: { kind: 'portal', at: to, to: out } }; to = out; }
+  }
+  if (b.holes?.includes(to)) {
+    const back = b.start ?? from;
+    nb = { ...nb, hero: { ...nb.hero, at: back }, trap: { kind: 'hole', at: to, to: back } };
+  }
+  return nb;
 }

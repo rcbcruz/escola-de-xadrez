@@ -5,7 +5,7 @@ import { afterMove, Board, danger, heroMoves } from '../src/kids/engine';
 let bad = 0; const fail = (m: string) => { console.log('ERRO', m); bad++; };
 for (const w of WORLDS) for (const l of w.levels) {
   if (l.type === 'collect') {
-    const start: Board = { size: l.size, hero: l.hero, stars: l.stars ?? [], enemies: l.enemies ?? [], rocks: l.rocks ?? [], guards: l.guards ?? [] };
+    const start: Board = { size: l.size, hero: l.hero, stars: l.stars ?? [], enemies: l.enemies ?? [], rocks: l.rocks ?? [], guards: l.guards ?? [], holes: l.holes, portals: l.portals, ice: l.ice, start: l.hero.at };
     if (start.hero.kind === 'k' && danger(start).has(start.hero.at)) fail(l.id + ' rei começa atacado');
     const key = (b: Board) => b.hero.kind + b.hero.at + '|' + b.stars.join() + '|' + b.enemies.map(e => e.at).join();
     let frontier = [start]; const seen = new Set([key(start)]); let depth = 0; let best = -1;

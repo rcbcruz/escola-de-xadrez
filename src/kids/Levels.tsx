@@ -19,7 +19,7 @@ function Line({ text, tone }: { text: string; tone?: 'ok' | 'bad' | null }) {
 const starsFor = (mistakes: number) => (mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1);
 
 export function CollectGame({ level, px, onDone }: { level: Collect; px: number; onDone: Done }) {
-  const start = (): KB => ({ size: level.size, hero: level.hero, stars: level.stars ?? [], enemies: level.enemies ?? [], rocks: level.rocks ?? [], guards: level.guards ?? [] });
+  const start = (): KB => ({ size: level.size, hero: level.hero, stars: level.stars ?? [], enemies: level.enemies ?? [], rocks: level.rocks ?? [], guards: level.guards ?? [], holes: level.holes, portals: level.portals, ice: level.ice, start: level.hero.at });
   const [b, setB] = useState<KB>(start);
   const [moves, setMoves] = useState(0);
   const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>(null);
@@ -30,32 +30,57 @@ export function CollectGame({ level, px, onDone }: { level: Collect; px: number;
   const isKing = b.hero.kind === 'k';
   const bad = (t: string) => { sfx('bad'); setMsg({ t, tone: 'bad' }); setFlash('bad'); setTimeout(() => setFlash(null), 450); };
 
+  const [busy, setBusy] = useState(false);
   const tap = (a: string) => {
-    if (over || a === b.hero.at) return;
+    if (over || busy || a === b.hero.at) return;
     if (!legal.includes(a)) { bad('Essa peça não anda assim. As bolinhas mostram aonde ela pode ir.'); return; }
     const nb: KB = afterMove(b, a);
     if (isKing && danger(nb).has(a)) { setShowDanger(true); setTimeout(() => setShowDanger(false), 1800); bad('Ali a peça preta ataca! O rei nunca pode ir para uma casa atacada.'); return; }
     const got = b.stars.includes(a) ? 'star' : b.enemies.some(e => e.at === a) ? 'eat' : null;
-    setB(nb); const m = moves + 1; setMoves(m);
+    const m = moves + 1; setMoves(m);
     sfx(nb.hero.kind !== b.hero.kind ? 'promo' : got === 'star' ? 'star' : got === 'eat' ? 'capture' : 'move');
-    if (!nb.stars.length && !nb.enemies.length) {
-      setOver(true); setFlash('ok'); setMsg({ t: m <= level.par ? 'Perfeito! Do jeito mais rápido!' : 'Conseguiu!', tone: 'ok' });
-      setTimeout(() => onDone(m <= level.par ? 3 : m <= level.par + 2 ? 2 : 1), 1100);
-    } else if (nb.hero.kind !== b.hero.kind) setMsg({ t: 'Uau! O peão chegou do outro lado e virou RAINHA!', tone: 'ok' });
+    const finish = (fb: KB) => {
+      if (!fb.stars.length && !fb.enemies.length) {
+        setOver(true); setFlash('ok'); setMsg({ t: m <= level.par ? 'Perfeito! Do jeito mais rápido!' : 'Conseguiu!', tone: 'ok' });
+        setTimeout(() => onDone(m <= level.par ? 3 : m <= level.par + 2 ? 2 : 1), 1300);
+      }
+    };
+    const t = nb.trap;
+    if (t) {
+      // Primeiro a peça chega na armadilha; depois escorrega, atravessa o portal ou cai no buraco.
+      setBusy(true);
+      setB({ ...nb, hero: { ...nb.hero, at: t.at }, stars: nb.stars.filter(s => s !== t.at || t.kind === 'hole'), trap: null });
+      setMsg(got === 'star' ? { t: 'Pegou uma estrela!', tone: 'ok' } : null);
+      setTimeout(() => {
+        setB(nb); setBusy(false);
+        sfx(t.kind === 'hole' ? 'fall' : t.kind === 'portal' ? 'warp' : 'slide');
+        if (t.kind === 'ice' && b.stars.includes(t.to)) setTimeout(() => sfx('star'), 200);
+        setMsg(t.kind === 'hole' ? { t: 'Caiu no buraco! Voltou para o começo.', tone: 'bad' } : t.kind === 'portal' ? { t: 'Zuuum! Passou pelo portal.', tone: 'ok' } : { t: 'Escorregou no gelo!', tone: 'ok' });
+        finish(nb);
+      }, t.kind === 'ice' ? 260 : 420);
+      return;
+    }
+    setB(nb);
+    finish(nb);
+    if (!nb.stars.length && !nb.enemies.length) return;
+    if (nb.hero.kind !== b.hero.kind) setMsg({ t: 'Uau! O peão chegou do outro lado e virou RAINHA!', tone: 'ok' });
     else setMsg(got === 'star' ? { t: 'Pegou uma estrela!', tone: 'ok' } : got === 'eat' ? { t: 'Capturou!', tone: 'ok' } : null);
   };
   const cells: Record<string, Cell> = {};
-  b.stars.forEach(s => (cells[s] = { star: true }));
+  (level.ice ?? []).forEach(s => (cells[s] = { ice: true }));
+  (level.holes ?? []).forEach(s => (cells[s] = { hole: true }));
+  (level.portals ?? []).flat().forEach(s => (cells[s] = { portal: true }));
+  b.stars.forEach(s => (cells[s] = { ...cells[s], star: true }));
   b.rocks.forEach(s => (cells[s] = { rock: true }));
-  b.enemies.forEach(e => (cells[e.at] = { kind: e.kind, color: 'b' }));
+  b.enemies.forEach(e => (cells[e.at] = { ...cells[e.at], kind: e.kind, color: 'b' }));
   b.guards.forEach(g => (cells[g.at] = { kind: g.kind, color: 'b', shield: true }));
   const dz = showDanger ? [...danger(b)] : [];
   return (
     <View style={{ gap: 14 }}>
       <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Lances: {moves}   (meta: {level.par})</Text>
-      <KidBoard n={level.size} px={px} cells={cells} hero={b.hero} dots={over ? [] : legal} danger={dz} onTap={tap} flash={flash} />
+      <KidBoard n={level.size} px={px} cells={cells} hero={b.hero} dots={over || busy ? [] : legal} danger={dz} onTap={tap} flash={flash} trap={b.trap} heroMood={b.trap?.kind === 'hole' ? 'tonto' : msg?.tone === 'ok' ? 'animado' : 'feliz'} />
       <Line text={msg?.t ?? ''} tone={msg?.tone} />
-      {!over ? <KBtn small kind="white" title="Recomeçar" onPress={() => { setB(start()); setMoves(0); setMsg(null); }} /> : null}
+      {!over ? <KBtn small kind="white" title="Recomeçar" onPress={() => { setB(start()); setMoves(0); setMsg(null); setBusy(false); }} /> : null}
     </View>
   );
 }

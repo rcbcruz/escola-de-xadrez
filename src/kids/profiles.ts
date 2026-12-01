@@ -26,7 +26,7 @@ export function useKids() {
 }
 
 export const totalStars = (k: Kid) => Object.values(k.stars).reduce((a, b) => a + b, 0);
-export const worldDone = (k: Kid, wid: string) => WORLDS.find(w => w.id === wid)!.levels.every(l => (k.stars[l.id] ?? 0) > 0);
+export const worldDone = (k: Kid, wid: string) => WORLDS.find(w => w.id === wid)!.levels.every(l => l.bonus || (k.stars[l.id] ?? 0) > 0);
 export const worldStars = (k: Kid, wid: string) => WORLDS.find(w => w.id === wid)!.levels.reduce((a, l) => a + (k.stars[l.id] ?? 0), 0);
 export const unlocked = (k: Kid, i: number) => i === 0 || worldDone(k, WORLDS[i - 1].id);
 export const currentBelt = (k: Kid) => [...BELTS].reverse().find(b => k.belts.some(x => x.name === b.name)) ?? null;

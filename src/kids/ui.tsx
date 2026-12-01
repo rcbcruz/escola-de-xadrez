@@ -2,58 +2,55 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { Captured, Slide, StarPop } from '../components/Fx';
 import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
-import Svg, { Circle, Path, Rect, SvgXml } from 'react-native-svg';
-import { PIECES } from '../data/pieces';
+import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
+import { Character, Mood } from './Character';
 import { Kind, xy } from './engine';
 
 export const K = {
-  bg: '#eaf6ee', card: '#ffffff', ink: '#173b2a', mute: '#5f7d6c', line: '#cfe7d8',
-  yellow: '#ffd25e', yellowEdge: '#e3ad2c', light: '#fff3d6', dark: '#9ed8ad',
-  ok: '#2fae6c', bad: '#ff6b6b', sky: '#4fb3ff', dot: 'rgba(23,59,42,0.28)', danger: 'rgba(255,107,107,0.45)',
+  bg: '#e3f4ff', card: '#ffffff', ink: '#26324d', mute: '#55627e', line: '#c9dcec',
+  yellow: '#ffc93c', yellowEdge: '#d9a21c', light: '#fff4dc', dark: '#5cb86a',
+  ok: '#3fae5e', bad: '#ff6b6b', sky: '#7cc8ff', dot: 'rgba(38,50,77,0.32)', danger: 'rgba(255,107,107,0.5)',
+  frame: '#26324d', uva: '#6b4fa0',
 };
 export const KF = { title: 'Fredoka_700Bold', semi: 'Fredoka_600SemiBold', med: 'Fredoka_500Medium' };
+const ND = Platform.OS !== 'web';
 
-// Posição dos olhos em cada peça (no desenho de 45×45).
-const EYES: Record<Kind, [number, number, number]> = { p: [22.5, 13.5, 2.7], r: [22.5, 20, 3.2], b: [22.5, 16.5, 2.7], n: [17.5, 15, 2.6], q: [22.5, 24, 3.4], k: [22.5, 25, 3.4] };
-
-/** Peça do xadrez com olhos: os personagens do Kids. */
-export const KidPiece = memo(function KidPiece({ kind, color = 'w', size, happy = true }: { kind: Kind; color?: 'w' | 'b'; size: number; happy?: boolean }) {
-  const [cx, cy, d] = EYES[kind];
-  const white = color === 'w';
-  return (
-    <View style={{ width: size, height: size }}>
-      <SvgXml xml={PIECES[color + kind.toUpperCase()]} width={size} height={size} />
-      <Svg width={size} height={size} viewBox="0 0 45 45" style={{ position: 'absolute', left: 0, top: 0 }}>
-        {[-d, d].map((dx, i) => (
-          <React.Fragment key={i}>
-            <Circle cx={cx + dx} cy={cy} r={1.9} fill="#fff" stroke={white ? '#000' : 'none'} strokeWidth={0.5} />
-            <Circle cx={cx + dx + (kind === 'n' ? -0.4 : 0)} cy={cy + 0.3} r={1} fill="#111" />
-          </React.Fragment>
-        ))}
-        {happy ? <Path d={`M${cx - 2} ${cy + 3.4} Q${cx} ${cy + 5.2} ${cx + 2} ${cy + 3.4}`} stroke={white ? '#000' : '#fff'} strokeWidth={0.9} fill="none" strokeLinecap="round" /> : null}
-      </Svg>
-    </View>
-  );
+/** Personagem do Kids (Pepe, Teca, Bia, Caco, Rita, Beto; pretos = Uvinhas). Vivo: respira, pisca e reage ao humor. */
+export const KidPiece = memo(function KidPiece({ kind, color = 'w', size, happy = true, mood, still }: { kind: Kind; color?: 'w' | 'b'; size: number; happy?: boolean; mood?: Mood; still?: boolean }) {
+  return <Character kind={kind} color={color} size={size} mood={mood ?? (happy ? 'feliz' : 'ops')} still={still} />;
 });
 
 export const Star = ({ size, on = true }: { size: number; on?: boolean }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z" fill={on ? K.yellow : '#dfe9e2'} stroke={on ? K.yellowEdge : '#c6d6cb'} strokeWidth={1.2} strokeLinejoin="round" /></Svg>
+  <Svg width={size} height={size} viewBox="-12 -12 24 24"><Path d="M0 -10 L3 -3 L10 -3 L4.5 1.5 L6.5 9 L0 4.5 L-6.5 9 L-4.5 1.5 L-10 -3 L-3 -3 Z" fill={on ? K.yellow : '#dfe7ee'} stroke={on ? K.ink : '#c3cfdb'} strokeWidth={1.8} strokeLinejoin="round" /></Svg>
 );
 const Rock = ({ size }: { size: number }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M4 17c-1-3 1-7 4-9 2-2 6-2 8 0 3 1 5 5 4 9-1 2-4 3-8 3s-7-1-8-3z" fill="#9aa5a0" stroke="#6f7a75" strokeWidth={1.3} /><Path d="M9 10c1-1 3-1 4 0" stroke="#c3ccc7" strokeWidth={1.3} fill="none" strokeLinecap="round" /></Svg>
+  <Svg width={size} height={size} viewBox="0 0 40 40"><Path d="M6 30 L10 16 L20 9 L31 13 L35 28 L28 33 L12 34 Z" fill="#a7a9b4" stroke={K.ink} strokeWidth={2.5} strokeLinejoin="round" /><Path d="M14 18 L20 14" stroke="#fff" strokeWidth={2.5} strokeLinecap="round" /></Svg>
+);
+const Hole = ({ size }: { size: number }) => (
+  <Svg width={size} height={size} viewBox="0 0 40 40"><Ellipse cx={20} cy={22} rx={16} ry={11} fill="#3b2a1e" stroke={K.ink} strokeWidth={2.5} /><Ellipse cx={20} cy={24} rx={11} ry={6} fill="#1a120c" /><Path d="M6 20 q4 -5 8 -1 M26 19 q4 -4 8 1" stroke="#7a5a3a" strokeWidth={2.5} fill="none" strokeLinecap="round" /></Svg>
+);
+const Portal = ({ size }: { size: number }) => (
+  <Svg width={size} height={size} viewBox="0 0 40 40"><Circle cx={20} cy={20} r={16} fill="#8e6fd1" stroke={K.ink} strokeWidth={2.5} /><Path d="M20 8 a12 12 0 1 1 -12 12 a9 9 0 1 1 9 -9 a6 6 0 1 1 -6 6" fill="none" stroke="#fff" strokeWidth={2.6} strokeLinecap="round" /></Svg>
+);
+const Ice = ({ size }: { size: number }) => (
+  <Svg width={size} height={size} viewBox="0 0 40 40"><Rect x={1.5} y={1.5} width={37} height={37} rx={5} fill="#d6f1ff" stroke="#9fd8ff" strokeWidth={2} /><Path d="M9 14 l8 -6 M10 22 l14 -11 M26 31 l6 -5" stroke="#fff" strokeWidth={3} strokeLinecap="round" /></Svg>
 );
 
-export type Cell = { kind?: Kind; color?: 'w' | 'b'; star?: boolean; rock?: boolean; shield?: boolean };
+export type Cell = { kind?: Kind; color?: 'w' | 'b'; star?: boolean; rock?: boolean; shield?: boolean; hole?: boolean; portal?: boolean; ice?: boolean };
+type Trap = { kind: 'hole' | 'portal' | 'ice'; at: string; to: string } | null | undefined;
 
-/** Tabuleiro pequeno (n×n) de toque. A peça do herói desliza de casa em casa. */
-export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTap, flash, last }: {
+/** Tabuleiro pequeno (n×n) de toque. As casas entram em onda, o herói desliza e reage, e as armadilhas se mexem. */
+export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTap, flash, last, trap, heroMood }: {
   n: number; px: number; cells: Record<string, Cell>; hero?: { kind: Kind; at: string; color?: 'w' | 'b' } | null;
   dots?: string[]; danger?: string[]; sel?: string | null; onTap: (s: string) => void; flash?: 'ok' | 'bad' | null;
   /** Último lance de uma peça das casas (Guerra dos Peões): ela desliza de `from` até `to`. */
   last?: { from: string; to: string; n: number } | null;
+  /** Armadilha do último lance: portal e buraco fazem o herói sumir e reaparecer em vez de deslizar. */
+  trap?: Trap;
+  heroMood?: Mood;
 }) {
   const s = px / n;
-  // Efeitos: peça capturada some com estrelinhas; estrela pega sobe e some.
+  // Efeitos: peça capturada fica tonta e some com estrelinhas; estrela pega sobe e some.
   const prev = useRef<{ cells: Record<string, Cell>; hero?: string }>({ cells, hero: hero?.at });
   const [fx, setFx] = useState<{ id: number; sq: string; cell: Cell; star?: boolean }[]>([]);
   const fxId = useRef(0);
@@ -65,19 +62,35 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
       else if (o.kind && (hero?.at === k || (nw?.kind && nw.color !== o.color))) add.push({ id: ++fxId.current, sq: k, cell: o });
     }
     prev.current = { cells, hero: hero?.at };
-    if (add.length) { setFx(f => [...f, ...add]); const ids = add.map(a => a.id); setTimeout(() => setFx(f => f.filter(x => !ids.includes(x.id))), 900); }
+    if (add.length) { setFx(f => [...f, ...add]); const ids = add.map(a => a.id); setTimeout(() => setFx(f => f.filter(x => !ids.includes(x.id))), 1000); }
   });
   const pos = (a: string) => { const [x, y] = xy(a); return { left: x * s, top: (n - 1 - y) * s }; };
+  // Entrada: as casas aparecem em onda, da diagonal de cima para baixo.
+  const enter = useRef(new Animated.Value(0)).current;
+  useEffect(() => { enter.setValue(0); Animated.timing(enter, { toValue: 1, duration: 650 + n * 40, easing: Easing.out(Easing.quad), useNativeDriver: ND }).start(); }, [n]);
+  // Giro contínuo dos portais e brilho das estrelas.
+  const spin = useRef(new Animated.Value(0)).current;
+  useEffect(() => { const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: ND })); a.start(); return () => a.stop(); }, []);
   const anim = useRef(new Animated.ValueXY(hero ? { x: pos(hero.at).left, y: pos(hero.at).top } : { x: 0, y: 0 })).current;
   const heroWas = useRef(hero?.at);
   const hop = useRef(new Animated.Value(0)).current;
+  const warp = useRef(new Animated.Value(1)).current;
+  const [ripple, setRipple] = useState<{ id: number; sq: string } | null>(null);
+  const ring = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!hero) return;
     const p = pos(hero.at);
     if (heroWas.current === undefined || heroWas.current === hero.at) anim.setValue({ x: p.left, y: p.top });
-    else {
-      Animated.spring(anim, { toValue: { x: p.left, y: p.top }, useNativeDriver: false, speed: 14, bounciness: 7 }).start();
+    else if (trap && trap.to === hero.at && trap.kind !== 'ice') {
+      // Portal e buraco: some (girando ou caindo) e reaparece no outro lugar.
+      Animated.timing(warp, { toValue: 0, duration: trap.kind === 'hole' ? 420 : 260, easing: Easing.in(Easing.quad), useNativeDriver: ND }).start(() => {
+        anim.setValue({ x: p.left, y: p.top });
+        Animated.spring(warp, { toValue: 1, speed: 12, bounciness: 12, useNativeDriver: ND }).start();
+      });
+    } else {
+      Animated.spring(anim, { toValue: { x: p.left, y: p.top }, useNativeDriver: false, speed: trap?.kind === 'ice' ? 9 : 14, bounciness: 7 }).start();
       hop.setValue(0); Animated.timing(hop, { toValue: 1, duration: 320, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+      setTimeout(() => { setRipple({ id: Date.now(), sq: hero.at }); ring.setValue(0); Animated.timing(ring, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); }, 230);
     }
     heroWas.current = hero.at;
   }, [hero?.at, px]);
@@ -85,33 +98,47 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
   for (let y = n - 1; y >= 0; y--) for (let x = 0; x < n; x++) {
     const a = 'abcdefgh'[x] + (y + 1); const c = cells[a];
     const light = (x + y) % 2 === 1;
+    const d = (x + (n - 1 - y)) / (2 * n - 2 || 1) * 0.6;
+    const sc = enter.interpolate({ inputRange: [d, d + 0.4], outputRange: [0, 1], extrapolate: 'clamp' });
+    const capturable = !!c?.kind && c.color !== 'w' && dots.includes(a);
     squares.push(
-      <Pressable key={a} accessibilityLabel={a} onPress={() => onTap(a)} style={{ position: 'absolute', left: x * s, top: (n - 1 - y) * s, width: s, height: s, backgroundColor: light ? K.light : K.dark, alignItems: 'center', justifyContent: 'center' }}>
-        {danger.includes(a) ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: K.danger }} /> : null}
-        {sel === a ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(79,179,255,0.35)' }} /> : null}
-        {c?.rock ? <Rock size={s * 0.78} /> : null}
-        {c?.star ? <Star size={s * 0.62} /> : null}
-        {c?.kind ? (last && last.to === a
-          ? <Slide key={`${last.from}${last.to}${last.n}`} dx={(xy(last.from)[0] - x) * s} dy={(y - xy(last.from)[1]) * s} ms={260}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} happy={c.color === 'w'} /></Slide>
-          : <View style={{ opacity: c.shield ? 0.95 : 1 }}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} happy={c.color === 'w'} /></View>) : null}
-        {dots.includes(a) ? (c?.kind || c?.star
-          ? <View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, right: 3, bottom: 3, borderRadius: s, borderWidth: 4, borderColor: K.dot }} />
-          : <View pointerEvents="none" style={{ width: s * 0.3, height: s * 0.3, borderRadius: s, backgroundColor: K.dot }} />) : null}
-      </Pressable>,
+      <Animated.View key={a} style={{ position: 'absolute', left: x * s, top: (n - 1 - y) * s, width: s, height: s, opacity: sc, transform: [{ scale: sc }] }}>
+        <Pressable accessibilityLabel={a} onPress={() => onTap(a)} style={{ width: s, height: s, backgroundColor: light ? K.light : K.dark, alignItems: 'center', justifyContent: 'center' }}>
+          {c?.ice ? <View style={{ position: 'absolute', left: 0, top: 0 }}><Ice size={s} /></View> : null}
+          {danger.includes(a) ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: K.danger }} /> : null}
+          {sel === a ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(124,200,255,0.45)' }} /> : null}
+          {c?.hole ? <Hole size={s * 0.86} /> : null}
+          {c?.portal ? <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}><Portal size={s * 0.86} /></Animated.View> : null}
+          {c?.rock ? <Rock size={s * 0.8} /> : null}
+          {c?.star ? <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-8deg', '8deg', '-8deg'] }) }] }}><Star size={s * 0.62} /></Animated.View> : null}
+          {c?.kind ? (last && last.to === a
+            ? <Slide key={`${last.from}${last.to}${last.n}`} dx={(xy(last.from)[0] - x) * s} dy={(y - xy(last.from)[1]) * s} ms={260}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} /></Slide>
+            : <View style={{ opacity: c.shield ? 0.95 : 1 }}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} mood={capturable ? 'perigo' : 'feliz'} /></View>) : null}
+          {dots.includes(a) ? (c?.kind || c?.star
+            ? <View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, right: 3, bottom: 3, borderRadius: s, borderWidth: 4, borderColor: K.yellow }} />
+            : <View pointerEvents="none" style={{ width: s * 0.3, height: s * 0.3, borderRadius: s, backgroundColor: K.yellow, borderWidth: 3, borderColor: K.ink }} />) : null}
+        </Pressable>
+      </Animated.View>,
     );
   }
+  const mood: Mood = flash === 'bad' ? 'ops' : flash === 'ok' ? 'vitoria' : heroMood ?? 'feliz';
   return (
-    <View style={{ width: px + 12, height: px + 12, padding: 6, borderRadius: 22, backgroundColor: flash === 'ok' ? K.ok : flash === 'bad' ? K.bad : '#5aa874', alignSelf: 'center' }}>
-      <View style={{ width: px, height: px, borderRadius: 16, overflow: 'hidden' }}>
+    <View style={{ width: px + 14, height: px + 14, padding: 7, borderRadius: 24, backgroundColor: flash === 'ok' ? K.ok : flash === 'bad' ? K.bad : K.frame, alignSelf: 'center' }}>
+      <View style={{ width: px, height: px, borderRadius: 17, overflow: 'hidden', backgroundColor: K.frame }}>
         {squares}
+        {ripple ? (() => { const p = pos(ripple.sq); return (
+          <Animated.View key={ripple.id} pointerEvents="none" style={{ position: 'absolute', left: p.left, top: p.top, width: s, height: s, borderRadius: s, borderWidth: 4, borderColor: '#ffffff', opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.5] }) }] }} />
+        ); })() : null}
         {fx.map(f => { const [fx_, fy] = xy(f.sq); return (
           <View key={f.id} pointerEvents="none" style={{ position: 'absolute', left: fx_ * s, top: (n - 1 - fy) * s, width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 3 }}>
-            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <Captured size={s} burst><KidPiece kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} happy={false} /></Captured>}
+            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <Captured size={s} burst colors={[K.yellow, K.bad, K.ok, '#ffffff', K.sky, K.uva]}><KidPiece kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></Captured>}
           </View>
         ); })}
         {hero ? (
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', width: s, height: s, alignItems: 'center', justifyContent: 'center', transform: [...anim.getTranslateTransform(), { scale: hop.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1.22, 1] }) }] }}>
-            <KidPiece kind={hero.kind} color={hero.color ?? 'w'} size={s * 0.95} />
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 4, transform: [...anim.getTranslateTransform(), { scale: hop.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1.22, 1] }) }] }}>
+            <Animated.View style={{ opacity: warp, transform: [{ scale: warp }, { rotate: warp.interpolate({ inputRange: [0, 1], outputRange: [trap?.kind === 'hole' ? '540deg' : '-200deg', '0deg'] }) }] }}>
+              <KidPiece kind={hero.kind} color={hero.color ?? 'w'} size={s * 0.95} mood={mood} />
+            </Animated.View>
           </Animated.View>
         ) : null}
       </View>
@@ -163,5 +190,5 @@ export function Bubble({ kind, color, text, onSpeak }: { kind: Kind; color: stri
 }
 
 export const BeltIcon = ({ color, size = 40 }: { color: string; size?: number }) => (
-  <Svg width={size} height={size * 0.6} viewBox="0 0 50 30"><Rect x={1} y={9} width={48} height={10} rx={3} fill={color} stroke="#173b2a" strokeWidth={1.5} /><Path d="M20 19l-5 10M30 19l5 10" stroke="#173b2a" strokeWidth={6} strokeLinecap="round" /><Path d="M20 19l-5 10M30 19l5 10" stroke={color} strokeWidth={3.5} strokeLinecap="round" /><Rect x={19} y={7} width={12} height={14} rx={3} fill={color} stroke="#173b2a" strokeWidth={1.5} /></Svg>
+  <Svg width={size} height={size * 0.6} viewBox="0 0 50 30"><Rect x={1} y={9} width={48} height={10} rx={3} fill={color} stroke="#26324d" strokeWidth={1.5} /><Path d="M20 19l-5 10M30 19l5 10" stroke="#26324d" strokeWidth={6} strokeLinecap="round" /><Path d="M20 19l-5 10M30 19l5 10" stroke={color} strokeWidth={3.5} strokeLinecap="round" /><Rect x={19} y={7} width={12} height={14} rx={3} fill={color} stroke="#26324d" strokeWidth={1.5} /></Svg>
 );

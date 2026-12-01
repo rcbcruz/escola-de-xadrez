@@ -1,14 +1,14 @@
 // Conteúdo do setor Kids: personagens, mundos e fases. Tudo original (personagens próprios do rcpolgar).
 import { Kind, Piece } from './engine';
 
-export type Collect = { type: 'collect'; size: number; hero: Piece; stars?: string[]; enemies?: Piece[]; rocks?: string[]; guards?: Piece[]; par: number };
+export type Collect = { type: 'collect'; size: number; hero: Piece; stars?: string[]; enemies?: Piece[]; rocks?: string[]; guards?: Piece[]; holes?: string[]; portals?: [string, string][]; ice?: string[]; par: number };
 export type Escape = { type: 'escape'; size: number; rounds: { hero: Piece; enemies: Piece[]; rocks?: string[] }[] };
 export type RaceL = { type: 'race'; size: number; files: string };
 export type Quiz = { type: 'quiz'; items: { fen: string; check: boolean }[] };
 export type Mate = { type: 'mate'; fens: string[] };
 export type MoveL = { type: 'move'; items: { fen: string; accept: string[]; ask: string; why: string }[] };
 export type Game = { type: 'game' };
-export type Level = { id: string; name: string; say: string; tip: string } & (Collect | Escape | RaceL | Quiz | Mate | MoveL | Game);
+export type Level = { id: string; name: string; say: string; tip: string; bonus?: boolean } & (Collect | Escape | RaceL | Quiz | Mate | MoveL | Game);
 export type World = { id: string; name: string; hero: Kind; char: string; color: string; intro: string[]; levels: Level[]; belt?: Belt; sticker: string };
 export type Belt = { name: string; color: string; ink: string };
 
@@ -148,3 +148,9 @@ export const TIPS_FOR_PARENTS: Record<string, string> = {
   rei: 'Jogue "xeque ou não?" com peças reais: monte uma posição e a criança responde.',
   mate: 'Jogue partidas curtas só com rei e torre contra rei, ajudando a criança a dar o mate.',
 };
+
+// Fases bônus com armadilhas (não travam o próximo mundo): buraco (volta para a saída), portal (sai no outro) e gelo (escorrega mais uma casa).
+const world = (id: string) => WORLDS.find(w => w.id === id)!;
+world('torre').levels.push({ id: 'r4', bonus: true, name: 'Cuidado, buraco!', say: 'Pegue as estrelas, mas não pare nos buracos!', tip: 'A torre pode passar por cima do buraco. Só cai quem para nele.', type: 'collect', size: 5, hero: e('r', 'a1'), stars: ['c3', 'e5', 'a5'], holes: ['c1', 'a3', 'e3', 'c5'], par: 5 });
+world('bispo').levels.push({ id: 'b4', bonus: true, name: 'Escorregador', say: 'O gelo faz a Bia escorregar mais uma casa. Pegue as estrelas!', tip: 'Antes de pisar no gelo, olhe para onde ela vai escorregar.', type: 'collect', size: 5, hero: e('b', 'c1'), stars: ['b4', 'a1', 'b2'], ice: ['d5', 'd1', 'c5'], holes: ['c3', 'a5'], par: 5 });
+world('cavalo').levels.push({ id: 'n4', bonus: true, name: 'Portal mágico', say: 'Entrou num portal, sai no outro! Use isso para chegar mais rápido.', tip: 'Os dois portais roxos são ligados. Pare em um e o Caco aparece no outro.', type: 'collect', size: 5, hero: e('n', 'a1'), stars: ['c3', 'b3', 'a5'], portals: [['a4', 'c4']], par: 4 });
