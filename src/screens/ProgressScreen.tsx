@@ -12,8 +12,9 @@ import { useNav } from '../nav';
 import { Activity, BotResult, TestResult, dayKey, dayTotal, streak } from '../progress';
 import { useStore } from '../store';
 import { useWeakThemes } from '../weak';
+import { DrillSession, masteryLabel, masteryOf } from '../drill';
 import { BAD, CLS, F, useTheme } from '../theme';
-import { Btn, Card, Header, Row, Screen, Section, Segmented, T } from '../ui';
+import { Btn, Card, Header, Row, Screen, Section, Segmented, T, Progress } from '../ui';
 import { LEVELS } from './PlayScreen';
 import { SRec, norm, usePuzzles } from './PuzzlesScreen';
 import { ENDGAMES } from '../data/endgames';
@@ -31,6 +32,7 @@ export default function ProgressScreen() {
   const t = useTheme(); const nav = useNav();
   const { settings, games, getAnalysis, analysisVersion, getJSON, setJSON } = useStore();
   const rushBest = getJSON<number>('rushBest', 0);
+  const drills = getJSON<Record<string, DrillSession[]>>('drills', {});
   const act = getJSON<Activity>('activity', {});
   const tests = getJSON<TestResult[]>('tests', []);
   const bot = getJSON<BotResult[]>('bot', []);
@@ -140,6 +142,19 @@ export default function ProgressScreen() {
             ))}
             <Btn small kind="secondary" title="Treinar meus pontos fracos" onPress={() => { setJSON('tacticTheme', 'fracos'); nav.setTab('train', 'taticas'); }} />
             {rushBest ? <T v="small" muted>Recorde na corrida de 3 minutos: {rushBest}.</T> : null}
+          </Card>
+        </Section>
+      ) : null}
+      {Object.keys(drills).length ? (
+        <Section title="Domínio por abertura">
+          <Card style={{ gap: 10 }}>
+            {LESSONS.filter(l => drills[l.id]?.length).map(l => { const m = masteryOf(drills[l.id]) ?? 0; const lastS = drills[l.id][drills[l.id].length - 1]; return (
+              <Pressable key={l.id} onPress={() => nav.push({ name: 'drill', id: l.id })} style={{ gap: 4 }}>
+                <Row style={{ justifyContent: 'space-between' }}><T v="label">{l.nome}</T><T v="small" muted>{m}%, {masteryLabel(m).toLowerCase()}</T></Row>
+                <Progress value={m / 100} />
+                <T v="small" muted>{drills[l.id].length} treino{drills[l.id].length > 1 ? 's' : ''}; último: {lastS.score} pontos {lastS.mode === 'solo' ? 'sem ajuda' : 'com ajuda'}</T>
+              </Pressable>
+            ); })}
           </Card>
         </Section>
       ) : null}

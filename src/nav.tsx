@@ -10,6 +10,7 @@ export type Route =
   | { name: 'endgame'; id: string }
   | { name: 'progress' }
   | { name: 'parents' }
+  | { name: 'drill'; id: string }
   | { name: 'atlas'; id?: string }
   | { name: 'rush' }
   | { name: 'settings' };
@@ -27,9 +28,9 @@ export const NavCtx = createContext<Nav>(null as any);
 export const useNav = () => useContext(NavCtx);
 
 export const TAB_LABEL: Record<TabKey, string> = { plan: 'Plano', train: 'Treinar', play: 'Jogar', games: 'Revisar', openings: 'Aberturas' };
-const ROUTE_LABEL: Record<Route['name'], string> = { summary: 'Resumo', review: 'Revisão', lesson: 'Lição', test: 'Teste', endgame: 'Finais', progress: 'Progresso', parents: 'Área dos pais', atlas: 'Atlas', rush: 'Corrida', settings: 'Ajustes' } as any;
+const ROUTE_LABEL: Record<Route['name'], string> = { summary: 'Resumo', review: 'Revisão', drill: 'Treino', lesson: 'Lição', test: 'Teste', endgame: 'Finais', progress: 'Progresso', parents: 'Área dos pais', atlas: 'Atlas', rush: 'Corrida', settings: 'Ajustes' } as any;
 /** Aba a que cada tela pertence: abrir pelo menu leva para a aba certa e o voltar faz sentido. */
-export const HOME_TAB: Partial<Record<Route['name'], TabKey>> = { summary: 'games', review: 'games', lesson: 'openings', test: 'openings', atlas: 'openings', endgame: 'train', rush: 'train', progress: 'plan', settings: 'plan', parents: 'plan' };
+export const HOME_TAB: Partial<Record<Route['name'], TabKey>> = { summary: 'games', review: 'games', drill: 'openings', lesson: 'openings', test: 'openings', atlas: 'openings', endgame: 'train', rush: 'train', progress: 'plan', settings: 'plan', parents: 'plan' };
 /** Para onde o botão voltar leva: a tela anterior ou a aba. */
 export function backLabel(nav: { stack: Route[]; tab: TabKey }) {
   const prev = nav.stack[nav.stack.length - 2];

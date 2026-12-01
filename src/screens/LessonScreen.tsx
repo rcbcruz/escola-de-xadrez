@@ -94,6 +94,7 @@ export default function LessonScreen({ id, mode: m0 = 'study', ply: p0 = 0 }: { 
           <Btn kind="secondary" title="⇅" onPress={() => setFlip(f => !f)} style={{ width: 52 }} />
         </Row>
       ) : null}
+      <Btn title="Treinar contra o bot (com ou sem ajuda)" onPress={() => nav.push({ name: 'drill', id: L.id })} />
       <Btn kind="secondary" title="Fazer teste desta abertura" onPress={() => nav.push({ name: 'test', lessonId: L.id })} />
       <T v="small" muted>{L.en}, ECO {L.eco}. Você joga de {L.cor === 'w' ? 'brancas' : 'pretas'}.</T>
       <Fold title="Quando usar" items={L.quando} open />

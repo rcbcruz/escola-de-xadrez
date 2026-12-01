@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import { ATLAS } from '../data/atlas';
+import { DRILL_MOVES, DrillSession, masteryLabel, masteryOf } from '../drill';
 import { parseGame, resultFor, sideOf } from '../chess/game';
 import { matchLesson } from '../chess/lessons';
 import { CoachAvatar } from '../components/Coach';
@@ -8,13 +9,14 @@ import { LESSONS } from '../data/lessons';
 import { useNav } from '../nav';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
-import { Btn, Card, ListItem, Pill, Row, Screen, Section, T } from '../ui';
+import { Btn, Card, ListItem, Pill, Row, Screen, Section, T, Progress } from '../ui';
 
 export default function OpeningsScreen() {
   const t = useTheme();
   const nav = useNav();
   const { getJSON, games, settings, analysisVersion } = useStore();
   const prog = getJSON<Record<string, { n: number; ok?: boolean }>>('prog', {});
+  const drills = getJSON<Record<string, DrillSession[]>>('drills', {});
   const groups = [...new Set(LESSONS.map(l => l.g))];
 
   // Desempenho nas suas partidas, por lição
@@ -46,6 +48,23 @@ export default function OpeningsScreen() {
           <T v="small" color={t.primaryInk}>Lances, ideia, plano e armadilha de cada uma, com filtro de agressivas e gambitos. E a indicação para o seu estilo.</T>
         </Card>
       </Pressable>
+      <Section title="Treinar contra o bot">
+        <Card style={{ gap: 10 }}>
+          <T v="small" muted>Escolha uma abertura e jogue os {DRILL_MOVES} primeiros lances contra o bot. Com ajuda, eu corrijo na hora; sem ajuda, você recebe a nota no fim. O domínio de cada abertura sobe com os treinos sem ajuda.</T>
+          {LESSONS.map(l => {
+            const m = masteryOf(drills[l.id]);
+            return (
+              <Pressable key={l.id} onPress={() => nav.push({ name: 'drill', id: l.id })} style={({ pressed }) => ({ gap: 4, opacity: pressed ? 0.7 : 1, paddingVertical: 4 })}>
+                <Row style={{ justifyContent: 'space-between' }}>
+                  <T v="strong">{l.nome}</T>
+                  <T v="small" muted>{m == null ? 'Treinar' : `${m}%, ${masteryLabel(m).toLowerCase()}`}</T>
+                </Row>
+                <Progress value={(m ?? 0) / 100} />
+              </Pressable>
+            );
+          })}
+        </Card>
+      </Section>
       <Btn title="Fazer teste de aberturas" kind="secondary" onPress={() => nav.push({ name: 'test' })} />
       {groups.map(g => (
         <Section key={g} title={g}>

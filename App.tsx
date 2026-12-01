@@ -16,6 +16,7 @@ import { Lockup } from './src/components/Logo';
 import WelcomeScreen from './src/screens/WelcomeScreen';
 import ChooserScreen from './src/screens/ChooserScreen';
 import ParentsScreen from './src/screens/ParentsScreen';
+import DrillScreen from './src/screens/DrillScreen';
 import KidsApp from './src/kids/KidsApp';
 import { Fredoka_500Medium } from '@expo-google-fonts/fredoka/500Medium';
 import { Fredoka_600SemiBold } from '@expo-google-fonts/fredoka/600SemiBold';
@@ -81,6 +82,7 @@ function Shell() {
   else if (top?.name === 'lesson') screen = <LessonScreen key={top.id + (top.ply ?? '')} id={top.id} mode={top.mode} ply={top.ply} />;
   else if (top?.name === 'test') screen = <TestScreen key={String(top.lessonId)} lessonId={top.lessonId ?? null} />;
   else if (top?.name === 'parents') screen = <ParentsScreen />;
+  else if (top?.name === 'drill') screen = <DrillScreen key={top.id} id={top.id} />;
   else if (top?.name === 'atlas') screen = <AtlasScreen id={top.id} />;
   else if (top?.name === 'rush') screen = <RushScreen />;
   else if (top?.name === 'endgame') screen = <EndgameScreen key={top.id} id={top.id} />;

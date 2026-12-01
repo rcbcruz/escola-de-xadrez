@@ -32,14 +32,15 @@ export default function AutoSync() {
   const nav = useNav();
   const job = useJob();
   const synced = useRef(false);
+  const [kick, setKick] = useState(0);
   const gamesRef = useRef(games); gamesRef.current = games;
   const on = ready && settings.auto && !!settings.user;
 
-  // 1) Partidas novas: uma vez por abertura do app, no máximo a cada 15 minutos.
+  // 1) Partidas novas: ao abrir o app e ao voltar para ele, no máximo a cada 5 minutos.
   useEffect(() => {
     if (!on || synced.current) return;
     synced.current = true;
-    if (Date.now() - getJSON<number>('lastSync', 0) < 15 * 60e3) return;
+    if (Date.now() - getJSON<number>('lastSync', 0) < 5 * 60e3) return;
     (async () => {
       try {
         const have = new Set(gamesRef.current.map(g => g.id));
@@ -54,6 +55,14 @@ export default function AutoSync() {
         setJSON('lastSync', Date.now()); setJSON('lastSyncNew', fresh.length);
       } catch { /* sem internet: tenta na próxima abertura */ }
     })();
+  }, [on, kick]);
+
+  // Ao voltar para o app (depois de jogar no chess.com, por exemplo), busca de novo se já passaram 5 minutos.
+  useEffect(() => {
+    if (!on || typeof document === 'undefined') return;
+    const h = () => { if (document.visibilityState === 'visible' && Date.now() - getJSON<number>('lastSync', 0) > 5 * 60e3) { synced.current = false; setKick(k => k + 1); } };
+    document.addEventListener('visibilitychange', h);
+    return () => document.removeEventListener('visibilitychange', h);
   }, [on]);
 
   // 2) Análise em segundo plano, uma partida por vez.
