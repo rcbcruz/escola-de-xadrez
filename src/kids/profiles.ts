@@ -4,7 +4,7 @@ import { ALL_LEVELS, BELTS, WORLDS } from './data';
 import { Kind } from './engine';
 
 export type Kid = {
-  id: string; name: string; avatar: Kind; age: 'pequeno' | 'medio' | 'grande'; voice: boolean;
+  id: string; name: string; avatar: Kind; age: 'pequeno' | 'medio' | 'grande'; voice: boolean; sound?: boolean;
   stars: Record<string, number>; seen: string[]; minutes: Record<string, number>; belts: { name: string; at: number }[]; created: number;
 };
 export const today = () => new Date().toLocaleDateString('sv-SE');

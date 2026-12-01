@@ -6,6 +6,7 @@ import { SvgXml } from 'react-native-svg';
 import { PIECES } from '../data/pieces';
 import { Cls, F, useTheme } from '../theme';
 import ClassIcon from './ClassIcon';
+import { Captured, Slide } from './Fx';
 
 export type Arrow = { from: string; to: string; color?: string };
 type Mv = { from: string; to: string; promotion?: string };
@@ -22,6 +23,8 @@ type Props = {
   coords?: boolean;
   /** Casas destacadas (dicas). */
   highlight?: string[];
+  /** Efeito festivo na captura (estrelinhas), usado no Kids. */
+  fx?: boolean;
 };
 
 const FILES = 'abcdefgh';
@@ -50,7 +53,7 @@ function premoveDests(chess: Chess, sq: string): string[] {
   return out;
 }
 
-export default function Board({ fen, size, flip = false, last, arrows = [], badge, movable = null, onMove, premove = null, coords = true, highlight = [] }: Props) {
+export default function Board({ fen, size, flip = false, last, arrows = [], badge, movable = null, onMove, premove = null, coords = true, highlight = [], fx = false }: Props) {
   const t = useTheme();
   const s = size / 8;
   const [sel, setSel] = useState<string | null>(null);
@@ -106,6 +109,8 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
 
   // Arrastar: um único "responder" cobre o tabuleiro todo; a peça arrastada segue o dedo sem redesenhar o tabuleiro.
   const ghost = useRef(new Animated.ValueXY()).current;
+  const dropped = useRef<string | null>(null);
+  const noSlide = useRef(false);
   const live = useRef<any>({});
   live.current = { tap, play, mine, destsOf, sqAt, s, chess, pre, setPre, sel };
   const g = useRef({ start: { x: 0, y: 0 }, down: null as string | null, can: false, dragging: false, hover: null as string | null }).current;
@@ -142,7 +147,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
       if (g.dragging && g.down) {
         const to = L.sqAt(g.start.x + gs.dx, g.start.y + gs.dy - L.s * lift);
         setDrag(null); setHover(null); g.dragging = false;
-        if (to && to !== g.down && L.destsOf(g.down).includes(to)) L.play(g.down, to);
+        if (to && to !== g.down && L.destsOf(g.down).includes(to)) { dropped.current = to; L.play(g.down, to); }
         else if (to !== g.down) setSel(null);
         return;
       }
@@ -153,6 +158,28 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
 
   const squares: React.ReactNode[] = [];
   const pieces: React.ReactNode[] = [];
+  // Animação do último lance: a peça desliza da casa de origem (menos quando você acabou de arrastá-la até lá)
+  // e a peça capturada some no lugar.
+  const prevBoard = useRef<{ fen: string; board: ReturnType<Chess['board']> }>({ fen, board });
+  const animKey = useRef<string | null>(null);
+  const capt = useRef<{ sq: string; code: string; key: string } | null>(null);
+  if (prevBoard.current.fen !== fen) {
+    const moveKey = last ? last.from + last.to + fen : null;
+    if (last && moveKey !== animKey.current) {
+      animKey.current = moveKey;
+      const [tx, ty] = [FILES.indexOf(last.to[0]), 8 - +last.to[1]];
+      const was = prevBoard.current.board[ty]?.[tx];
+      const now = chess.get(last.to as any);
+      capt.current = was && now && was.color !== now.color ? { sq: last.to, code: was.color + was.type.toUpperCase(), key: moveKey! } : null;
+    }
+    noSlide.current = !!last && dropped.current === last.to; dropped.current = null;
+    prevBoard.current = { fen, board };
+  }
+  const slideFor = (sq: string) => {
+    if (!last || sq !== last.to || noSlide.current || !animKey.current?.startsWith(last.from + last.to)) return null;
+    const a = pos(last.from), b = pos(last.to);
+    return { dx: (a.x - b.x) * s, dy: (a.y - b.y) * s };
+  };
   for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
     const sq = FILES[f] + (8 - r);
     const { x, y } = pos(sq);
@@ -164,7 +191,11 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
     if (sel === sq) squares.push(<Rect key={'s' + sq} x={x} y={y} width={1} height={1} fill={t.selected} />);
     if (checkSq === sq) squares.push(<Circle key={'c' + sq} cx={x + 0.5} cy={y + 0.5} r={0.5} fill={t.check} />);
     const p = board[r][f];
-    if (p) pieces.push(<View key={sq + p.color + p.type} pointerEvents="none" style={{ position: 'absolute', left: x * s, top: y * s, width: s, height: s, opacity: drag?.from === sq ? 0.3 : 1 }}><Piece code={p.color + p.type.toUpperCase()} size={s} /></View>);
+    if (p) {
+      const sl = slideFor(sq);
+      const inner = <Piece code={p.color + p.type.toUpperCase()} size={s} />;
+      pieces.push(<View key={sq + p.color + p.type + (sl ? animKey.current : '')} pointerEvents="none" style={{ position: 'absolute', left: x * s, top: y * s, width: s, height: s, opacity: drag?.from === sq ? 0.3 : 1, zIndex: sl ? 2 : 1 }}>{sl ? <Slide dx={sl.dx} dy={sl.dy}>{inner}</Slide> : inner}</View>);
+    }
   }
   const labels: React.ReactNode[] = [];
   if (coords) for (let i = 0; i < 8; i++) {
@@ -197,6 +228,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox="0 0 8 8" style={{ position: 'absolute' }}>{squares}{labels}</Svg>
+      {capt.current && capt.current.key === animKey.current ? (() => { const q = pos(capt.current!.sq); return <View key={'cap' + capt.current!.key} pointerEvents="none" style={{ position: 'absolute', left: q.x * s, top: q.y * s, width: s, height: s, zIndex: 1 }}><Captured size={s} burst={fx}><Piece code={capt.current!.code} size={s} /></Captured></View>; })() : null}
       {pieces}
       <Svg width={size} height={size} viewBox="0 0 8 8" style={{ position: 'absolute' }} pointerEvents="none">{overlay}</Svg>
       {badge ? (() => { const { x, y } = pos(badge.square); const b = s * 0.42; return <View pointerEvents="none" style={{ position: 'absolute', left: Math.min(size - b, (x + 1) * s - b * 0.7), top: Math.max(0, y * s - b * 0.3) }}><ClassIcon cls={badge.cls} size={b} /></View>; })() : null}

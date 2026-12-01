@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { BELTS, Level, MAX_STARS, World, WORLDS } from './data';
 import { CollectGame, EscapeGame, FriendlyGame, MateGame, MoveGame, QuizGame, RaceGame } from './Levels';
 import { currentBelt, Kid, today, totalStars, unlocked, useKids, worldDone, worldStars } from './profiles';
+import { setSfx, sfx } from './sfx';
 import { BeltIcon, Bubble, K, KBtn, KF, KidPiece, speak, Star } from './ui';
 
 type View_ = { k: 'map' } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string }
@@ -58,6 +59,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     return () => clearInterval(id);
   }, [kidId]);
 
+  useEffect(() => { setSfx(kid?.sound !== false); }, [kid?.sound]);
   if (!kid) return null;
   const say = (t: string) => { if (kid.voice) speak(t); };
   const world = (id: string) => WORLDS.find(w => w.id === id)!;
@@ -76,7 +78,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     const after = { ...kid.stars, [l.id]: best };
     if (w.belt && w.levels.every(x => (after[x.id] ?? 0) > 0) && !kid.belts.some(b => b.name === w.belt!.name)) earned = w.belt.name;
     setV({ k: 'result', w: w.id, l: l.id, stars, best, belt: earned });
-    say(stars === 3 ? 'Incrível! Três estrelas!' : 'Muito bem!');
+    sfx('win'); say(stars === 3 ? 'Incrível! Três estrelas!' : 'Muito bem!');
   };
 
   const top = (

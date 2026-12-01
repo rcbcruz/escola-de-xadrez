@@ -75,7 +75,7 @@ export default function PlayScreen() {
     return { ...game, over, savedId: rec ? id : undefined };
   };
 
-  const prefetch = (fen: string) => { pre.current = { fen, p: evalPos(fen, 14, 2) }; pre.current.p.catch(() => {}); };
+  const prefetch = (fen: string) => { pre.current = { fen, p: evalPos(fen, 12, 2) }; pre.current.p.catch(() => {}); };
 
   const botMove = async (game: Game, sans: string[]) => {
     const my = gen.current;
@@ -92,7 +92,9 @@ export default function PlayScreen() {
     await new Promise(r => setTimeout(r, Math.max(0, 450 - (Date.now() - started))));
     if (my !== gen.current) return;
     setBusy(null);
-    if (!san) { setFb({ k: 'info', text: 'O motor não respondeu. Confira a internet e toque em "Voltar lance" para tentar de novo.' }); return; }
+    // Se o motor falhar mesmo depois de reiniciar, o bot joga um lance simples para a partida não travar.
+    if (!san) { const ms = cc.moves({ verbose: true }); const cap = ms.filter(x => x.captured); san = (cap.length ? cap : ms)[Math.floor(Math.random() * (cap.length ? cap : ms).length)]?.san ?? null; }
+    if (!san) return;
     const ns = [...sans, san];
     let ng: Game = { ...game, sans: ns };
     ng = finish(ng, ns);
@@ -137,7 +139,7 @@ export default function PlayScreen() {
     if (!g.coach) { setFb(null); botMove(ng, ns); return; }
     setBusy('O treinador está analisando seu lance…');
     const before = pre.current?.fen === fenBefore ? await pre.current.p.catch(() => undefined) : undefined;
-    const j = await judgeMove(fenBefore, m, { ply, before, depth: 14 }).catch(() => null);
+    const j = await judgeMove(fenBefore, m, { ply, before, depth: 12 }).catch(() => null);
     if (my !== gen.current) return;
     setBusy(null);
     if (!j) { botMove(ng, ns); return; }

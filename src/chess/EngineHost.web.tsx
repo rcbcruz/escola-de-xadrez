@@ -1,6 +1,6 @@
 /* Web (computador e app da Tela de Início): o Stockfish roda num Web Worker. */
 import { useEffect } from 'react';
-import { SF19_JS, SF19_WASM, SF_URL, onEngineLine, setRestart, setTransport, setEngineFailed } from './engine';
+import { SF19_JS, SF19_WASM, SF_URL, checkStuck, engineCrashed, onEngineLine, setRestart, setTransport, setEngineFailed } from './engine';
 
 /** Pasta do site (ex.: https://rcbcruz.github.io/escola-de-xadrez/), descoberta pelo endereço do pacote do app. */
 function siteBase(): string {
@@ -45,12 +45,15 @@ export default function EngineHost() {
       if (!alive) { w.terminate(); return; }
       const mine = w;
       mine.onmessage = e => onEngineLine(String(e.data));
-      mine.onerror = () => { if (alive && w === mine) { w = null; mine.terminate(); start(); } };
+      mine.onerror = () => { if (alive && w === mine) { mine.terminate(); engineCrashed(); } };
       setTransport(cmd => mine.postMessage(cmd));
     };
     setRestart(() => { try { w?.terminate(); } catch {} w = null; start(); });
     start();
-    return () => { alive = false; w?.terminate(); };
+    // Ao voltar para o app (o iPhone pode ter congelado o motor), reinicia se uma análise ficou parada.
+    const vis = () => { if (document.visibilityState === 'visible') setTimeout(() => checkStuck(4000), 1500); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { alive = false; w?.terminate(); document.removeEventListener('visibilitychange', vis); };
   }, []);
   return null;
 }

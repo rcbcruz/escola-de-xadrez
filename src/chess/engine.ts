@@ -31,11 +31,19 @@ export function setEngineFailed() { failed = true; setState('failed'); }
 /** O EngineHost registra como recriar o motor; usado quando ele trava ou some. */
 let restartFn: (() => void) | null = null;
 export function setRestart(fn: () => void) { restartFn = fn; }
+let abortRun: ((e: Error) => void) | null = null;
+let runStarted = 0;
 function restart() {
   if (!restartFn) return;
+  // Se havia uma análise em andamento, ela é cancelada na hora (e repetida por `evaluate`).
+  const ab = abortRun; abortRun = null; if (ab) ab(new Error('motor reiniciado'));
   send = null; listener = null; failed = false; setState('loading');
   restartFn();
 }
+/** Reinicia o motor se uma análise está parada há tempo demais (por exemplo, o iPhone congelou o app em segundo plano). */
+export function checkStuck(maxMs = 8000) { if (abortRun && Date.now() - runStarted > maxMs) restart(); }
+/** Chamado pelo EngineHost quando o worker do motor morre: reinicia já, sem esperar o tempo esgotar. */
+export function engineCrashed() { restart(); }
 export function onEngineLine(l: string) { if (listener) listener(l); }
 
 function waitReady(): Promise<void> {
@@ -50,7 +58,11 @@ function waitReady(): Promise<void> {
 function run(fen: string, depth: number, multipv: number, skill: number): Promise<EvalResult> {
   return new Promise((res, rej) => {
     const lines = new Map<number, Line>();
-    const to = setTimeout(() => { listener = null; rej(new Error('tempo esgotado')); restart(); }, 60000);
+    // Tempo máximo proporcional à profundidade: lances do bot (rasos) não ficam presos um minuto.
+    const limit = depth <= 8 ? 12000 : depth <= 14 ? 30000 : 60000;
+    const to = setTimeout(() => { listener = null; abortRun = null; rej(new Error('tempo esgotado')); restart(); }, limit);
+    runStarted = Date.now();
+    abortRun = e => { clearTimeout(to); listener = null; rej(e); };
     listener = (l: string) => {
       if (l.startsWith('info') && l.includes(' pv ') && l.includes(' score ') && !/ (lower|upper)bound/.test(l)) {
         const d = +(l.match(/ depth (\d+)/)?.[1] ?? 0);
@@ -62,7 +74,7 @@ function run(fen: string, depth: number, multipv: number, skill: number): Promis
         if (sc[1] === 'cp') line.cp = +sc[2]; else line.mate = +sc[2];
         lines.set(mp, line);
       } else if (l.startsWith('bestmove')) {
-        clearTimeout(to); listener = null;
+        clearTimeout(to); listener = null; abortRun = null;
         const b = l.split(/\s+/)[1];
         res({ lines: [...lines.values()].sort((a, c) => a.mp - c.mp), best: b && b !== '(none)' ? b : null });
       }
@@ -76,7 +88,9 @@ function run(fen: string, depth: number, multipv: number, skill: number): Promis
 
 /** Avalia uma posição. Os resultados de "cp" e "mate" vêm do ponto de vista de quem joga. */
 export function evaluate(fen: string, depth = 14, multipv = 1, skill = 20): Promise<EvalResult> {
-  const p = queue.then(() => waitReady()).then(() => run(fen, depth, multipv, skill));
+  // Se o motor travar ou morrer no meio, tenta mais uma vez com o motor reiniciado.
+  const once = () => waitReady().then(() => run(fen, depth, multipv, skill));
+  const p = queue.then(() => once().catch(() => once()));
   queue = p.catch(() => undefined);
   return p;
 }

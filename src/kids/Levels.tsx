@@ -1,4 +1,4 @@
-// Os minijogos: coletar/comer, fugir do ataque, guerra dos peões, xeque ou não e mate em 1.
+// Os minijogos: coletar/capturar, fugir do ataque, guerra dos peões, xeque ou não e mate em 1.
 import { Chess, Square } from 'chess.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -7,6 +7,7 @@ import { evaluate } from '../chess/engine';
 import { DARK, ThemeCtx } from '../theme';
 import { Collect, Escape, Mate, MoveL, Quiz, RaceL } from './data';
 import { afterMove, Board as KB, danger, heroMoves, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner } from './engine';
+import { sfx } from './sfx';
 import { Cell, K, KBtn, KF, KidBoard } from './ui';
 
 type Done = (stars: number) => void;
@@ -27,7 +28,7 @@ export function CollectGame({ level, px, onDone }: { level: Collect; px: number;
   const [over, setOver] = useState(false);
   const legal = useMemo(() => heroMoves(b), [b]);
   const isKing = b.hero.kind === 'k';
-  const bad = (t: string) => { setMsg({ t, tone: 'bad' }); setFlash('bad'); setTimeout(() => setFlash(null), 450); };
+  const bad = (t: string) => { sfx('bad'); setMsg({ t, tone: 'bad' }); setFlash('bad'); setTimeout(() => setFlash(null), 450); };
 
   const tap = (a: string) => {
     if (over || a === b.hero.at) return;
@@ -36,11 +37,12 @@ export function CollectGame({ level, px, onDone }: { level: Collect; px: number;
     if (isKing && danger(nb).has(a)) { setShowDanger(true); setTimeout(() => setShowDanger(false), 1800); bad('Ali a peça preta ataca! O rei nunca pode ir para uma casa atacada.'); return; }
     const got = b.stars.includes(a) ? 'star' : b.enemies.some(e => e.at === a) ? 'eat' : null;
     setB(nb); const m = moves + 1; setMoves(m);
+    sfx(nb.hero.kind !== b.hero.kind ? 'promo' : got === 'star' ? 'star' : got === 'eat' ? 'capture' : 'move');
     if (!nb.stars.length && !nb.enemies.length) {
       setOver(true); setFlash('ok'); setMsg({ t: m <= level.par ? 'Perfeito! Do jeito mais rápido!' : 'Conseguiu!', tone: 'ok' });
       setTimeout(() => onDone(m <= level.par ? 3 : m <= level.par + 2 ? 2 : 1), 1100);
     } else if (nb.hero.kind !== b.hero.kind) setMsg({ t: 'Uau! O peão chegou do outro lado e virou RAINHA!', tone: 'ok' });
-    else setMsg(got === 'star' ? { t: 'Pegou uma estrela!', tone: 'ok' } : got === 'eat' ? { t: 'Nham! Comeu!', tone: 'ok' } : null);
+    else setMsg(got === 'star' ? { t: 'Pegou uma estrela!', tone: 'ok' } : got === 'eat' ? { t: 'Capturou!', tone: 'ok' } : null);
   };
   const cells: Record<string, Cell> = {};
   b.stars.forEach(s => (cells[s] = { star: true }));
@@ -75,12 +77,12 @@ export function EscapeGame({ level, px, onDone }: { level: Escape; px: number; o
     if (lock || a === hero.at) return;
     if (!legal.includes(a)) { setMsg({ t: 'Essa peça não anda assim. Use as bolinhas.', tone: 'bad' }); return; }
     if (danger(b, a).has(a)) {
-      setMist(m => m + 1); setDz([...danger(b, a)]); setFlash('bad'); setTimeout(() => { setFlash(null); setDz([]); }, 1800);
-      setMsg({ t: 'Ali ela seria comida! As casas vermelhas são perigosas.', tone: 'bad' }); return;
+      sfx('bad'); setMist(m => m + 1); setDz([...danger(b, a)]); setFlash('bad'); setTimeout(() => { setFlash(null); setDz([]); }, 1800);
+      setMsg({ t: 'Ali ela seria capturada! As casas vermelhas são perigosas.', tone: 'bad' }); return;
     }
-    const ate = enemies.some(e => e.at === a);
+    const ate = enemies.some(e => e.at === a); sfx(ate ? 'capture' : 'ok');
     setHero({ ...hero, at: a }); setEnemies(enemies.filter(e => e.at !== a)); setFlash('ok'); setLock(true);
-    setMsg({ t: ate ? 'Uau! Comeu quem estava atacando!' : 'Boa! Aí ela está segura.', tone: 'ok' });
+    setMsg({ t: ate ? 'Uau! Capturou quem estava atacando!' : 'Boa! Aí ela está segura.', tone: 'ok' });
     setTimeout(() => {
       setFlash(null); setLock(false); setMsg(null);
       if (i + 1 < level.rounds.length) setI(i + 1); else onDone(starsFor(mist));
@@ -104,16 +106,17 @@ export function RaceGame({ level, px, onDone }: { level: RaceL; px: number; onDo
   const [tries, setTries] = useState(1);
   const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>({ t: 'Você é o branco e começa. Toque num peão.' });
   const [end, setEnd] = useState<'w' | 'b' | null>(null);
+  const [last, setLast] = useState<{ from: string; to: string; n: number } | null>(null);
   const mine = sel ? raceMoves(r, 'w').filter(m => m.from === sel) : [];
   useEffect(() => {
     const w = raceWinner(r);
-    if (w) { setEnd(w); setMsg(w === 'w' ? { t: 'Você venceu a Guerra dos Peões!', tone: 'ok' } : { t: 'O adversário chegou primeiro. Vamos de novo?', tone: 'bad' }); if (w === 'w') setTimeout(() => onDone(tries === 1 ? 3 : tries === 2 ? 2 : 1), 1300); return; }
-    if (r.turn === 'b') { const id = setTimeout(() => { const m = raceBot(r); if (m) setR(racePlay(r, m)); }, 650); return () => clearTimeout(id); }
+    if (w) { setEnd(w); setMsg(w === 'w' ? { t: 'Você venceu a Guerra dos Peões!', tone: 'ok' } : { t: 'O adversário chegou primeiro. Vamos de novo?', tone: 'bad' }); if (w === 'b') sfx('bad'); if (w === 'w') setTimeout(() => onDone(tries === 1 ? 3 : tries === 2 ? 2 : 1), 1300); return; }
+    if (r.turn === 'b') { const id = setTimeout(() => { const m = raceBot(r); if (m) { sfx(r.w.includes(m.to) ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 })); setR(racePlay(r, m)); } }, 650); return () => clearTimeout(id); }
   }, [r]);
   const tap = (a: string) => {
     if (end || r.turn !== 'w') return;
     const m = mine.find(x => x.to === a);
-    if (m) { setR(racePlay(r, m)); setSel(null); setMsg(m.cap ? { t: 'Comeu de ladinho!', tone: 'ok' } : null); return; }
+    if (m) { sfx(m.cap ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 })); setR(racePlay(r, m)); setSel(null); setMsg(m.cap ? { t: 'Capturou na diagonal!', tone: 'ok' } : null); return; }
     if (r.w.includes(a)) { setSel(a); if (!raceMoves(r, 'w').some(x => x.from === a)) setMsg({ t: 'Esse peão está travado. Tente outro!', tone: 'bad' }); return; }
     setSel(null);
   };
@@ -122,9 +125,9 @@ export function RaceGame({ level, px, onDone }: { level: RaceL; px: number; onDo
   r.b.forEach(p => (cells[p] = { kind: 'p', color: 'b' }));
   return (
     <View style={{ gap: 14 }}>
-      <KidBoard n={level.size} px={px} cells={cells} dots={mine.map(m => m.to)} sel={sel} onTap={tap} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} />
+      <KidBoard n={level.size} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} sel={sel} onTap={tap} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} />
       <Line text={msg?.t ?? (r.turn === 'b' ? 'O adversário está pensando…' : 'Sua vez!')} tone={msg?.tone} />
-      {end === 'b' ? <KBtn title="Jogar de novo" onPress={() => { setR(raceStart(level.size, level.files)); setEnd(null); setTries(t => t + 1); setMsg({ t: 'Você começa. Boa sorte!' }); }} /> : null}
+      {end === 'b' ? <KBtn title="Jogar de novo" onPress={() => { setR(raceStart(level.size, level.files)); setLast(null); setEnd(null); setTries(t => t + 1); setMsg({ t: 'Você começa. Boa sorte!' }); }} /> : null}
     </View>
   );
 }
@@ -139,7 +142,7 @@ export function QuizGame({ level, px, onDone }: { level: Quiz; px: number; onDon
   const att = useMemo(() => chess.attackers(king as Square, 'b'), [i]);
   const answer = (v: boolean) => {
     if (ans !== null) return;
-    setAns(v); if (v !== q.check) setMist(m => m + 1);
+    setAns(v); sfx(v === q.check ? 'ok' : 'bad'); if (v !== q.check) setMist(m => m + 1);
   };
   const right = ans !== null && ans === q.check;
   return (
@@ -147,7 +150,7 @@ export function QuizGame({ level, px, onDone }: { level: Quiz; px: number; onDon
       <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Pergunta {i + 1} de {level.items.length}</Text>
       <ThemeCtx.Provider value={kidTheme}>
         <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: ans === null ? '#5aa874' : right ? K.ok : K.bad }}>
-          <Board fen={q.fen} size={px} coords={false} arrows={ans !== null ? att.map(a => ({ from: a, to: king, color: 'rgba(255,80,80,0.85)' })) : []} />
+          <Board fx fen={q.fen} size={px} coords={false} arrows={ans !== null ? att.map(a => ({ from: a, to: king, color: 'rgba(255,80,80,0.85)' })) : []} />
         </View>
       </ThemeCtx.Provider>
       <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center' }}>O rei branco está em xeque?</Text>
@@ -186,10 +189,10 @@ export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDon
     try { mv = c.move(m); } catch { return; }
     setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setLock(true);
     if (c.isCheckmate()) {
-      setMsg({ t: 'XEQUE-MATE! Muito bem!', tone: 'ok' });
+      sfx('ok'); setMsg({ t: 'XEQUE-MATE! Muito bem!', tone: 'ok' });
       setTimeout(() => { setLock(false); if (i + 1 < level.fens.length) setI(i + 1); else onDone(starsFor(mist)); }, 1300);
     } else {
-      setMist(x => x + 1); setErrs(x => x + 1);
+      sfx('bad'); setMist(x => x + 1); setErrs(x => x + 1);
       setMsg({ t: c.inCheck() ? 'É xeque, mas o rei ainda consegue fugir!' : 'Esse lance não ataca o rei. Tente de novo!', tone: 'bad' });
       setTimeout(() => { setFen(level.fens[i]); setLast(null); setLock(false); }, 1400);
     }
@@ -199,7 +202,7 @@ export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDon
       <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Mate {i + 1} de {level.fens.length}</Text>
       <ThemeCtx.Provider value={kidTheme}>
         <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: '#5aa874' }}>
-          <Board fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} highlight={errs >= 2 && hint ? [hint] : []} />
+          <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} highlight={errs >= 2 && hint ? [hint] : []} />
         </View>
       </ThemeCtx.Provider>
       <Line text={msg?.t ?? (errs >= 2 ? 'Dica: a peça marcada dá o mate.' : 'Você joga com as brancas.')} tone={msg?.tone} />
@@ -222,10 +225,10 @@ export function MoveGame({ level, px, onDone }: { level: MoveL; px: number; onDo
     try { mv = c.move(m); } catch { return; }
     setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setLock(true);
     if (q.accept.includes(mv.san)) {
-      setMsg({ t: `Isso! ${q.why}`, tone: 'ok' });
+      sfx('ok'); setMsg({ t: `Isso! ${q.why}`, tone: 'ok' });
       setTimeout(() => { setLock(false); if (i + 1 < level.items.length) setI(i + 1); else onDone(starsFor(mist)); }, 1800);
     } else {
-      setMist(x => x + 1); setMsg({ t: 'Esse lance é permitido, mas não é a jogada especial. Tente de novo!', tone: 'bad' });
+      sfx('bad'); setMist(x => x + 1); setMsg({ t: 'Esse lance é permitido, mas não é a jogada especial. Tente de novo!', tone: 'bad' });
       setTimeout(() => { setFen(q.fen); setLast(null); setLock(false); }, 1500);
     }
   };
@@ -234,7 +237,7 @@ export function MoveGame({ level, px, onDone }: { level: MoveL; px: number; onDo
       <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>{i + 1} de {level.items.length}</Text>
       <ThemeCtx.Provider value={kidTheme}>
         <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: '#5aa874' }}>
-          <Board fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} />
+          <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} />
         </View>
       </ThemeCtx.Provider>
       <Line text={msg?.t ?? q.ask} tone={msg?.tone} />
@@ -271,16 +274,16 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
       try { const r = await evaluate(c.fen(), 2, 1, 0); const b = r.best; const m = b ? ms.find(x => x.from === b.slice(0, 2) && x.to === b.slice(2, 4)) : null; if (m) pick = m; } catch {}
     }
     await new Promise(r => setTimeout(r, 450));
-    c.move(pick); setFen(c.fen()); setLast({ from: pick.from, to: pick.to }); setThink(false);
+    c.move(pick); sfx(pick.captured ? 'capture' : 'move'); setFen(c.fen()); setLast({ from: pick.from, to: pick.to }); setThink(false);
     const r = end(c); if (r) finish(r); else setMsg(c.inCheck() ? { t: 'Cuidado: seu rei está em XEQUE! Salve o rei.', tone: 'bad' } : { t: 'Sua vez!' });
   };
   const onMove = (m: { from: string; to: string; promotion?: string }) => {
     if (think || over) return;
     const c = new Chess(fen); let mv;
     try { mv = c.move(m); } catch { return; }
-    setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setHint(null);
+    sfx(mv.captured ? 'capture' : 'move'); setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setHint(null);
     const r = end(c); if (r) { finish(r); return; }
-    setMsg(c.inCheck() ? { t: 'Xeque! Boa!', tone: 'ok' } : mv.captured ? { t: 'Comeu uma peça!', tone: 'ok' } : { t: 'O Robô Amigo está pensando…' });
+    setMsg(c.inCheck() ? { t: 'Xeque! Boa!', tone: 'ok' } : mv.captured ? { t: 'Capturou uma peça!', tone: 'ok' } : { t: 'O Robô Amigo está pensando…' });
     botMove(c);
   };
   const askHint = async () => {
@@ -293,7 +296,7 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
     <View style={{ gap: 14 }}>
       <ThemeCtx.Provider value={kidTheme}>
         <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: over === 'win' ? K.ok : '#5aa874' }}>
-          <Board fen={fen} size={px} coords={false} last={last} movable={think || over ? null : 'w'} onMove={onMove} arrows={hint ? [{ ...hint, color: 'rgba(47,174,108,0.9)' }] : []} />
+          <Board fx fen={fen} size={px} coords={false} last={last} movable={think || over ? null : 'w'} onMove={onMove} arrows={hint ? [{ ...hint, color: 'rgba(47,174,108,0.9)' }] : []} />
         </View>
       </ThemeCtx.Provider>
       <Line text={msg?.t ?? ''} tone={msg?.tone} />

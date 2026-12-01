@@ -1,5 +1,6 @@
 // Peças com carinha, tabuleiro pequeno animado, voz e cores do setor Kids.
-import React, { memo, useEffect, useRef } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
+import { Captured, Slide, StarPop } from '../components/Fx';
 import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect, SvgXml } from 'react-native-svg';
 import { PIECES } from '../data/pieces';
@@ -45,20 +46,40 @@ const Rock = ({ size }: { size: number }) => (
 export type Cell = { kind?: Kind; color?: 'w' | 'b'; star?: boolean; rock?: boolean; shield?: boolean };
 
 /** Tabuleiro pequeno (n×n) de toque. A peça do herói desliza de casa em casa. */
-export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTap, flash }: {
+export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTap, flash, last }: {
   n: number; px: number; cells: Record<string, Cell>; hero?: { kind: Kind; at: string; color?: 'w' | 'b' } | null;
   dots?: string[]; danger?: string[]; sel?: string | null; onTap: (s: string) => void; flash?: 'ok' | 'bad' | null;
+  /** Último lance de uma peça das casas (Guerra dos Peões): ela desliza de `from` até `to`. */
+  last?: { from: string; to: string; n: number } | null;
 }) {
   const s = px / n;
+  // Efeitos: peça capturada some com estrelinhas; estrela pega sobe e some.
+  const prev = useRef<{ cells: Record<string, Cell>; hero?: string }>({ cells, hero: hero?.at });
+  const [fx, setFx] = useState<{ id: number; sq: string; cell: Cell; star?: boolean }[]>([]);
+  const fxId = useRef(0);
+  useEffect(() => {
+    const old = prev.current.cells; const add: { id: number; sq: string; cell: Cell; star?: boolean }[] = [];
+    for (const k of Object.keys(old)) {
+      const o = old[k], nw = cells[k];
+      if (o.star && !nw?.star) add.push({ id: ++fxId.current, sq: k, cell: o, star: true });
+      else if (o.kind && (hero?.at === k || (nw?.kind && nw.color !== o.color))) add.push({ id: ++fxId.current, sq: k, cell: o });
+    }
+    prev.current = { cells, hero: hero?.at };
+    if (add.length) { setFx(f => [...f, ...add]); const ids = add.map(a => a.id); setTimeout(() => setFx(f => f.filter(x => !ids.includes(x.id))), 900); }
+  });
   const pos = (a: string) => { const [x, y] = xy(a); return { left: x * s, top: (n - 1 - y) * s }; };
   const anim = useRef(new Animated.ValueXY(hero ? { x: pos(hero.at).left, y: pos(hero.at).top } : { x: 0, y: 0 })).current;
-  const last = useRef(hero?.at);
+  const heroWas = useRef(hero?.at);
+  const hop = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!hero) return;
     const p = pos(hero.at);
-    if (last.current === undefined || last.current === hero.at) anim.setValue({ x: p.left, y: p.top });
-    else Animated.spring(anim, { toValue: { x: p.left, y: p.top }, useNativeDriver: false, speed: 14, bounciness: 7 }).start();
-    last.current = hero.at;
+    if (heroWas.current === undefined || heroWas.current === hero.at) anim.setValue({ x: p.left, y: p.top });
+    else {
+      Animated.spring(anim, { toValue: { x: p.left, y: p.top }, useNativeDriver: false, speed: 14, bounciness: 7 }).start();
+      hop.setValue(0); Animated.timing(hop, { toValue: 1, duration: 320, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+    }
+    heroWas.current = hero.at;
   }, [hero?.at, px]);
   const squares: React.ReactNode[] = [];
   for (let y = n - 1; y >= 0; y--) for (let x = 0; x < n; x++) {
@@ -70,7 +91,9 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
         {sel === a ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(79,179,255,0.35)' }} /> : null}
         {c?.rock ? <Rock size={s * 0.78} /> : null}
         {c?.star ? <Star size={s * 0.62} /> : null}
-        {c?.kind ? <View style={{ opacity: c.shield ? 0.95 : 1 }}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} happy={c.color === 'w'} /></View> : null}
+        {c?.kind ? (last && last.to === a
+          ? <Slide key={`${last.from}${last.to}${last.n}`} dx={(xy(last.from)[0] - x) * s} dy={(y - xy(last.from)[1]) * s} ms={260}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} happy={c.color === 'w'} /></Slide>
+          : <View style={{ opacity: c.shield ? 0.95 : 1 }}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} happy={c.color === 'w'} /></View>) : null}
         {dots.includes(a) ? (c?.kind || c?.star
           ? <View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, right: 3, bottom: 3, borderRadius: s, borderWidth: 4, borderColor: K.dot }} />
           : <View pointerEvents="none" style={{ width: s * 0.3, height: s * 0.3, borderRadius: s, backgroundColor: K.dot }} />) : null}
@@ -81,8 +104,13 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
     <View style={{ width: px + 12, height: px + 12, padding: 6, borderRadius: 22, backgroundColor: flash === 'ok' ? K.ok : flash === 'bad' ? K.bad : '#5aa874', alignSelf: 'center' }}>
       <View style={{ width: px, height: px, borderRadius: 16, overflow: 'hidden' }}>
         {squares}
+        {fx.map(f => { const [fx_, fy] = xy(f.sq); return (
+          <View key={f.id} pointerEvents="none" style={{ position: 'absolute', left: fx_ * s, top: (n - 1 - fy) * s, width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 3 }}>
+            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <Captured size={s} burst><KidPiece kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} happy={false} /></Captured>}
+          </View>
+        ); })}
         {hero ? (
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', width: s, height: s, alignItems: 'center', justifyContent: 'center', transform: anim.getTranslateTransform() }}>
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', width: s, height: s, alignItems: 'center', justifyContent: 'center', transform: [...anim.getTranslateTransform(), { scale: hop.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1.22, 1] }) }] }}>
             <KidPiece kind={hero.kind} color={hero.color ?? 'w'} size={s * 0.95} />
           </Animated.View>
         ) : null}

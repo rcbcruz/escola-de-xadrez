@@ -20,3 +20,5 @@
 - Treino de abertura (`DrillScreen`, lógica em `src/drill.ts`): 12 lances contra o bot, que segue a lição e às vezes outra variante do livro da mesma família (`bookNext`); modo com ajuda (avalia cada lance na hora) e sem ajuda (avalia no fim). Sessões em `drills[lessonId]`; domínio = média das 3 últimas sem ajuda (`masteryOf`). Sessões com menos de 6 lances não contam.
 - Busca no chess.com: ao abrir o app e ao voltar para ele (visibilitychange), no máximo a cada 5 minutos.
 - "Meus erros" usa repetição espaçada: `solved[id] = {t, box}`, intervalos 0/1/3/7 dias.
+- Animações: `src/components/Fx.tsx` (`Slide`, `Captured` com estrelinhas, `StarPop`). O `Board` desliza a peça do último lance (menos quando arrastada) e mostra a peça capturada sumindo; `fx` liga a explosão de estrelas (Kids). Sons Kids em `src/kids/sfx.ts` (WebAudio, desligável no painel dos pais, `kid.sound`). Nos textos Kids use "capturar", nunca "comer".
+- Motor travado: `evaluate` tenta de novo uma vez, o tempo limite depende da profundidade, `checkStuck` roda ao voltar para o app, e o bot de Jogar joga um lance qualquer se o motor falhar (nunca fica "pensando" para sempre).
