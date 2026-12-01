@@ -13,7 +13,10 @@ import { F, useTheme } from '../theme';
 export default function ChooserScreen({ onAdult, onKid, onParents }: { onAdult: () => void; onKid: (id: string) => void; onParents: () => void }) {
   const t = useTheme(); const ins = useSafeAreaInsets();
   const { getJSON } = useStore();
-  const { kids, add } = useKids();
+  const { kids, add, update, remove } = useKids();
+  const [edit, setEdit] = useState(false);
+  const [gateFor, setGateFor] = useState<'parents' | 'edit'>('parents');
+  const [del, setDel] = useState<string | null>(null);
   const adult = getJSON<{ name: string } | null>('profile', null);
   const [creating, setCreating] = useState(false);
   const [gate, setGate] = useState(false);
@@ -72,6 +75,16 @@ export default function ChooserScreen({ onAdult, onKid, onParents }: { onAdult: 
         <Text style={{ fontFamily: F.semi, fontSize: 15, color: t.mute, marginTop: 8 }}>rcpolgar Kids</Text>
         {kids.map(k => {
           const a = AVATARS.find(x => x.kind === k.avatar)!;
+          if (edit) return (
+            <View key={k.id} style={{ ...card, backgroundColor: K.bg }}>
+              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={k.avatar} size={40} /></View>
+              <TextInput defaultValue={k.name} onEndEditing={e => { const n = e.nativeEvent.text.trim(); if (n) update(k.id, x => ({ ...x, name: n.slice(0, 20) })); }} onBlur={(e: any) => { const n = String(e?.nativeEvent?.text ?? e?.target?.value ?? '').trim(); if (n) update(k.id, x => ({ ...x, name: n.slice(0, 20) })); }}
+                style={{ flex: 1, minWidth: 0, fontFamily: KF.semi, fontSize: 18, color: K.ink, backgroundColor: K.card, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }} />
+              <Pressable accessibilityLabel={`Apagar ${k.name}`} onPress={() => { if (del === k.id) { remove(k.id); setDel(null); } else setDel(k.id); }} style={{ paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: del === k.id ? '#ff6b6b' : K.card }}>
+                <Text style={{ fontFamily: KF.semi, fontSize: 14, color: del === k.id ? '#fff' : '#d9473f' }}>{del === k.id ? 'Confirmar' : 'Apagar'}</Text>
+              </Pressable>
+            </View>
+          );
           return (
             <Pressable key={k.id} onPress={() => onKid(k.id)} style={({ pressed }) => ({ ...card, backgroundColor: K.bg, opacity: pressed ? 0.85 : 1 })}>
               <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={k.avatar} size={46} /></View>
@@ -82,20 +95,26 @@ export default function ChooserScreen({ onAdult, onKid, onParents }: { onAdult: 
             </Pressable>
           );
         })}
-        <Pressable onPress={() => setCreating(true)} style={({ pressed }) => ({ ...card, backgroundColor: K.yellow, opacity: pressed ? 0.85 : 1 })}>
+        {!edit ? <Pressable onPress={() => setCreating(true)} style={({ pressed }) => ({ ...card, backgroundColor: K.yellow, opacity: pressed ? 0.85 : 1 })}>
           <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#fff6dc', alignItems: 'center', justifyContent: 'center' }}><KidPiece kind="p" size={46} /></View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>{kids.length ? 'Adicionar criança' : 'Modo Kids'}</Text>
             <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.ink }}>Aprender xadrez brincando, uma peça de cada vez</Text>
           </View>
-        </Pressable>
+        </Pressable> : null}
+        {edit ? <Text style={{ fontFamily: F.body, fontSize: 14, color: t.mute }}>Toque no nome para mudar. Apagar remove o perfil e o progresso da criança deste aparelho.</Text> : null}
         {kids.length ? (
-          <Pressable onPress={() => setGate(true)} style={{ alignSelf: 'center', padding: 12 }}>
-            <Text style={{ fontFamily: F.semi, fontSize: 15, color: t.mute }}>Área dos pais</Text>
-          </Pressable>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+            <Pressable onPress={() => { if (edit) { setEdit(false); setDel(null); } else { setGateFor('edit'); setGate(true); } }} style={{ padding: 12 }}>
+              <Text style={{ fontFamily: F.semi, fontSize: 15, color: edit ? t.accent : t.mute }}>{edit ? 'Pronto' : 'Editar perfis'}</Text>
+            </Pressable>
+            <Pressable onPress={() => { setGateFor('parents'); setGate(true); }} style={{ padding: 12 }}>
+              <Text style={{ fontFamily: F.semi, fontSize: 15, color: t.mute }}>Área dos pais</Text>
+            </Pressable>
+          </View>
         ) : null}
       </ScrollView>
-      {gate ? <ParentGate title="Área dos pais" onCancel={() => setGate(false)} onPass={() => { setGate(false); onParents(); }} /> : null}
+      {gate ? <ParentGate title={gateFor === 'edit' ? 'Editar perfis' : 'Área dos pais'} onCancel={() => setGate(false)} onPass={() => { setGate(false); if (gateFor === 'edit') setEdit(true); else onParents(); }} /> : null}
     </View>
   );
 }

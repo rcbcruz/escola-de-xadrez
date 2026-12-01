@@ -1,11 +1,11 @@
 // Área dos pais: o que cada criança aprendeu, quanto tempo jogou e como ajudar em casa.
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { AVATARS, BELTS, MAX_STARS, TIPS_FOR_PARENTS, WORLDS } from '../kids/data';
 import { currentBelt, nextLevel, today, totalStars, useKids, weekMinutes, worldDone } from '../kids/profiles';
 import { KidPiece } from '../kids/ui';
 import { useNav } from '../nav';
-import { useTheme } from '../theme';
+import { F, useTheme } from '../theme';
 import { Btn, Card, Header, Progress, Row, Screen, Section, Segmented, T } from '../ui';
 
 export default function ParentsScreen() {
@@ -61,6 +61,11 @@ export default function ParentsScreen() {
               <View style={{ gap: 6 }}>
                 <T v="label" muted>Ler em voz alta</T>
                 <Segmented value={k.voice ? 'on' : 'off'} onChange={v => update(k.id, x => ({ ...x, voice: v === 'on' }))} options={[{ key: 'on', label: 'Ligado' }, { key: 'off', label: 'Desligado' }]} />
+              </View>
+              <View style={{ gap: 6 }}>
+                <T v="label" muted>Nome</T>
+                <TextInput defaultValue={k.name} onEndEditing={e => { const n = e.nativeEvent.text.trim(); if (n) update(k.id, x => ({ ...x, name: n.slice(0, 20) })); }} onBlur={(e: any) => { const n = String(e?.nativeEvent?.text ?? e?.target?.value ?? '').trim(); if (n) update(k.id, x => ({ ...x, name: n.slice(0, 20) })); }}
+                  style={{ fontFamily: F.body, fontSize: 16, color: t.ink, backgroundColor: t.bg, borderRadius: 12, borderWidth: 1, borderColor: t.line, paddingHorizontal: 14, minHeight: 46 }} />
               </View>
               <Row gap={8} style={{ flexWrap: 'wrap' }}>
                 <Btn small kind={del === k.id ? 'danger' : 'ghost'} title={del === k.id ? 'Toque de novo para apagar' : 'Apagar perfil'} onPress={() => { if (del === k.id) { remove(k.id); setDel(null); } else setDel(k.id); }} />

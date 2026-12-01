@@ -4,7 +4,7 @@ import { Animated, Easing, Platform, Pressable, ScrollView, Text, useWindowDimen
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { BELTS, Level, MAX_STARS, World, WORLDS } from './data';
-import { CollectGame, EscapeGame, MateGame, QuizGame, RaceGame } from './Levels';
+import { CollectGame, EscapeGame, FriendlyGame, MateGame, MoveGame, QuizGame, RaceGame } from './Levels';
 import { currentBelt, Kid, today, totalStars, unlocked, useKids, worldDone, worldStars } from './profiles';
 import { BeltIcon, Bubble, K, KBtn, KF, KidPiece, speak, Star } from './ui';
 
@@ -174,6 +174,8 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       : l.type === 'escape' ? <EscapeGame level={l} px={px} onDone={done} />
       : l.type === 'race' ? <RaceGame level={l} px={px} onDone={done} />
       : l.type === 'quiz' ? <QuizGame level={l} px={Math.min(px, 360)} onDone={done} />
+      : l.type === 'move' ? <MoveGame level={l} px={Math.min(px, 380)} onDone={done} />
+      : l.type === 'game' ? <FriendlyGame px={Math.min(px, 400)} onDone={done} />
       : <MateGame level={l} px={Math.min(px, 380)} onDone={done} />;
     body = (
       <View style={{ gap: 14 }}>

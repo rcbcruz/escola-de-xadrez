@@ -20,7 +20,7 @@ import KidsApp from './src/kids/KidsApp';
 import { Fredoka_500Medium } from '@expo-google-fonts/fredoka/500Medium';
 import { Fredoka_600SemiBold } from '@expo-google-fonts/fredoka/600SemiBold';
 import { Fredoka_700Bold } from '@expo-google-fonts/fredoka/700Bold';
-import { NavCtx, Route, TabKey, TrainSub } from './src/nav';
+import { HOME_TAB, NavCtx, Route, TabKey, TrainSub } from './src/nav';
 import AtlasScreen from './src/screens/AtlasScreen';
 import EndgameScreen from './src/screens/EndgameScreen';
 import GamesScreen from './src/screens/GamesScreen';
@@ -67,9 +67,13 @@ function Shell() {
     sub, setSub,
     stack, push: (r: Route) => setStack(s => [...s, r]), pop: () => setStack(s => s.slice(0, -1)), replace: (r: Route) => setStack(s => [...s.slice(0, -1), r]),
     wide, width: width - sideW, height,
+    switchProfile: () => { setMenu(false); setStack([]); setMode('choose'); },
   }), [tab, sub, stack, wide, width, height]);
 
   const top = stack[stack.length - 1];
+  // Direção da animação: entrar numa tela desliza da direita; voltar desliza da esquerda.
+  const depth = useRef(stack.length); const dir = useRef<'fwd' | 'back'>('fwd');
+  if (depth.current !== stack.length) { dir.current = stack.length < depth.current ? 'back' : 'fwd'; depth.current = stack.length; }
   let screen: React.ReactNode;
   if (!ready) screen = <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={theme.primary} /></View>;
   else if (top?.name === 'summary') screen = <SummaryScreen key={top.id} id={top.id} />;
@@ -107,6 +111,7 @@ function Shell() {
               ? <ChooserScreen onAdult={() => { setStack([]); setMode('adult'); }} onKid={id => setMode({ kid: id })} onParents={() => { setStack([{ name: 'parents' }]); setMode('adult'); }} />
               : <KidsApp kidId={mode.kid} onExit={() => setMode('choose')} />}
           </View>
+          <EngineHost />
         </NavCtx.Provider>
       </ThemeCtx.Provider>
     );
@@ -131,12 +136,15 @@ function Shell() {
                   <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M4 7h16M4 12h11M4 17h16" stroke={theme.ink} strokeWidth={2} strokeLinecap="round" /></Svg>
                 </Pressable>
                 <View style={{ flex: 1 }}><Lockup size={26} color={theme.ink} /></View>
+                <Pressable accessibilityLabel="Progresso" onPress={() => { setTabState('plan'); setStack([{ name: 'progress' }]); }} hitSlop={6} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+                  <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M4 20V10M10 20V4M16 20v-7M21 20H3" stroke={theme.ink} strokeWidth={2} strokeLinecap="round" /></Svg>
+                </Pressable>
                 <Pressable accessibilityLabel="Ajustes e perfil" onPress={() => nav.push({ name: 'settings' })} style={{ width: 36, height: 36, borderRadius: 18, marginRight: 8, backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ fontFamily: F.display, fontSize: 17, color: theme.primaryInk }}>{profile.name.slice(0, 1).toUpperCase()}</Text>
                 </Pressable>
               </View>
             ) : null}
-            <Enter key={top ? `${top.name}:${stack.length}` : `tab:${tab}:${profile ? 1 : 0}`} push={!!top}>{screen}</Enter>
+            <Enter key={top ? `${top.name}:${stack.length}` : `tab:${tab}:${profile ? 1 : 0}`} from={dir.current === 'back' ? -28 : top ? 28 : 0}>{screen}</Enter>
           </View>
         </SafeAreaView>
         {!wide && profile ? (
@@ -144,18 +152,19 @@ function Shell() {
             <View style={{ flexDirection: 'row', paddingHorizontal: 4 }}>{TABS.map(x => tabButton(x, false))}</View>
           </SafeAreaView>
         ) : null}
-        {profile ? <Drawer open={menu} onClose={() => setMenu(false)} tab={tab} onSwitch={() => { setMenu(false); setMode('choose'); }} go={it => { if (it.route) { setStack([it.route]); } else if (it.tab) nav.setTab(it.tab, it.trainSub); }} /> : null}
+        {profile ? <Drawer open={menu} onClose={() => setMenu(false)} tab={tab} onSwitch={() => { setMenu(false); setMode('choose'); }} go={it => { if (it.route) { const h = HOME_TAB[it.route.name]; if (h) setTabState(h); setStack([it.route]); } else if (it.tab) nav.setTab(it.tab, it.trainSub); }} /> : null}
       </NavCtx.Provider>
     </ThemeCtx.Provider>
   );
 }
 
 /** Entrada suave de cada tela: as abas aparecem com um fade curto; telas empilhadas deslizam da direita. */
-function Enter({ children, push }: { children: React.ReactNode; push: boolean }) {
+function Enter({ children, from }: { children: React.ReactNode; from: number }) {
+  const push = from !== 0;
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(v, { toValue: 1, duration: push ? 240 : 170, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start(); }, []);
   return (
-    <Animated.View style={{ flex: 1, opacity: v, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [push ? 28 : 0, 0] }) }] }}>
+    <Animated.View style={{ flex: 1, opacity: v, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [from, 0] }) }] }}>
       {children}
     </Animated.View>
   );

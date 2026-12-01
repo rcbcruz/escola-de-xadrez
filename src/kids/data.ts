@@ -6,7 +6,9 @@ export type Escape = { type: 'escape'; size: number; rounds: { hero: Piece; enem
 export type RaceL = { type: 'race'; size: number; files: string };
 export type Quiz = { type: 'quiz'; items: { fen: string; check: boolean }[] };
 export type Mate = { type: 'mate'; fens: string[] };
-export type Level = { id: string; name: string; say: string; tip: string } & (Collect | Escape | RaceL | Quiz | Mate);
+export type MoveL = { type: 'move'; items: { fen: string; accept: string[]; ask: string; why: string }[] };
+export type Game = { type: 'game' };
+export type Level = { id: string; name: string; say: string; tip: string } & (Collect | Escape | RaceL | Quiz | Mate | MoveL | Game);
 export type World = { id: string; name: string; hero: Kind; char: string; color: string; intro: string[]; levels: Level[]; belt?: Belt; sticker: string };
 export type Belt = { name: string; color: string; ink: string };
 
@@ -103,6 +105,30 @@ export const WORLDS: World[] = [
     ],
   },
 ];
+
+WORLDS.push(
+  {
+    id: 'especiais', name: 'Jogadas Especiais', hero: 'p', char: 'Pepe e Beto', color: '#4fc6c0', sticker: 'Pepe coroado',
+    intro: ['O xadrez tem três jogadas mágicas! Vamos aprender?', 'Promoção: quando o peão chega do outro lado, ele vira uma rainha!', 'Roque: o rei e a torre trocam de lugar num lance só, para o rei ficar protegido.', 'E o en passant: um jeito especial do peão comer outro peão que passou do lado dele.'],
+    levels: [
+      { id: 'e1', name: 'Promoção', say: 'Leve o Pepe até o outro lado: ele vira rainha! Depois pegue as outras estrelas.', tip: 'Quando o peão chega na última fileira, vira rainha.', type: 'collect', size: 5, hero: e('p', 'c3'), stars: ['c5', 'e5', 'e1'], par: 4 },
+      { id: 'e2', name: 'Roque', say: 'Faça o roque: o rei anda duas casas para o lado da torre.', tip: 'Arraste o rei duas casas para o lado. A torre pula sozinha!', type: 'move', items: [
+        { fen: 'r3k2r/pppq1ppp/2npbn2/2b1p3/2B1P3/2NPBN2/PPPQ1PPP/R3K2R w KQkq - 0 1', accept: ['O-O', 'O-O-O'], ask: 'Faça um roque!', why: 'O rei foi para o cantinho e a torre ficou do lado dele, protegendo.' },
+        { fen: 'r3kb1r/pppqpppp/2n2n2/3p1b2/3P1B2/2N2N2/PPPQPPPP/R3KB1R w KQkq - 0 1', accept: ['O-O-O'], ask: 'Agora o roque grande, para o lado da rainha.', why: 'No roque grande o rei também anda só duas casas.' },
+      ] },
+      { id: 'e3', name: 'En passant', say: 'O peão preto passou correndo do lado do seu. Coma de um jeito especial!', tip: 'Seu peão come na diagonal, indo para a casa que o peão preto pulou.', type: 'move', items: [
+        { fen: 'rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3', accept: ['exf6'], ask: 'O peão preto pulou duas casas e parou do lado do seu. Coma en passant!', why: 'O peão comeu na diagonal, e o peão preto saiu do tabuleiro.' },
+        { fen: 'rnbqkbnr/pp2pppp/8/2ppP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3', accept: ['exd6'], ask: 'De novo! Agora do outro lado.', why: 'En passant só vale logo depois que o peão pula duas casas.' },
+      ] },
+    ],
+  },
+  {
+    id: 'amigo', name: 'Partida com o Amigo', hero: 'k', char: 'Robô Amigo', color: '#8e9bff', sticker: 'Primeira partida', belt: { name: 'Faixa azul', color: '#4f86ff', ink: '#ffffff' },
+    intro: ['Você já conhece todas as peças. Hora de jogar uma partida de verdade!', 'O Robô Amigo joga com calma e às vezes erra. Ganhe dando xeque-mate!', 'Se precisar, toque em Dica.'],
+    levels: [{ id: 'g1', name: 'Partida de verdade', say: 'Você joga com as brancas. Boa partida!', tip: 'Proteja suas peças e procure xeques, capturas e ameaças.', type: 'game' }],
+  },
+);
+BELTS.push({ name: 'Faixa azul', color: '#4f86ff', ink: '#ffffff' });
 
 export const ALL_LEVELS = WORLDS.flatMap(w => w.levels.map(l => ({ ...l, world: w.id })));
 export const MAX_STARS = ALL_LEVELS.length * 3;

@@ -125,3 +125,9 @@ export function raceBot(r: Race): { from: string; to: string } | null {
   if (safe.length) return rnd(safe);
   return rnd(ms);
 }
+
+/** Faz o lance do herói: pega estrela, come inimigo e, se for peão na última fileira, vira rainha. */
+export function afterMove(b: Board, to: string): Board {
+  const promote = b.hero.kind === 'p' && xy(to)[1] === b.size - 1;
+  return { ...b, hero: { kind: promote ? 'q' : b.hero.kind, at: to }, stars: b.stars.filter(s => s !== to), enemies: b.enemies.filter(e => e.at !== to) };
+}

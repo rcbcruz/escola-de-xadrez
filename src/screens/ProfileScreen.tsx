@@ -4,6 +4,7 @@ import { pct } from '../chess/core';
 import { parseGame, resultFor, sideOf } from '../chess/game';
 import { buildReview } from '../chess/review';
 import ClassIcon from '../components/ClassIcon';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { exportBackup, importBackup } from '../backup';
 import InstallCard from '../components/Install';
 import { useStore } from '../store';
@@ -13,9 +14,12 @@ import { useNav } from '../nav';
 
 export default function ProfileScreen() {
   const t = useTheme(); const nav = useNav();
-  const { settings, setSettings, games, getAnalysis, analysisVersion, removeAll } = useStore();
+  const { settings, setSettings, games, getAnalysis, analysisVersion, removeAll, getJSON, setJSON } = useStore();
   const [user, setUser] = useState(settings.user);
   const [confirm, setConfirm] = useState(false);
+  const [wipe, setWipe] = useState(false);
+  const [pname, setPname] = useState(getJSON<{ name: string } | null>('profile', null)?.name ?? '');
+  const saveName = () => { const n = pname.trim(); if (n) setJSON('profile', { ...(getJSON<any>('profile', {}) || {}), name: n }); };
   const [bk, setBk] = useState<{ msg: string; sure?: boolean } | null>(null);
   const doExport = async () => { try { const n = await exportBackup(); setBk({ msg: `Backup salvo: ${n}. Abra o rcpolgar no outro aparelho e use Restaurar backup com esse arquivo.` }); } catch (e: any) { setBk({ msg: e.message }); } };
   const doImport = async () => {
@@ -45,6 +49,8 @@ export default function ProfileScreen() {
     <Screen>
       <Header title="Ajustes" onBack={nav.pop} />
       <Card style={{ gap: 12 }}>
+        <T v="label" muted>Seu nome</T>
+        <Row><TextInput value={pname} onChangeText={setPname} onBlur={saveName} onSubmitEditing={saveName} placeholder="Seu nome" placeholderTextColor={t.mute} style={[input, { flex: 1 }]} /></Row>
         <T v="label" muted>Usuário no chess.com</T>
         <Row><TextInput value={user} onChangeText={setUser} onBlur={() => setSettings({ user: user.trim() })} onSubmitEditing={() => setSettings({ user: user.trim() })} autoCapitalize="none" autoCorrect={false} placeholder="ex.: rodrigo123" placeholderTextColor={t.mute} style={[input, { flex: 1 }]} /></Row>
         <T v="label" muted>Profundidade da análise</T>
@@ -59,6 +65,17 @@ export default function ProfileScreen() {
         <Segmented value={settings.theme} onChange={v => setSettings({ theme: v })} options={[{ key: 'system', label: 'Automática' }, { key: 'dark', label: 'Escura' }, { key: 'light', label: 'Clara' }]} />
       </Card>
 
+      <Section title="Perfis e dados">
+        <Card style={{ gap: 10 }}>
+          <T v="small" muted>Os perfis das crianças (nomes, estrelas e faixas) ficam na Área dos pais, onde dá para renomear ou apagar.</T>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
+            {nav.switchProfile ? <Btn small kind="secondary" title="Trocar de perfil" onPress={nav.switchProfile} /> : null}
+            <Btn small kind="secondary" title="Área dos pais" onPress={() => nav.push({ name: 'parents' })} />
+          </Row>
+          <T v="small" muted>Apagar tudo remove deste aparelho o seu perfil, os perfis das crianças, as partidas, as análises e o progresso. Não dá para desfazer; se quiser guardar, salve um backup antes.</T>
+          <Btn small kind={wipe ? 'danger' : 'ghost'} title={wipe ? 'Toque de novo para apagar tudo' : 'Apagar todos os dados deste aparelho'} onPress={async () => { if (!wipe) { setWipe(true); return; } await AsyncStorage.clear(); if (Platform.OS === 'web') window.location.reload(); }} />
+        </Card>
+      </Section>
       <InstallCard />
       {Platform.OS === 'web' ? (
         <Section title="Levar o progresso para outro aparelho">

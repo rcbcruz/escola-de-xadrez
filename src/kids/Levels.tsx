@@ -3,9 +3,10 @@ import { Chess, Square } from 'chess.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import Board from '../components/Board';
+import { evaluate } from '../chess/engine';
 import { DARK, ThemeCtx } from '../theme';
-import { Collect, Escape, Mate, Quiz, RaceL } from './data';
-import { Board as KB, danger, heroMoves, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner } from './engine';
+import { Collect, Escape, Mate, MoveL, Quiz, RaceL } from './data';
+import { afterMove, Board as KB, danger, heroMoves, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner } from './engine';
 import { Cell, K, KBtn, KF, KidBoard } from './ui';
 
 type Done = (stars: number) => void;
@@ -31,14 +32,15 @@ export function CollectGame({ level, px, onDone }: { level: Collect; px: number;
   const tap = (a: string) => {
     if (over || a === b.hero.at) return;
     if (!legal.includes(a)) { bad('Essa peça não anda assim. As bolinhas mostram aonde ela pode ir.'); return; }
-    const nb: KB = { ...b, hero: { ...b.hero, at: a }, stars: b.stars.filter(s => s !== a), enemies: b.enemies.filter(e => e.at !== a) };
+    const nb: KB = afterMove(b, a);
     if (isKing && danger(nb).has(a)) { setShowDanger(true); setTimeout(() => setShowDanger(false), 1800); bad('Ali a peça preta ataca! O rei nunca pode ir para uma casa atacada.'); return; }
     const got = b.stars.includes(a) ? 'star' : b.enemies.some(e => e.at === a) ? 'eat' : null;
     setB(nb); const m = moves + 1; setMoves(m);
     if (!nb.stars.length && !nb.enemies.length) {
       setOver(true); setFlash('ok'); setMsg({ t: m <= level.par ? 'Perfeito! Do jeito mais rápido!' : 'Conseguiu!', tone: 'ok' });
       setTimeout(() => onDone(m <= level.par ? 3 : m <= level.par + 2 ? 2 : 1), 1100);
-    } else setMsg(got === 'star' ? { t: 'Pegou uma estrela!', tone: 'ok' } : got === 'eat' ? { t: 'Nham! Comeu!', tone: 'ok' } : null);
+    } else if (nb.hero.kind !== b.hero.kind) setMsg({ t: 'Uau! O peão chegou do outro lado e virou RAINHA!', tone: 'ok' });
+    else setMsg(got === 'star' ? { t: 'Pegou uma estrela!', tone: 'ok' } : got === 'eat' ? { t: 'Nham! Comeu!', tone: 'ok' } : null);
   };
   const cells: Record<string, Cell> = {};
   b.stars.forEach(s => (cells[s] = { star: true }));
@@ -201,6 +203,104 @@ export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDon
         </View>
       </ThemeCtx.Provider>
       <Line text={msg?.t ?? (errs >= 2 ? 'Dica: a peça marcada dá o mate.' : 'Você joga com as brancas.')} tone={msg?.tone} />
+    </View>
+  );
+}
+
+export function MoveGame({ level, px, onDone }: { level: MoveL; px: number; onDone: Done }) {
+  const [i, setI] = useState(0);
+  const [fen, setFen] = useState(level.items[0].fen);
+  const [mist, setMist] = useState(0);
+  const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>(null);
+  const [lock, setLock] = useState(false);
+  const [last, setLast] = useState<{ from: string; to: string } | null>(null);
+  const q = level.items[i];
+  useEffect(() => { setFen(q.fen); setLast(null); setMsg(null); }, [i]);
+  const onMove = (m: { from: string; to: string; promotion?: string }) => {
+    if (lock) return;
+    const c = new Chess(fen); let mv;
+    try { mv = c.move(m); } catch { return; }
+    setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setLock(true);
+    if (q.accept.includes(mv.san)) {
+      setMsg({ t: `Isso! ${q.why}`, tone: 'ok' });
+      setTimeout(() => { setLock(false); if (i + 1 < level.items.length) setI(i + 1); else onDone(starsFor(mist)); }, 1800);
+    } else {
+      setMist(x => x + 1); setMsg({ t: 'Esse lance é permitido, mas não é a jogada especial. Tente de novo!', tone: 'bad' });
+      setTimeout(() => { setFen(q.fen); setLast(null); setLock(false); }, 1500);
+    }
+  };
+  return (
+    <View style={{ gap: 14 }}>
+      <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>{i + 1} de {level.items.length}</Text>
+      <ThemeCtx.Provider value={kidTheme}>
+        <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: '#5aa874' }}>
+          <Board fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} />
+        </View>
+      </ThemeCtx.Provider>
+      <Line text={msg?.t ?? q.ask} tone={msg?.tone} />
+    </View>
+  );
+}
+
+/** Partida completa contra um robô gentil: joga lances fracos de propósito de vez em quando. */
+export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
+  const [fen, setFen] = useState(new Chess().fen());
+  const [last, setLast] = useState<{ from: string; to: string } | null>(null);
+  const [think, setThink] = useState(false);
+  const [hint, setHint] = useState<{ from: string; to: string } | null>(null);
+  const [hints, setHints] = useState(0);
+  const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>({ t: 'Você joga com as brancas. Faça o primeiro lance!' });
+  const [over, setOver] = useState<string | null>(null);
+  const end = (c: Chess) => {
+    if (c.isCheckmate()) return c.turn() === 'b' ? 'win' : 'loss';
+    if (c.isDraw() || c.isStalemate()) return 'draw';
+    return null;
+  };
+  const finish = (r: string) => {
+    setOver(r);
+    if (r === 'win') { setMsg({ t: 'XEQUE-MATE! Você ganhou a partida!', tone: 'ok' }); setTimeout(() => onDone(hints <= 2 ? 3 : 2), 1800); }
+    else if (r === 'draw') setMsg({ t: 'Empate! Ninguém ganhou. Quer jogar de novo?', tone: 'bad' });
+    else setMsg({ t: 'O Robô Amigo ganhou dessa vez. Vamos de novo?', tone: 'bad' });
+  };
+  const botMove = async (c: Chess) => {
+    setThink(true);
+    const ms = c.moves({ verbose: true });
+    let pick = ms[Math.floor(Math.random() * ms.length)];
+    // Em 60% das vezes joga o lance do motor (fraco); no resto, um lance qualquer, que não come nada de graça.
+    if (Math.random() < 0.6) {
+      try { const r = await evaluate(c.fen(), 2, 1, 0); const b = r.best; const m = b ? ms.find(x => x.from === b.slice(0, 2) && x.to === b.slice(2, 4)) : null; if (m) pick = m; } catch {}
+    }
+    await new Promise(r => setTimeout(r, 450));
+    c.move(pick); setFen(c.fen()); setLast({ from: pick.from, to: pick.to }); setThink(false);
+    const r = end(c); if (r) finish(r); else setMsg(c.inCheck() ? { t: 'Cuidado: seu rei está em XEQUE! Salve o rei.', tone: 'bad' } : { t: 'Sua vez!' });
+  };
+  const onMove = (m: { from: string; to: string; promotion?: string }) => {
+    if (think || over) return;
+    const c = new Chess(fen); let mv;
+    try { mv = c.move(m); } catch { return; }
+    setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setHint(null);
+    const r = end(c); if (r) { finish(r); return; }
+    setMsg(c.inCheck() ? { t: 'Xeque! Boa!', tone: 'ok' } : mv.captured ? { t: 'Comeu uma peça!', tone: 'ok' } : { t: 'O Robô Amigo está pensando…' });
+    botMove(c);
+  };
+  const askHint = async () => {
+    if (think || over) return;
+    setHints(h => h + 1);
+    try { const r = await evaluate(fen, 8, 1, 20); if (r.best) setHint({ from: r.best.slice(0, 2), to: r.best.slice(2, 4) }); } catch {}
+  };
+  const restart = () => { setFen(new Chess().fen()); setLast(null); setHint(null); setOver(null); setMsg({ t: 'Nova partida! Você começa.' }); };
+  return (
+    <View style={{ gap: 14 }}>
+      <ThemeCtx.Provider value={kidTheme}>
+        <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: over === 'win' ? K.ok : '#5aa874' }}>
+          <Board fen={fen} size={px} coords={false} last={last} movable={think || over ? null : 'w'} onMove={onMove} arrows={hint ? [{ ...hint, color: 'rgba(47,174,108,0.9)' }] : []} />
+        </View>
+      </ThemeCtx.Provider>
+      <Line text={msg?.t ?? ''} tone={msg?.tone} />
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {!over ? <KBtn small kind="white" title="Dica" onPress={askHint} style={{ flex: 1 }} /> : null}
+        <KBtn small kind={over ? 'yellow' : 'white'} title={over ? 'Jogar de novo' : 'Recomeçar'} onPress={restart} style={{ flex: 1 }} />
+      </View>
     </View>
   );
 }

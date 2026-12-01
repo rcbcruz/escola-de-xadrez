@@ -1,6 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { backLabel, useNav } from './nav';
 import { F, useTheme } from './theme';
 
 type TV = 'title' | 'h2' | 'body' | 'small' | 'label' | 'big' | 'strong';
@@ -61,16 +62,19 @@ export function Chevron({ color }: { color?: string }) {
 }
 
 export function Header({ title, onBack, right }: { title: string; onBack?: () => void; right?: React.ReactNode }) {
-  const t = useTheme();
+  const t = useTheme(); const nav = useNav();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, gap: 8, paddingHorizontal: 8 }}>
+    <View style={{ gap: 2, marginBottom: 2 }}>
       {onBack ? (
-        <Pressable onPress={onBack} accessibilityLabel="Voltar" hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-          <Svg width={12} height={20} viewBox="0 0 12 20"><Path d="M10 2L2 10l8 8" stroke={t.ink} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
+        <Pressable onPress={onBack} accessibilityLabel="Voltar" hitSlop={10} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 40, paddingRight: 12, opacity: pressed ? 0.6 : 1 })}>
+          <Svg width={10} height={17} viewBox="0 0 12 20"><Path d="M10 2L2 10l8 8" stroke={t.accent} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
+          <Text style={{ fontFamily: F.semi, fontSize: 15, color: t.accent }}>{backLabel(nav)}</Text>
         </Pressable>
-      ) : <View style={{ width: 8 }} />}
-      <T v="h2" style={{ flex: 1 }} numberOfLines={1}>{title}</T>
-      {right}
+      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 }}>
+        <Text style={{ flex: 1, fontFamily: F.display, fontSize: 22, lineHeight: 28, color: t.ink }} numberOfLines={1}>{title}</Text>
+        {right}
+      </View>
     </View>
   );
 }
