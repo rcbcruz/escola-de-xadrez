@@ -2,7 +2,8 @@ import { Chess, Move } from 'chess.js';
 import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { numbered, pt, uciOf } from '../chess/core';
-import { evaluate } from '../chess/engine';
+import { evaluate, within } from '../chess/engine';
+import { quickMove } from '../chess/quick';
 import { recFromPgn } from '../chess/game';
 import { Judgement, evalPos, judgeMove } from '../chess/judge';
 import { lessonById, mainLine } from '../chess/lessons';
@@ -87,13 +88,13 @@ export default function PlayScreen() {
     if (inBookFor(game, sans)) san = mainLine(lessonById(game.lessonId!)!).sans[sans.length];
     else {
       const L = LEVELS[game.level - 1];
-      try { const r = await evaluate(cc.fen(), L.depth, 1, L.skill); if (r.best) { const m = new Chess(cc.fen()).move({ from: r.best.slice(0, 2), to: r.best.slice(2, 4), promotion: r.best[4] || undefined }); san = m.san; } } catch {}
+      try { const r = await within(evaluate(cc.fen(), L.depth, 1, L.skill, true), 7000); if (r?.best) { const m = new Chess(cc.fen()).move({ from: r.best.slice(0, 2), to: r.best.slice(2, 4), promotion: r.best[4] || undefined }); san = m.san; } } catch {}
     }
     await new Promise(r => setTimeout(r, Math.max(0, 450 - (Date.now() - started))));
     if (my !== gen.current) return;
     setBusy(null);
-    // Se o motor falhar mesmo depois de reiniciar, o bot joga um lance simples para a partida não travar.
-    if (!san) { const ms = cc.moves({ verbose: true }); const cap = ms.filter(x => x.captured); san = (cap.length ? cap : ms)[Math.floor(Math.random() * (cap.length ? cap : ms).length)]?.san ?? null; }
+    // Se o motor não responder a tempo, o bot calcula sozinho (busca simples) para a partida não travar.
+    if (!san) san = quickMove(cc.fen(), 1200);
     if (!san) return;
     const ns = [...sans, san];
     let ng: Game = { ...game, sans: ns };
@@ -138,8 +139,9 @@ export default function PlayScreen() {
     }
     if (!g.coach) { setFb(null); botMove(ng, ns); return; }
     setBusy('O treinador está analisando seu lance…');
-    const before = pre.current?.fen === fenBefore ? await pre.current.p.catch(() => undefined) : undefined;
-    const j = await judgeMove(fenBefore, m, { ply, before, depth: 12 }).catch(() => null);
+    const before = pre.current?.fen === fenBefore ? (await within(pre.current.p, 5000)) ?? undefined : undefined;
+    // O treinador tem no máximo 8 s; se o motor estiver lento, o bot joga sem o comentário.
+    const j = await within(judgeMove(fenBefore, m, { ply, before, depth: 12 }), 8000);
     if (my !== gen.current) return;
     setBusy(null);
     if (!j) { botMove(ng, ns); return; }

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { engineName } from '../chess/engine';
 import { Linking, Platform, Text, TextInput, View } from 'react-native';
 import { pct } from '../chess/core';
 import { parseGame, resultFor, sideOf } from '../chess/game';
@@ -92,6 +93,7 @@ export default function ProfileScreen() {
       {/* diag */}<Section title="Sobre">
         <Card style={{ gap: 6 }}>
           <T v="small" muted>Análise com Stockfish 19 (licença GPL-3.0, via stockfish.js), que vem junto com o app e roda no seu aparelho; código-fonte em github.com/nmrugg/stockfish.js. Táticas do banco aberto do Lichess (CC0).{Platform.OS === 'web' ? `\n\nTela ${screen.width}×${screen.height}, janela ${window.innerWidth}×${window.innerHeight}, app ${document.getElementById('root')?.getBoundingClientRect().height ?? '?'}${(navigator as any).standalone ? ', na Tela de Início' : ''}.` : ''} Partidas pela API pública do chess.com. Nomes de aberturas: lichess chess-openings (CC0). Peças cburnett de Colin M.L. Burnett (CC BY-SA 3.0).</T>
+          <T v="small" muted>Motor em uso: {engineName}.</T>
           <T v="small" color={t.accent} onPress={() => Linking.openURL('https://github.com/rcbcruz/escola-de-xadrez')}>Código no GitHub</T>
         </Card>
         <Btn kind="danger" small title={confirm ? 'Toque de novo para apagar' : 'Apagar partidas e análises'} onPress={() => { if (confirm) { removeAll(); setConfirm(false); } else setConfirm(true); }} />

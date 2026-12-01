@@ -23,7 +23,7 @@ const head = `
       #root{position:fixed;top:0;right:0;bottom:0;left:0;height:auto}</style>
     <script>
       window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__installPrompt = e; window.dispatchEvent(new Event('rc-install')); });
-      if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('${BASE}sw.js', { scope: '${BASE}' }).catch(function () {}); });
+      if ('serviceWorker' in navigator) window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('${BASE}sw.js', { scope: '${BASE}' }).catch(function () {}); navigator.serviceWorker.addEventListener('controllerchange', function () { if (had) { had = false; location.reload(); } }); });
     </script>
   </head>`;
 html = html.replace('</head>', head);

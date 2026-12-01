@@ -3,7 +3,7 @@ import { Chess, Square } from 'chess.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import Board from '../components/Board';
-import { evaluate } from '../chess/engine';
+import { evaluate, within } from '../chess/engine';
 import { DARK, ThemeCtx } from '../theme';
 import { Collect, Escape, Mate, MoveL, Quiz, RaceL } from './data';
 import { afterMove, Board as KB, danger, heroMoves, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner } from './engine';
@@ -271,7 +271,7 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
     let pick = ms[Math.floor(Math.random() * ms.length)];
     // Em 60% das vezes joga o lance do motor (fraco); no resto, um lance qualquer, que não come nada de graça.
     if (Math.random() < 0.6) {
-      try { const r = await evaluate(c.fen(), 2, 1, 0); const b = r.best; const m = b ? ms.find(x => x.from === b.slice(0, 2) && x.to === b.slice(2, 4)) : null; if (m) pick = m; } catch {}
+      try { const r = await within(evaluate(c.fen(), 2, 1, 0, true), 4000); const b = r?.best; const m = b ? ms.find(x => x.from === b.slice(0, 2) && x.to === b.slice(2, 4)) : null; if (m) pick = m; } catch {}
     }
     await new Promise(r => setTimeout(r, 450));
     c.move(pick); sfx(pick.captured ? 'capture' : 'move'); setFen(c.fen()); setLast({ from: pick.from, to: pick.to }); setThink(false);
@@ -289,7 +289,7 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
   const askHint = async () => {
     if (think || over) return;
     setHints(h => h + 1);
-    try { const r = await evaluate(fen, 8, 1, 20); if (r.best) setHint({ from: r.best.slice(0, 2), to: r.best.slice(2, 4) }); } catch {}
+    try { const r = await within(evaluate(fen, 8, 1, 20, true), 6000); if (r?.best) setHint({ from: r.best.slice(0, 2), to: r.best.slice(2, 4) }); } catch {}
   };
   const restart = () => { setFen(new Chess().fen()); setLast(null); setHint(null); setOver(null); setMsg({ t: 'Nova partida! Você começa.' }); };
   return (

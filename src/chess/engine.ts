@@ -14,6 +14,12 @@ let currentSkill = 20;
 const stateListeners = new Set<(s: EngineState) => void>();
 export type EngineState = 'loading' | 'ready' | 'failed';
 let state: EngineState = 'loading';
+/** Qual motor carregou (aparece em Ajustes, ajuda a investigar problemas no celular). */
+export let engineName = 'carregando';
+export function setEngineName(n: string) { engineName = n; }
+/** Pedidos urgentes (lance do bot) passam na frente: a análise em andamento é parada e as da fila ficam rasas. */
+let urgentWaiting = 0;
+let runningUrgent = true;
 
 function setState(s: EngineState) { state = s; stateListeners.forEach(f => f(s)); }
 export function engineState() { return state; }
@@ -55,7 +61,9 @@ function waitReady(): Promise<void> {
   });
 }
 
-function run(fen: string, depth: number, multipv: number, skill: number): Promise<EvalResult> {
+function run(fen: string, depth: number, multipv: number, skill: number, urgent = false): Promise<EvalResult> {
+  if (!urgent && urgentWaiting > 0) depth = 1;
+  runningUrgent = urgent;
   return new Promise((res, rej) => {
     const lines = new Map<number, Line>();
     // Tempo máximo proporcional à profundidade: lances do bot (rasos) não ficam presos um minuto.
@@ -87,12 +95,19 @@ function run(fen: string, depth: number, multipv: number, skill: number): Promis
 }
 
 /** Avalia uma posição. Os resultados de "cp" e "mate" vêm do ponto de vista de quem joga. */
-export function evaluate(fen: string, depth = 14, multipv = 1, skill = 20): Promise<EvalResult> {
+export function evaluate(fen: string, depth = 14, multipv = 1, skill = 20, urgent = false): Promise<EvalResult> {
   // Se o motor travar ou morrer no meio, tenta mais uma vez com o motor reiniciado.
-  const once = () => waitReady().then(() => run(fen, depth, multipv, skill));
-  const p = queue.then(() => once().catch(() => once()));
+  const once = () => waitReady().then(() => run(fen, depth, multipv, skill, urgent));
+  if (urgent) { urgentWaiting++; if (abortRun && !runningUrgent && send) send('stop'); }
+  let p = queue.then(() => once().catch(() => once()));
+  if (urgent) p = p.finally(() => { urgentWaiting--; });
   queue = p.catch(() => undefined);
   return p;
+}
+
+/** Resolve com null se a promessa demorar mais que `ms`. */
+export function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([p.catch(() => null), new Promise<null>(r => setTimeout(() => r(null), ms))]);
 }
 
 /** Stockfish 19 lite (WASM, um núcleo): forte, leve (≈1,7 MB) e roda no iPhone e no navegador. */
