@@ -16,10 +16,11 @@ import Story from './Story';
 import Coronation from './Coronation';
 import { CastleRoom, CastleShelf, DEFAULT_CASTLE, drawGift, giftReady, GiftPop, Item, ItemArt, itemsUnlocked, nextItem, prevNeed } from './Castle';
 import { onKid } from './events';
+import { Victory } from './Result';
 import { Faisca } from './Faisca';
 import { BeltIcon, Bubble, K, KBtn, KCard, KF, KidPiece, speak, Star } from './ui';
 
-type View_ = { k: 'map' } | { k: 'story' } | { k: 'castle' } | { k: 'party' } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string; prev: number; now: number }
+type View_ = { k: 'map' } | { k: 'story' } | { k: 'castle' } | { k: 'party' } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string; prev: number; now: number; note?: string }
   | { k: 'album' } | { k: 'cert'; belt: string } | { k: 'rest' };
 
 const REST_AFTER = 20; // minutos
@@ -50,11 +51,11 @@ function Reward({ prev, now, onPlace }: { prev: number; now: number; onPlace: (i
   const frac = (s: number) => Math.max(0, Math.min(1, (s - base) / Math.max(1, goal - base)));
   const v = useRef(new Animated.Value(frac(prev))).current;
   const calm = useCalm();
-  useEffect(() => { if (got.length) return; Animated.timing(v, { toValue: frac(now), duration: calm ? 0 : 900, delay: 1100, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, []);
+  useEffect(() => { if (got.length) return; Animated.timing(v, { toValue: frac(now), duration: calm ? 0 : 900, delay: 2300, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, []);
   if (got.length) {
     const it = got[got.length - 1];
     return (
-      <Pop delay={1000}><KCard style={{ alignItems: 'center', gap: 10, borderColor: K.ink, backgroundColor: '#fff7d6' }}>
+      <Pop delay={2300}><KCard style={{ alignItems: 'center', gap: 10, borderColor: K.ink, backgroundColor: '#fff7d6' }}>
         <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center' }}>Enfeite novo para o castelo!</Text>
         <View style={{ minHeight: 96, alignItems: 'center', justifyContent: 'center' }}><ItemArt id={it.id} w={it.slot === 'tapete' || it.slot === 'bandeira' ? 170 : 84} /></View>
         <Text style={{ fontFamily: KF.semi, fontSize: 18, color: K.ink }}>{it.name}</Text>
@@ -66,7 +67,7 @@ function Reward({ prev, now, onPlace }: { prev: number; now: number; onPlace: (i
   return (
     <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
       <View style={{ flex: 1, gap: 6 }}>
-        <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>Faltam {goal - now} {goal - now === 1 ? 'estrela' : 'estrelas'} para: {next.name}</Text>
+        <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>{goal - now === 1 ? 'Falta 1 estrela' : `Faltam ${goal - now} estrelas`} para: {next.name}</Text>
         <View style={{ height: 18, borderRadius: 10, borderWidth: 3, borderColor: K.ink, backgroundColor: '#e8eef5', overflow: 'hidden' }}>
           <Animated.View style={{ height: '100%', backgroundColor: K.yellow, width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
         </View>
@@ -190,7 +191,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   const world = (id: string) => WORLDS.find(w => w.id === id)!;
   const belt = currentBelt(kid);
 
-  const finish = (w: World, l: Level, stars: number) => {
+  const finish = (w: World, l: Level, stars: number, note?: string) => {
     const before = kid.stars[l.id] ?? 0;
     const best = Math.max(before, stars);
     let earned: string | undefined;
@@ -204,8 +205,8 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     const after = { ...kid.stars, [l.id]: best };
     if (w.belt && w.levels.every(x => x.bonus || (after[x.id] ?? 0) > 0) && !kid.belts.some(b => b.name === w.belt!.name)) earned = w.belt.name;
     const prev = totalStars(kid);
-    setV({ k: 'result', w: w.id, l: l.id, stars, best, belt: earned, prev, now: prev - before + best });
-    sfx('win'); say(stars === 3 ? 'Incrível! Três estrelas!' : 'Muito bem!');
+    setV({ k: 'result', w: w.id, l: l.id, stars, best, belt: earned, prev, now: prev - before + best, note });
+    sfx('win');
   };
 
   const top = (
@@ -311,7 +312,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     }
   } else if (v.k === 'level') {
     const w = world(v.w); const l = w.levels.find(x => x.id === v.l)!;
-    const done = (s: number) => finish(w, l, s);
+    const done = (s: number, note?: string) => finish(w, l, s, note);
     const game = l.type === 'collect' ? <CollectGame level={l} px={px} onDone={done} />
       : l.type === 'escape' ? <EscapeGame level={l} px={px} onDone={done} />
       : l.type === 'race' ? <RaceGame level={l} px={px} onDone={done} />
@@ -333,26 +334,17 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     const bt = v.belt ? BELTS.find(b => b.name === v.belt) : null;
     body = (
       <View style={{ gap: 18, alignItems: 'stretch', paddingTop: 10 }}>
-        <Text style={{ fontFamily: KF.title, fontSize: 38, color: K.ink, textAlign: 'center' }}>{v.stars === 3 ? 'Incrível!' : v.stars === 2 ? 'Muito bem!' : 'Conseguiu!'}</Text>
-        <View style={{ alignItems: 'center' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
-            <KidPiece kind={w.hero} size={130} mood="vitoria" tickle />
-            <View style={{ marginLeft: -20 }}><KidPiece kind={kid.avatar} size={90} mood="vitoria" /></View>
-          </View>
-          <View style={{ width: 230, height: 22, borderRadius: 12, backgroundColor: '#5cb86a', borderWidth: 3, borderColor: K.ink, marginTop: -12 }} />
-        </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10 }}>{[0, 1, 2].map(k => <Pop key={k} delay={300 + k * 260}><Star size={64} on={k < v.stars} /></Pop>)}</View>
-        {v.stars < 3 ? <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink, textAlign: 'center' }}>Jogue de novo para tentar as 3 estrelas!</Text> : null}
+        <Victory key={`${v.l}-${v.prev}-${v.stars}`} hero={w.hero} avatar={kid.avatar} color={w.color} stars={v.stars} note={v.note} onSay={say} />
         <Reward key={`${v.l}-${v.now}`} prev={v.prev} now={v.now} onPlace={it => { update(kid.id, k => ({ ...k, castle: { ...(k.castle ?? DEFAULT_CASTLE), [it.slot]: it.id } })); sfx('magic'); setV({ k: 'castle' }); }} />
         {bt ? (
-          <Pop delay={900}><View style={{ backgroundColor: K.card, borderRadius: 24, padding: 18, alignItems: 'center', gap: 10, borderWidth: 3, borderColor: K.yellow }}>
+          <Pop delay={2400}><View style={{ backgroundColor: K.card, borderRadius: 24, padding: 18, alignItems: 'center', gap: 10, borderWidth: 3, borderColor: K.yellow }}>
             <BeltIcon color={bt.color} tip={bt.tip} size={90} />
             <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, textAlign: 'center' }}>Você ganhou a {bt.name.toLowerCase()}!</Text>
             <Text style={{ fontFamily: KF.semi, fontSize: 17, color: K.ink, textAlign: 'center' }}>Agora você é: {bt.title}</Text>
             <KBtn kind="green" title="Ver meu certificado" onPress={() => setV({ k: 'cert', belt: bt.name })} />
           </View></Pop>
         ) : !next ? (
-          <Pop delay={900}><View style={{ backgroundColor: K.card, borderRadius: 24, padding: 16, alignItems: 'center', gap: 8 }}>
+          <Pop delay={2400}><View style={{ backgroundColor: K.card, borderRadius: 24, padding: 16, alignItems: 'center', gap: 8 }}>
             <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>Nova figurinha: {w.sticker}!</Text>
             <View style={{ width: 90, height: 90, borderRadius: 45, backgroundColor: w.color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={w.hero} size={74} /></View>
           </View></Pop>

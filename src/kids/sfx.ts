@@ -20,9 +20,9 @@ function tone(f: number, dur: number, at = 0, type: OscillatorType = 'sine', vol
   o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + dur + 0.02);
 }
 
-export type Sfx = 'move' | 'capture' | 'star' | 'ok' | 'bad' | 'win' | 'promo' | 'fall' | 'warp' | 'slide' | 'giggle' | 'pop' | 'magic' | 'whoosh' | 'open';
+export type Sfx = 'move' | 'capture' | 'star' | 'ok' | 'bad' | 'win' | 'promo' | 'fall' | 'warp' | 'slide' | 'giggle' | 'pop' | 'magic' | 'whoosh' | 'open' | 'aww';
 /** Vibração curta para cada evento (Android e app de loja; o Safari do iPhone não vibra). */
-const BUZZ: Partial<Record<Sfx, number | number[]>> = { open: [20, 30, 40], capture: 30, star: 15, bad: [12, 60, 12], win: [40, 60, 40, 60, 120], promo: [30, 40, 30], fall: [20, 40, 60], warp: 25 };
+const BUZZ: Partial<Record<Sfx, number | number[]>> = { aww: [15, 80, 15], open: [20, 30, 40], capture: 30, star: 15, bad: [12, 60, 12], win: [40, 60, 40, 60, 120], promo: [30, 40, 30], fall: [20, 40, 60], warp: 25 };
 function buzz(kind: Sfx) {
   const p = BUZZ[kind]; if (p == null || Platform.OS !== 'web' || typeof navigator === 'undefined') return;
   try { (navigator as any).vibrate?.(p); } catch {}
@@ -44,6 +44,13 @@ export function jingle(kind: 'p' | 'r' | 'b' | 'n' | 'q' | 'k') {
   } catch {}
 }
 
+/** Estrela da tela de vitória: cada uma toca mais aguda que a anterior. */
+export function chime(i: number) {
+  if (!on) return;
+  try { const f = [784, 988, 1175][i] ?? 1175; tone(f, 0.18, 0, 'sine', 0.11); tone(f * 1.5, 0.28, 0.08, 'sine', 0.07); tone(f * 2, 0.22, 0.16, 'triangle', 0.04); } catch {}
+  try { (navigator as any).vibrate?.(18); } catch {}
+}
+
 export function sfx(kind: Sfx) {
   if (!on) return;
   buzz(kind);
@@ -58,6 +65,7 @@ export function sfx(kind: Sfx) {
     else if (kind === 'whoosh') { tone(180, 0.6, 0, 'sawtooth', 0.025, 520); tone(240, 0.6, 0.15, 'sawtooth', 0.02, 120); }
     else if (kind === 'open') { tone(220, 0.25, 0, 'triangle', 0.1, 330); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 0.2 + i * 0.09, 'sine', 0.09)); }
     else if (kind === 'giggle') [880, 1046, 932, 1175, 988].forEach((f, i) => tone(f, 0.07, i * 0.075, 'sine', 0.09, f * 1.12));
+    else if (kind === 'aww') { tone(523, 0.22, 0, 'triangle', 0.09, 494); tone(440, 0.45, 0.24, 'triangle', 0.09, 392); }
     else if (kind === 'pop') tone(420, 0.09, 0, 'sine', 0.12, 900);
     else if (kind === 'fall') tone(700, 0.55, 0, 'sine', 0.11, 110);
     else if (kind === 'warp') { tone(300, 0.25, 0, 'sine', 0.09, 1200); tone(1200, 0.2, 0.2, 'sine', 0.07, 600); }

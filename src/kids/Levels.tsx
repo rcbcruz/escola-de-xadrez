@@ -8,9 +8,11 @@ import { DARK, ThemeCtx } from '../theme';
 import { Collect, Escape, Mate, MoveL, Quiz, RaceL } from './data';
 import { afterMove, bestStep, Board as KB, danger, heroMoves, Kind, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner } from './engine';
 import { jingle, sfx } from './sfx';
+import { TryAgain } from './Result';
+import { OOPS } from './talk';
 import { Cell, K, KBtn, KF, KidBoard, KidPiece } from './ui';
 
-type Done = (stars: number) => void;
+type Done = (stars: number, note?: string) => void;
 const kidTheme = { ...DARK, boardLight: K.light, boardDark: K.dark, lastMove: 'rgba(255,200,60,0.55)', selected: 'rgba(79,179,255,0.5)', check: 'rgba(255,90,90,0.75)' };
 
 /** Mensagem do jogo dita por um personagem, que mostra no rosto o que aconteceu: fica triste no erro e comemora no acerto. */
@@ -19,7 +21,7 @@ function Line({ text, tone, who = 'p' }: { text: string; tone?: 'ok' | 'bad' | n
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 58 }}>
       {text ? <KidPiece kind={who} size={54} mood={mood} /> : null}
-      <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 18, lineHeight: 24, color: tone === 'ok' ? K.ok : tone === 'bad' ? '#d9473f' : K.ink }}>{text}</Text>
+      <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 18, lineHeight: 24, color: tone === 'ok' ? K.ok : tone === 'bad' ? '#d9473f' : K.ink }}>{tone === 'bad' && text && !/^(Ops|Eita|Hmm|Opa|Oh|Minha|Cuidado|Empate|O adversário|O Robô)/.test(text) ? <Text style={{ fontFamily: KF.title }}>{OOPS[who]} </Text> : null}{text}</Text>
     </View>
   );
 }
@@ -50,6 +52,7 @@ function Bench({ total, out }: { total: number; out: Kind[] }) {
 }
 
 const starsFor = (mistakes: number) => (mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1);
+const mistNote = (m: number) => (m ? `terminar sem nenhum erro (desta vez foram ${m} ${m === 1 ? 'erro' : 'erros'}).` : undefined);
 
 export function CollectGame({ level, px, onDone }: { level: Collect; px: number; onDone: Done }) {
   const start = (): KB => ({ size: level.size, hero: level.hero, stars: level.stars ?? [], enemies: level.enemies ?? [], rocks: level.rocks ?? [], guards: level.guards ?? [], holes: level.holes, portals: level.portals, ice: level.ice, start: level.hero.at });
@@ -81,7 +84,7 @@ export function CollectGame({ level, px, onDone }: { level: Collect; px: number;
     const finish = (fb: KB) => {
       if (!fb.stars.length && !fb.enemies.length) {
         setOver(true); setFlash('ok'); setMsg({ t: m <= level.par ? 'Perfeito! Do jeito mais rápido!' : 'Conseguiu!', tone: 'ok' });
-        setTimeout(() => onDone(m <= level.par ? 3 : m <= level.par + 2 ? 2 : 1), 1300);
+        setTimeout(() => onDone(m <= level.par ? 3 : m <= level.par + 2 ? 2 : 1, m <= level.par ? undefined : `chegar em ${level.par} lances (você usou ${m}).`), 1300);
       }
     };
     const t = nb.trap;
@@ -155,7 +158,7 @@ export function EscapeGame({ level, px, onDone }: { level: Escape; px: number; o
     setMsg({ t: ate ? 'Uau! Capturou quem estava atacando!' : 'Boa! Aí ela está segura.', tone: 'ok' });
     setTimeout(() => {
       setFlash(null); setLock(false); setMsg(null);
-      if (i + 1 < level.rounds.length) setI(i + 1); else onDone(starsFor(mist));
+      if (i + 1 < level.rounds.length) setI(i + 1); else onDone(starsFor(mist), mistNote(mist));
     }, 1200);
   };
   const cells: Record<string, Cell> = {};
@@ -176,11 +179,13 @@ export function RaceGame({ level, px, onDone }: { level: RaceL; px: number; onDo
   const [tries, setTries] = useState(1);
   const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>({ t: 'Você é o branco e começa. Toque num peão.' });
   const [end, setEnd] = useState<'w' | 'b' | null>(null);
+  const [oops, setOops] = useState(false);
   const [last, setLast] = useState<{ from: string; to: string; n: number } | null>(null);
+  const again = () => { setR(raceStart(level.size, level.files)); setLast(null); setEnd(null); setOops(false); setTries(t => t + 1); setMsg({ t: 'Você começa. Boa sorte!' }); };
   const mine = sel ? raceMoves(r, 'w').filter(m => m.from === sel) : [];
   useEffect(() => {
     const w = raceWinner(r);
-    if (w) { setEnd(w); setMsg(w === 'w' ? { t: 'Você venceu a Guerra dos Peões!', tone: 'ok' } : { t: 'O adversário chegou primeiro. Vamos de novo?', tone: 'bad' }); if (w === 'b') sfx('bad'); if (w === 'w') setTimeout(() => onDone(tries === 1 ? 3 : tries === 2 ? 2 : 1), 1300); return; }
+    if (w) { setEnd(w); setMsg(w === 'w' ? { t: 'Você venceu a Guerra dos Peões!', tone: 'ok' } : { t: 'O adversário chegou primeiro. Vamos de novo?', tone: 'bad' }); if (w === 'b') sfx('bad'); if (w === 'w') setTimeout(() => onDone(tries === 1 ? 3 : tries === 2 ? 2 : 1, tries > 1 ? 'vencer logo na primeira tentativa.' : undefined), 1300); else setOops(true); return; }
     if (r.turn === 'b') { const id = setTimeout(() => { const m = raceBot(r); if (m) { sfx(r.w.includes(m.to) ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 })); setR(racePlay(r, m)); } }, 650); return () => clearTimeout(id); }
   }, [r]);
   const tap = (a: string) => {
@@ -197,7 +202,8 @@ export function RaceGame({ level, px, onDone }: { level: RaceL; px: number; onDo
     <View style={{ gap: 14 }}>
       <KidBoard n={level.size} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} sel={sel} onTap={tap} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} moods={end === 'w' ? { w: 'vitoria', b: 'triste' } : end === 'b' ? { w: 'triste', b: 'vitoria' } : undefined} />
       <Line text={msg?.t ?? (r.turn === 'b' ? 'O adversário está pensando…' : 'Sua vez!')} tone={msg?.tone} who="p" />
-      {end === 'b' ? <KBtn title="Jogar de novo" onPress={() => { setR(raceStart(level.size, level.files)); setLast(null); setEnd(null); setTries(t => t + 1); setMsg({ t: 'Você começa. Boa sorte!' }); }} /> : null}
+      {end === 'b' ? <KBtn title="Jogar de novo" onPress={again} /> : null}
+      {oops ? <TryAgain who="p" title="Os Uvinhas chegaram primeiro." tip="avance o peão que tem o caminho livre e capture na diagonal quando puder." onRetry={again} onLook={() => setOops(false)} /> : null}
     </View>
   );
 }
@@ -232,7 +238,7 @@ export function QuizGame({ level, px, onDone }: { level: Quiz; px: number; onDon
       ) : (
         <View style={{ gap: 10 }}>
           <Line who="k" tone={right ? 'ok' : 'bad'} text={(right ? 'Acertou! ' : 'Quase! ') + (q.check ? 'A seta mostra quem ataca o rei.' : 'Nenhuma peça preta alcança o rei.')} />
-          <KBtn kind="green" title={i + 1 < level.items.length ? 'Próxima' : 'Terminar'} onPress={() => { if (i + 1 < level.items.length) { setI(i + 1); setAns(null); } else onDone(starsFor(mist)); }} />
+          <KBtn kind="green" title={i + 1 < level.items.length ? 'Próxima' : 'Terminar'} onPress={() => { if (i + 1 < level.items.length) { setI(i + 1); setAns(null); } else onDone(starsFor(mist), mistNote(mist)); }} />
         </View>
       )}
     </View>
@@ -260,7 +266,7 @@ export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDon
     setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setLock(true);
     if (c.isCheckmate()) {
       sfx('ok'); setMsg({ t: 'XEQUE-MATE! Muito bem!', tone: 'ok' });
-      setTimeout(() => { setLock(false); if (i + 1 < level.fens.length) setI(i + 1); else onDone(starsFor(mist)); }, 1300);
+      setTimeout(() => { setLock(false); if (i + 1 < level.fens.length) setI(i + 1); else onDone(starsFor(mist), mistNote(mist)); }, 1300);
     } else {
       sfx('bad'); setMist(x => x + 1); setErrs(x => x + 1);
       setMsg({ t: c.inCheck() ? 'É xeque, mas o rei ainda consegue fugir!' : 'Esse lance não ataca o rei. Tente de novo!', tone: 'bad' });
@@ -296,7 +302,7 @@ export function MoveGame({ level, px, onDone }: { level: MoveL; px: number; onDo
     setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setLock(true);
     if (q.accept.includes(mv.san)) {
       sfx('ok'); setMsg({ t: `Isso! ${q.why}`, tone: 'ok' });
-      setTimeout(() => { setLock(false); if (i + 1 < level.items.length) setI(i + 1); else onDone(starsFor(mist)); }, 1800);
+      setTimeout(() => { setLock(false); if (i + 1 < level.items.length) setI(i + 1); else onDone(starsFor(mist), mistNote(mist)); }, 1800);
     } else {
       sfx('bad'); setMist(x => x + 1); setMsg({ t: 'Esse lance é permitido, mas não é a jogada especial. Tente de novo!', tone: 'bad' });
       setTimeout(() => { setFen(q.fen); setLast(null); setLock(false); }, 1500);
@@ -324,6 +330,7 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
   const [hints, setHints] = useState(0);
   const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>({ t: 'Você joga com as brancas. Faça o primeiro lance!' });
   const [over, setOver] = useState<string | null>(null);
+  const [oops, setOops] = useState(false);
   const end = (c: Chess) => {
     if (c.isCheckmate()) return c.turn() === 'b' ? 'win' : 'loss';
     if (c.isDraw() || c.isStalemate()) return 'draw';
@@ -331,9 +338,10 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
   };
   const finish = (r: string) => {
     setOver(r);
-    if (r === 'win') { setMsg({ t: 'XEQUE-MATE! Você ganhou a partida!', tone: 'ok' }); setTimeout(() => onDone(hints <= 2 ? 3 : 2), 1800); }
+    if (r === 'win') { setMsg({ t: 'XEQUE-MATE! Você ganhou a partida!', tone: 'ok' }); setTimeout(() => onDone(hints <= 2 ? 3 : 2, hints > 2 ? 'ganhar usando no máximo 2 dicas.' : undefined), 1800); }
     else if (r === 'draw') setMsg({ t: 'Empate! Ninguém ganhou. Quer jogar de novo?', tone: 'bad' });
     else setMsg({ t: 'O Robô Amigo ganhou dessa vez. Vamos de novo?', tone: 'bad' });
+    if (r !== 'win') setTimeout(() => setOops(true), 900);
   };
   const botMove = async (c: Chess) => {
     setThink(true);
@@ -361,7 +369,7 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
     setHints(h => h + 1);
     try { const r = await within(evaluate(fen, 8, 1, 20, true), 6000); if (r?.best) setHint({ from: r.best.slice(0, 2), to: r.best.slice(2, 4) }); } catch {}
   };
-  const restart = () => { setFen(new Chess().fen()); setLast(null); setHint(null); setOver(null); setMsg({ t: 'Nova partida! Você começa.' }); };
+  const restart = () => { setFen(new Chess().fen()); setLast(null); setHint(null); setOver(null); setOops(false); setMsg({ t: 'Nova partida! Você começa.' }); };
   return (
     <View style={{ gap: 14 }}>
       <ThemeCtx.Provider value={kidTheme}>
@@ -374,6 +382,7 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
         {!over ? <KBtn small kind="white" title="Dica" onPress={askHint} style={{ flex: 1 }} /> : null}
         <KBtn small kind={over ? 'yellow' : 'white'} title={over ? 'Jogar de novo' : 'Recomeçar'} onPress={restart} style={{ flex: 1 }} />
       </View>
+      {oops ? <TryAgain who="k" draw={over === 'draw'} title={over === 'draw' ? 'Empatou: ninguém ganhou.' : 'O Robô Amigo ganhou dessa vez.'} tip={over === 'draw' ? 'não deixe o rei do Robô sem nenhum lance: isso é empate. Procure o xeque-mate!' : 'proteja o seu rei e toque em "Dica" quando ficar difícil.'} onRetry={restart} onLook={() => setOops(false)} /> : null}
     </View>
   );
 }
