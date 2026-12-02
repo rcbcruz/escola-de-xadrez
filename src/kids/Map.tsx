@@ -132,7 +132,7 @@ export function TrailMap({ kid, width, onOpen, onFinale }: { kid: Kid; width: nu
               <Text numberOfLines={1} style={{ fontFamily: KF.title, fontSize: 16, color: open ? K.ink : K.mute }}>{w.name}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Star size={14} on={st > 0} /><Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.mute }}>{Math.min(st, max)}/{max}</Text>
-                {w.belt ? <BeltIcon color={w.belt.color} size={22} /> : null}
+                {w.belt ? <BeltIcon color={w.belt.color} tip={w.belt.tip} size={22} /> : null}
               </View>
             </View>
             {here ? (

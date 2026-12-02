@@ -43,7 +43,7 @@ export type Cell = { kind?: Kind; color?: 'w' | 'b'; star?: boolean; rock?: bool
 type Trap = { kind: 'hole' | 'portal' | 'ice'; at: string; to: string } | null | undefined;
 
 /** Tabuleiro pequeno (n×n) de toque. As casas entram em onda, o herói desliza e reage, e as armadilhas se mexem. */
-export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTap, flash, last, trap, heroMood, hint, gaze, say }: {
+export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTap, flash, last, trap, heroMood, hint, gaze, say, moods }: {
   n: number; px: number; cells: Record<string, Cell>; hero?: { kind: Kind; at: string; color?: 'w' | 'b' } | null;
   dots?: string[]; danger?: string[]; sel?: string | null; onTap: (s: string) => void; flash?: 'ok' | 'bad' | null;
   /** Último lance de uma peça das casas (Guerra dos Peões): ela desliza de `from` até `to`. */
@@ -51,6 +51,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
   /** Armadilha do último lance: portal e buraco fazem o herói sumir e reaparecer em vez de deslizar. */
   trap?: Trap;
   heroMood?: Mood;
+  /** Humor das peças das casas por cor (ex.: fim da Guerra dos Peões). */ moods?: { w?: Mood; b?: Mood };
   /** Casa da dica: a Faísca voa até ela. */ hint?: string | null;
   /** Casa para onde o herói olha (a jogada boa). */ gaze?: string | null;
   /** Fala do herói num balãozinho em cima dele. */ say?: { t: string; n: number } | null;
@@ -141,7 +142,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
           {c?.star ? <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-8deg', '8deg', '-8deg'] }) }] }}><Star size={s * 0.62} /></Animated.View> : null}
           {c?.kind ? (last && last.to === a
             ? <Slide key={`${last.from}${last.to}${last.n}`} dx={(xy(last.from)[0] - x) * s} dy={(y - xy(last.from)[1]) * s} ms={260}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} /></Slide>
-            : <View style={{ opacity: c.shield ? 0.95 : 1 }}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} mood={capturable ? 'perigo' : 'feliz'} /></View>) : null}
+            : <View style={{ opacity: c.shield ? 0.95 : 1 }}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} mood={moods?.[c.color ?? 'b'] ?? (capturable ? 'perigo' : 'feliz')} /></View>) : null}
           {dots.includes(a) ? (c?.kind || c?.star
             ? <View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, right: 3, bottom: 3, borderRadius: s, borderWidth: 4, borderColor: K.yellow }} />
             : <View pointerEvents="none" style={{ width: s * 0.3, height: s * 0.3, borderRadius: s, backgroundColor: K.yellow, borderWidth: 3, borderColor: K.ink }} />) : null}
@@ -243,6 +244,6 @@ export const KCard = ({ children, style }: { children: React.ReactNode; style?: 
   <View style={[{ backgroundColor: K.card, borderRadius: 22, borderWidth: 3, borderColor: K.ink, padding: 14 }, style]}>{children}</View>
 );
 
-export const BeltIcon = ({ color, size = 40 }: { color: string; size?: number }) => (
-  <Svg width={size} height={size * 0.6} viewBox="0 0 50 30"><Rect x={1} y={9} width={48} height={10} rx={3} fill={color} stroke="#26324d" strokeWidth={1.5} /><Path d="M20 19l-5 10M30 19l5 10" stroke="#26324d" strokeWidth={6} strokeLinecap="round" /><Path d="M20 19l-5 10M30 19l5 10" stroke={color} strokeWidth={3.5} strokeLinecap="round" /><Rect x={19} y={7} width={12} height={14} rx={3} fill={color} stroke="#26324d" strokeWidth={1.5} /></Svg>
+export const BeltIcon = ({ color, tip, size = 40 }: { color: string; tip?: string; size?: number }) => (
+  <Svg width={size} height={size * 0.6} viewBox="0 0 50 30"><Rect x={1} y={9} width={48} height={10} rx={3} fill={color} stroke="#26324d" strokeWidth={1.5} />{tip ? <><Rect x={4} y={10.5} width={5} height={7} fill={tip} /><Rect x={41} y={10.5} width={5} height={7} fill={tip} /></> : null}<Path d="M20 19l-5 10M30 19l5 10" stroke="#26324d" strokeWidth={6} strokeLinecap="round" /><Path d="M20 19l-5 10M30 19l5 10" stroke={color} strokeWidth={3.5} strokeLinecap="round" />{tip ? <Path d="M15.5 28l1-2M34.5 28l-1-2" stroke={tip} strokeWidth={3} strokeLinecap="round" /> : null}<Rect x={19} y={7} width={12} height={14} rx={3} fill={color} stroke="#26324d" strokeWidth={1.5} /></Svg>
 );

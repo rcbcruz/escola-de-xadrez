@@ -131,6 +131,7 @@ export default function Story({ name, voice, onDone }: { name: string; voice: bo
         Animated.timing(wind, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }),
         Animated.timing(spin, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND }),
       ]).start();
+      setSpun(false); setTimeout(() => setSpun(true), 1700);
     }
     if (i === 4) { sfx('magic'); faisca.setValue(0); Animated.spring(faisca, { toValue: 1, speed: 6, bounciness: 10, useNativeDriver: ND }).start(); }
   }, [i]);
@@ -147,7 +148,8 @@ export default function Story({ name, voice, onDone }: { name: string; voice: bo
 
   const bw = Math.min(W * 0.62, 260);
   const ps = Math.min(W / 7.2, 66);
-  const mood = i === 1 ? 'dormindo' : i === 3 ? 'tonto' : 'animado';
+  const [spun, setSpun] = useState(false);
+  const mood = i === 1 ? 'dormindo' : i === 3 ? (spun ? 'triste' : 'tonto') : 'animado';
   const boxTop = H * 0.74 - bw * 0.62 + 10;
 
   return (

@@ -13,8 +13,15 @@ import { Cell, K, KBtn, KF, KidBoard, KidPiece } from './ui';
 type Done = (stars: number) => void;
 const kidTheme = { ...DARK, boardLight: K.light, boardDark: K.dark, lastMove: 'rgba(255,200,60,0.55)', selected: 'rgba(79,179,255,0.5)', check: 'rgba(255,90,90,0.75)' };
 
-function Line({ text, tone }: { text: string; tone?: 'ok' | 'bad' | null }) {
-  return <Text style={{ fontFamily: KF.semi, fontSize: 18, lineHeight: 24, color: tone === 'ok' ? K.ok : tone === 'bad' ? '#d9473f' : K.ink, textAlign: 'center', minHeight: 50 }}>{text}</Text>;
+/** Mensagem do jogo dita por um personagem, que mostra no rosto o que aconteceu: fica triste no erro e comemora no acerto. */
+function Line({ text, tone, who = 'p' }: { text: string; tone?: 'ok' | 'bad' | null; who?: Kind }) {
+  const mood = tone === 'bad' ? 'triste' : tone === 'ok' ? 'animado' : /\?|pensando/.test(text) ? 'pensando' : 'feliz';
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 58 }}>
+      {text ? <KidPiece kind={who} size={54} mood={mood} /> : null}
+      <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 18, lineHeight: 24, color: tone === 'ok' ? K.ok : tone === 'bad' ? '#d9473f' : K.ink }}>{text}</Text>
+    </View>
+  );
 }
 /** O que cada personagem diz quando a criança toca nele. */
 export const PHRASES: Record<Kind, string[]> = {
@@ -33,7 +40,7 @@ function Bench({ total, out }: { total: number; out: Kind[] }) {
     <View style={{ alignItems: 'center', gap: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, minHeight: 46, paddingHorizontal: 10 }}>
         {Array.from({ length: total }, (_, i) => i < out.length
-          ? <KidPiece key={i} kind={out[i]} color="b" size={44} mood={i === out.length - 1 ? 'animado' : 'feliz'} tickle />
+          ? <KidPiece key={i} kind={out[i]} color="b" size={44} mood="triste" tickle />
           : <View key={i} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'flex-end' }}><View style={{ width: 26, height: 8, borderRadius: 6, backgroundColor: 'rgba(38,50,77,0.15)' }} /></View>)}
       </View>
       <View style={{ height: 12, alignSelf: 'stretch', marginHorizontal: 24, borderRadius: 6, backgroundColor: '#c98a52', borderWidth: 3, borderColor: K.ink }} />
@@ -110,8 +117,8 @@ export function CollectGame({ level, px, onDone }: { level: Collect; px: number;
   return (
     <View style={{ gap: 14 }}>
       <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Lances: {moves}   (meta: {level.par})</Text>
-      <KidBoard n={level.size} px={px} cells={cells} hero={b.hero} dots={over || busy ? [] : legal} danger={dz} onTap={tap} flash={flash} trap={b.trap} heroMood={b.trap?.kind === 'hole' ? 'tonto' : msg?.tone === 'ok' ? 'animado' : 'feliz'} hint={hint} gaze={best} say={say} />
-      <Line text={msg?.t ?? ''} tone={msg?.tone} />
+      <KidBoard n={level.size} px={px} cells={cells} hero={b.hero} dots={over || busy ? [] : legal} danger={dz} onTap={tap} flash={flash} trap={b.trap} heroMood={b.trap?.kind === 'hole' ? 'triste' : hint ? 'pensando' : msg?.tone === 'ok' ? 'animado' : 'feliz'} hint={hint} gaze={best} say={say} />
+      <Line text={msg?.t ?? ''} tone={msg?.tone} who={b.hero.kind} />
       <Bench total={(level.enemies ?? []).length} out={(level.enemies ?? []).filter(e => !b.enemies.some(x => x.at === e.at)).map(e => e.kind)} />
       {!over ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -158,7 +165,7 @@ export function EscapeGame({ level, px, onDone }: { level: Escape; px: number; o
     <View style={{ gap: 14 }}>
       <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Rodada {i + 1} de {level.rounds.length}</Text>
       <KidBoard key={i} n={level.size} px={px} cells={cells} hero={hero} dots={lock ? [] : legal} danger={dz} onTap={tap} flash={flash} />
-      <Line text={msg?.t ?? ''} tone={msg?.tone} />
+      <Line text={msg?.t ?? ''} tone={msg?.tone} who={hero.kind} />
     </View>
   );
 }
@@ -188,8 +195,8 @@ export function RaceGame({ level, px, onDone }: { level: RaceL; px: number; onDo
   r.b.forEach(p => (cells[p] = { kind: 'p', color: 'b' }));
   return (
     <View style={{ gap: 14 }}>
-      <KidBoard n={level.size} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} sel={sel} onTap={tap} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} />
-      <Line text={msg?.t ?? (r.turn === 'b' ? 'O adversário está pensando…' : 'Sua vez!')} tone={msg?.tone} />
+      <KidBoard n={level.size} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} sel={sel} onTap={tap} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} moods={end === 'w' ? { w: 'vitoria', b: 'triste' } : end === 'b' ? { w: 'triste', b: 'vitoria' } : undefined} />
+      <Line text={msg?.t ?? (r.turn === 'b' ? 'O adversário está pensando…' : 'Sua vez!')} tone={msg?.tone} who="p" />
       {end === 'b' ? <KBtn title="Jogar de novo" onPress={() => { setR(raceStart(level.size, level.files)); setLast(null); setEnd(null); setTries(t => t + 1); setMsg({ t: 'Você começa. Boa sorte!' }); }} /> : null}
     </View>
   );
@@ -224,7 +231,7 @@ export function QuizGame({ level, px, onDone }: { level: Quiz; px: number; onDon
         </View>
       ) : (
         <View style={{ gap: 10 }}>
-          <Line tone={right ? 'ok' : 'bad'} text={(right ? 'Acertou! ' : 'Quase! ') + (q.check ? 'A seta mostra quem ataca o rei.' : 'Nenhuma peça preta alcança o rei.')} />
+          <Line who="k" tone={right ? 'ok' : 'bad'} text={(right ? 'Acertou! ' : 'Quase! ') + (q.check ? 'A seta mostra quem ataca o rei.' : 'Nenhuma peça preta alcança o rei.')} />
           <KBtn kind="green" title={i + 1 < level.items.length ? 'Próxima' : 'Terminar'} onPress={() => { if (i + 1 < level.items.length) { setI(i + 1); setAns(null); } else onDone(starsFor(mist)); }} />
         </View>
       )}
@@ -268,7 +275,7 @@ export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDon
           <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} highlight={errs >= 2 && hint ? [hint] : []} />
         </View>
       </ThemeCtx.Provider>
-      <Line text={msg?.t ?? (errs >= 2 ? 'Dica: a peça marcada dá o mate.' : 'Você joga com as brancas.')} tone={msg?.tone} />
+      <Line who="q" text={msg?.t ?? (errs >= 2 ? 'Dica: a peça marcada dá o mate.' : 'Você joga com as brancas.')} tone={msg?.tone} />
     </View>
   );
 }
@@ -303,7 +310,7 @@ export function MoveGame({ level, px, onDone }: { level: MoveL; px: number; onDo
           <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} />
         </View>
       </ThemeCtx.Provider>
-      <Line text={msg?.t ?? q.ask} tone={msg?.tone} />
+      <Line who="p" text={msg?.t ?? q.ask} tone={msg?.tone} />
     </View>
   );
 }
@@ -362,7 +369,7 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
           <Board fx fen={fen} size={px} coords={false} last={last} movable={think || over ? null : 'w'} onMove={onMove} arrows={hint ? [{ ...hint, color: 'rgba(47,174,108,0.9)' }] : []} />
         </View>
       </ThemeCtx.Provider>
-      <Line text={msg?.t ?? ''} tone={msg?.tone} />
+      <Line who="k" text={msg?.t ?? ''} tone={msg?.tone} />
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {!over ? <KBtn small kind="white" title="Dica" onPress={askHint} style={{ flex: 1 }} /> : null}
         <KBtn small kind={over ? 'yellow' : 'white'} title={over ? 'Jogar de novo' : 'Recomeçar'} onPress={restart} style={{ flex: 1 }} />

@@ -6,9 +6,20 @@ import { Kind } from './engine';
 export type Kid = {
   id: string; name: string; avatar: Kind; age: 'pequeno' | 'medio' | 'grande'; voice: boolean; sound?: boolean; calm?: boolean;
   /** Meu Castelo: item escolhido em cada cantinho e itens ganhos de presente. */ castle?: Record<string, string>; gifts?: string[]; giftDay?: string;
+  /** Missões do dia: o que já fez hoje e se o baú foi aberto. */ daily?: Daily;
   stars: Record<string, number>; seen: string[]; minutes: Record<string, number>; belts: { name: string; at: number }[]; created: number;
 };
+export type Daily = { day: string; levels: number; stars: number; tickle: boolean; claimed: boolean };
 export const today = () => new Date().toLocaleDateString('sv-SE');
+export const dailyOf = (k: Kid): Daily => (k.daily?.day === today() ? k.daily : { day: today(), levels: 0, stars: 0, tickle: false, claimed: false });
+/** As três missões do dia. */
+export const MISSIONS = (d: Daily) => [
+  { id: 'levels', text: 'Termine 2 fases', done: d.levels >= 2, n: Math.min(d.levels, 2), of: 2 },
+  { id: 'stars', text: 'Ganhe 4 estrelas', done: d.stars >= 4, n: Math.min(d.stars, 4), of: 4 },
+  { id: 'tickle', text: 'Faça cócegas num amigo', done: d.tickle, n: d.tickle ? 1 : 0, of: 1 },
+];
+/** Faixas pelos mundos terminados (as fases bônus não contam). Mantém a data de quando ganhou. */
+export const syncBelts = (k: Kid): Kid['belts'] => WORLDS.filter(w => w.belt && worldDone(k, w.id)).map(w => ({ name: w.belt!.name, at: k.belts.find(b => b.name === w.belt!.name)?.at ?? Date.now() }));
 
 export function useKids() {
   const { getJSON, setJSON } = useStore();

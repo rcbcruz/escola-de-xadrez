@@ -10,13 +10,19 @@ export type MoveL = { type: 'move'; items: { fen: string; accept: string[]; ask:
 export type Game = { type: 'game' };
 export type Level = { id: string; name: string; say: string; tip: string; bonus?: boolean } & (Collect | Escape | RaceL | Quiz | Mate | MoveL | Game);
 export type World = { id: string; name: string; hero: Kind; char: string; color: string; intro: string[]; levels: Level[]; belt?: Belt; sticker: string };
-export type Belt = { name: string; color: string; ink: string };
+export type Belt = { name: string; color: string; ink: string; tip?: string; title: string };
 
+// Faixas como nas artes marciais: uma por mundo, da branca até a preta (a da partida inteira).
 export const BELTS: Belt[] = [
-  { name: 'Faixa branca', color: '#ffffff', ink: '#173b2a' },
-  { name: 'Faixa amarela', color: '#ffd25e', ink: '#173b2a' },
-  { name: 'Faixa laranja', color: '#ff9a3d', ink: '#173b2a' },
-  { name: 'Faixa verde', color: '#3fbf7f', ink: '#ffffff' },
+  { name: 'Faixa branca', color: '#ffffff', ink: '#26324d', title: 'Primeiros passos' },
+  { name: 'Faixa amarela', color: '#ffd25e', ink: '#26324d', title: 'Amiga da Torre' },
+  { name: 'Faixa laranja', color: '#ff9a3d', ink: '#26324d', title: 'Exploradora da floresta' },
+  { name: 'Faixa verde', color: '#3fbf7f', ink: '#ffffff', title: 'Saltadora do vale' },
+  { name: 'Faixa azul', color: '#4f86ff', ink: '#ffffff', title: 'Guardiã do castelo' },
+  { name: 'Faixa roxa', color: '#9b7fe0', ink: '#ffffff', title: 'Protetora do rei' },
+  { name: 'Faixa vermelha', color: '#ff5a5a', ink: '#ffffff', title: 'Campeã da arena' },
+  { name: 'Faixa marrom', color: '#9a6a44', ink: '#ffffff', title: 'Mestre das jogadas mágicas' },
+  { name: 'Faixa preta', color: '#1d2233', ink: '#ffc93c', tip: '#ffc93c', title: 'Mestre do Reino do Xadrez' },
 ];
 
 const e = (kind: Kind, at: string): Piece => ({ kind, at });
@@ -34,7 +40,6 @@ export const WORLDS: World[] = [
   {
     id: 'torre', name: 'Torre Fortaleza', hero: 'r', char: 'Teca, a Torre', color: '#4fb3ff', sticker: 'Teca fortaleza',
     intro: ['Socorro! O vento me deixou presa no alto da Torre Fortaleza! Você me ajuda?', 'Eu sou a Teca, a Torre! Eu ando reto: para frente, para trás e para os lados.', 'Posso andar quantas casas quiser, mas não passo por cima de outras peças.'],
-    belt: BELTS[0],
     levels: [
       { id: 'r1', name: 'Linhas retas', say: 'Pegue as três estrelas!', tip: 'A torre anda reto, quantas casas quiser.', type: 'collect', size: 5, hero: e('r', 'a1'), stars: ['a4', 'd4', 'd1'], par: 3 },
       { id: 'r2', name: 'Desvie das pedras', say: 'As pedras bloqueiam o caminho. Dê a volta!', tip: 'A torre não passa por cima das pedras.', type: 'collect', size: 5, hero: e('r', 'a1'), stars: ['e1', 'a5', 'e5'], rocks: ['c1', 'c2', 'c4'], par: 3 },
@@ -57,7 +62,6 @@ export const WORLDS: World[] = [
   {
     id: 'cavalo', name: 'Vale do Cavalo', hero: 'n', char: 'Caco, o Cavalo', color: '#ff9a3d', sticker: 'Caco saltador',
     intro: ['Upa! No Vale do Cavalo as pontes de nuvem têm forma de L. Vamos pular juntos?', 'Eu sou o Caco! Eu ando em forma de L: duas casas em linha reta e mais uma para o lado.', 'E sou a única peça que pode pular por cima das outras!'],
-    belt: BELTS[1],
     levels: [
       { id: 'n1', name: 'Pulo em L', say: 'Pule para pegar as estrelas!', tip: 'Duas casas em linha reta e uma para o lado: um L!', type: 'collect', size: 4, hero: e('n', 'a1'), stars: ['b3', 'd4', 'c2'], par: 3 },
       { id: 'n2', name: 'Cavalo caçador', say: 'Capture os quatro peões!', tip: 'Conte: duas e uma. Repare que o cavalo sempre muda a cor da casa.', type: 'collect', size: 5, hero: e('n', 'b1'), enemies: [e('p', 'c3'), e('p', 'e4'), e('p', 'd2'), e('p', 'b3')], par: 4 },
@@ -80,7 +84,6 @@ export const WORLDS: World[] = [
   {
     id: 'rei', name: 'Trono do Rei', hero: 'k', char: 'Beto, o Rei', color: '#ffd25e', sticker: 'Rei Beto',
     intro: ['Fiquei com tanto medo do vento que me escondi no trono... Me ajuda a sair?', 'Eu sou o Beto, o Rei! Eu ando só uma casinha, para qualquer lado.', 'Eu sou a peça mais importante: nunca posso ficar numa casa atacada.', 'Quando um rei é atacado, chamamos de XEQUE!'],
-    belt: BELTS[2],
     levels: [
       { id: 'k1', name: 'Um passinho', say: 'Pegue as estrelas, uma casa de cada vez!', tip: 'O rei anda uma casa para qualquer lado.', type: 'collect', size: 5, hero: e('k', 'c1'), stars: ['c2', 'd3', 'e3'], par: 3 },
       { id: 'k2', name: 'Rei cuidadoso', say: 'A torre preta vigia a linha dela. Não pise onde ela ataca!', tip: 'A pedra protege uma casa da torre. Procure o caminho seguro.', type: 'collect', size: 5, hero: e('k', 'a1'), stars: ['b2', 'a4', 'c5'], rocks: ['b3'], guards: [e('r', 'e3')], par: 5 },
@@ -97,7 +100,6 @@ export const WORLDS: World[] = [
   {
     id: 'mate', name: 'Arena do Xeque-mate', hero: 'q', char: 'Todos juntos', color: '#3fbf7f', sticker: 'Campeões da arena',
     intro: ['Os Uvinhas desafiaram a turma na Arena! Vamos mostrar tudo o que aprendemos?', 'Chegou a hora de ganhar a partida!', 'XEQUE-MATE é quando o rei está atacado e não tem como escapar.', 'Encontre o lance que dá xeque-mate de uma vez!'],
-    belt: BELTS[3],
     levels: [
       { id: 'm1', name: 'Primeiros mates', say: 'Dê xeque-mate em um lance!', tip: 'Ataque o rei de um jeito que ele não tenha casa para fugir.', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', '7k/8/6K1/8/8/8/8/Q7 w - - 0 1', 'k7/1R6/2K5/8/8/8/8/7R w - - 0 1'] },
       { id: 'm2', name: 'Mates famosos', say: 'Mais três mates! Esses são clássicos.', tip: 'Olhe as casas em volta do rei preto: quais estão livres?', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', '6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1'] },
@@ -123,12 +125,11 @@ WORLDS.push(
     ],
   },
   {
-    id: 'amigo', name: 'Partida com o Amigo', hero: 'k', char: 'Robô Amigo', color: '#8e9bff', sticker: 'Primeira partida', belt: { name: 'Faixa azul', color: '#4f86ff', ink: '#ffffff' },
+    id: 'amigo', name: 'Partida com o Amigo', hero: 'k', char: 'Robô Amigo', color: '#8e9bff', sticker: 'Primeira partida',
     intro: ['Chegou o Grande Torneio da Festa da Coroação! O reino inteiro veio assistir.', 'Você já conhece todas as peças. Hora de jogar uma partida de verdade!', 'O Robô Amigo joga com calma e às vezes erra. Ganhe dando xeque-mate!', 'Se precisar, toque em Dica.'],
     levels: [{ id: 'g1', name: 'Partida de verdade', say: 'Você joga com as brancas. Boa partida!', tip: 'Proteja suas peças e procure xeques, capturas e ameaças.', type: 'game' }],
   },
 );
-BELTS.push({ name: 'Faixa azul', color: '#4f86ff', ink: '#ffffff' });
 
 export const ALL_LEVELS = WORLDS.flatMap(w => w.levels.map(l => ({ ...l, world: w.id })));
 export const MAX_STARS = ALL_LEVELS.length * 3;
@@ -154,3 +155,7 @@ const world = (id: string) => WORLDS.find(w => w.id === id)!;
 world('torre').levels.push({ id: 'r4', bonus: true, name: 'Cuidado, buraco!', say: 'Pegue as estrelas, mas não pare nos buracos!', tip: 'A torre pode passar por cima do buraco. Só cai quem para nele.', type: 'collect', size: 5, hero: e('r', 'a1'), stars: ['c3', 'e5', 'a5'], holes: ['c1', 'a3', 'e3', 'c5'], par: 5 });
 world('bispo').levels.push({ id: 'b4', bonus: true, name: 'Escorregador', say: 'O gelo faz a Bia escorregar mais uma casa. Pegue as estrelas!', tip: 'Antes de pisar no gelo, olhe para onde ela vai escorregar.', type: 'collect', size: 5, hero: e('b', 'c1'), stars: ['b4', 'a1', 'b2'], ice: ['d5', 'd1', 'c5'], holes: ['c3', 'a5'], par: 5 });
 world('cavalo').levels.push({ id: 'n4', bonus: true, name: 'Portal mágico', say: 'Entrou num portal, sai no outro! Use isso para chegar mais rápido.', tip: 'Os dois portais roxos são ligados. Pare em um e o Caco aparece no outro.', type: 'collect', size: 5, hero: e('n', 'a1'), stars: ['c3', 'b3', 'a5'], portals: [['a4', 'c4']], par: 4 });
+
+// Uma faixa por mundo, na ordem da trilha.
+const BELT_OF: Record<string, number> = { peao: 0, torre: 1, bispo: 2, cavalo: 3, rainha: 4, rei: 5, mate: 6, especiais: 7, amigo: 8 };
+WORLDS.forEach(w => { const i = BELT_OF[w.id]; if (i !== undefined) w.belt = BELTS[i]; });

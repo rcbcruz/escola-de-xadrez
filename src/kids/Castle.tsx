@@ -26,6 +26,10 @@ export const ITEMS: Item[] = [
   { id: 'trofeu', slot: 'chao2', name: 'Troféu', need: 36 },
   { id: 'luzinhas', slot: 'bandeira', name: 'Luzinhas', need: 42 },
   { id: 'trono', slot: 'chao1', name: 'Tronozinho', need: 50 },
+  { id: 'guirlanda', slot: 'bandeira', name: 'Guirlanda de estrelas', need: 56 },
+  { id: 'cavalinho', slot: 'chao1', name: 'Cavalinho de balanço', need: 62 },
+  { id: 'quadro-beto', slot: 'parede2', name: 'Quadro do Rei Beto', need: 70, who: 'k' },
+  { id: 'tapete-real', slot: 'tapete', name: 'Tapete real', need: 78 },
   { id: 'bau', slot: 'chao2', name: 'Baú do tesouro', need: 'presente' },
   { id: 'relogio', slot: 'parede2', name: 'Relógio', need: 'presente' },
   { id: 'quadro-caco', slot: 'parede1', name: 'Quadro do Caco', need: 'presente', who: 'n' },
@@ -34,11 +38,19 @@ export const ITEMS: Item[] = [
   { id: 'estrela', slot: 'parede1', name: 'Estrela da Faísca', need: 'presente' },
   { id: 'livros', slot: 'chao1', name: 'Pilha de livros', need: 'presente' },
   { id: 'quadro-rita', slot: 'parede1', name: 'Quadro da Rita', need: 'presente', who: 'q' },
+  { id: 'baloes', slot: 'chao2', name: 'Balões', need: 'presente' },
+  { id: 'mapa', slot: 'parede1', name: 'Mapa do reino', need: 'presente' },
 ];
 /** Começo do castelo: tapete, quadro do Pepe e plantinha já colocados. */
 export const DEFAULT_CASTLE: Record<string, string> = { tapete: 'tapete-redondo', parede1: 'quadro-pepe', chao1: 'planta' };
 export const owned = (k: Kid) => { const s = totalStars(k); return ITEMS.filter(it => (it.need === 'presente' ? (k.gifts ?? []).includes(it.id) : s >= it.need)); };
 export const giftReady = (k: Kid) => k.giftDay !== today();
+/** Próximo enfeite que se ganha com estrelas (ou nada, se já tem todos). */
+export const nextItem = (stars: number) => ITEMS.filter(it => typeof it.need === 'number' && it.need > stars).sort((a, b) => (a.need as number) - (b.need as number))[0] ?? null;
+/** Enfeites liberados ao passar de `a` para `b` estrelas. */
+export const itemsUnlocked = (a: number, b: number) => ITEMS.filter(it => typeof it.need === 'number' && it.need > a && it.need <= b);
+/** Quantas estrelas pedia o enfeite anterior ao próximo (para a barrinha de progresso). */
+export const prevNeed = (stars: number) => Math.max(0, ...ITEMS.filter(it => typeof it.need === 'number' && it.need <= stars).map(it => it.need as number));
 /** Sorteia o presente do dia: um enfeite de presente que a criança ainda não tem. */
 export const drawGift = (k: Kid) => { const left = ITEMS.filter(it => it.need === 'presente' && !(k.gifts ?? []).includes(it.id)); return left.length ? left[Math.floor(Math.random() * left.length)] : null; };
 
@@ -65,6 +77,11 @@ export function ItemArt({ id, w }: { id: string; w: number }) {
     case 'estrela': return S('-12 -12 24 24', 1, <Path d="M0 -10 L3 -3 L10 -3 L4.5 1.5 L6.5 9 L0 4.5 L-6.5 9 L-4.5 1.5 L-10 -3 L-3 -3 Z" fill="#ffc93c" stroke={I} strokeWidth={1.6} strokeLinejoin="round" />);
     case 'cortina-azul': case 'cortina-rosa': { const c = id === 'cortina-rosa' ? '#ff8fb1' : '#7cc8ff'; return S('0 0 50 44', 0.88, <><Path d="M2 3 H48" stroke={I} strokeWidth={3} /><Path d="M4 4 H18 Q12 22 18 42 H4 Z" fill={c} stroke={I} strokeWidth={2.5} strokeLinejoin="round" /><Path d="M46 4 H32 Q38 22 32 42 H46 Z" fill={c} stroke={I} strokeWidth={2.5} strokeLinejoin="round" /></>); }
     case 'bandeirolas': return S('0 0 60 24', 0.4, <><Path d="M2 4 Q30 14 58 4" stroke={I} strokeWidth={1.8} fill="none" />{[0, 1, 2, 3].map(i => { const x = 6 + i * 13, y = 4 + Math.sin(((x - 2) / 56) * Math.PI) * 7; return <Path key={i} d={`M${x} ${y} h10 l-5 10 Z`} fill={['#ff6b6b', '#ffc93c', '#5cb86a', '#7cc8ff'][i]} stroke={I} strokeWidth={1.4} strokeLinejoin="round" />; })}</>);
+    case 'guirlanda': return S('0 0 60 24', 0.4, <><Path d="M2 4 Q30 16 58 4" stroke={I} strokeWidth={1.8} fill="none" />{[0, 1, 2, 3, 4].map(i => { const x = 7 + i * 11.5, y = 7 + Math.sin(((x - 2) / 56) * Math.PI) * 7; return <Path key={i} transform={`translate(${x} ${y}) scale(0.48)`} d="M0 -10 L3 -3 L10 -3 L4.5 1.5 L6.5 9 L0 4.5 L-6.5 9 L-4.5 1.5 L-10 -3 L-3 -3 Z" fill={i % 2 ? '#ffffff' : '#ffc93c'} stroke={I} strokeWidth={2.4} strokeLinejoin="round" />; })}</>);
+    case 'cavalinho': return S('0 0 56 52', 0.93, <><Path d="M4 44 Q28 56 52 44" stroke={I} strokeWidth={4} fill="none" strokeLinecap="round" /><Path d="M14 44 L18 30 M40 44 L36 30" stroke={I} strokeWidth={3} /><Path d="M12 30 Q12 20 26 20 H36 L38 8 Q46 6 50 14 Q52 20 46 22 L44 30 Z" fill="#ff9a3d" stroke={I} strokeWidth={3} strokeLinejoin="round" /><Path d="M38 8 Q34 4 32 10" stroke={I} strokeWidth={2.5} fill="#ff6b6b" /><Circle cx={44} cy={13} r={2} fill={I} /><Path d="M12 26 Q4 24 6 32" stroke={I} strokeWidth={3} fill="none" strokeLinecap="round" /><Rect x={22} y={18} width={10} height={6} rx={2} fill="#ff6b6b" stroke={I} strokeWidth={2} /></>);
+    case 'tapete-real': return S('0 0 120 36', 0.3, <><Ellipse cx={60} cy={18} rx={57} ry={16} fill="#9b7fe0" stroke={I} strokeWidth={3} /><Ellipse cx={60} cy={18} rx={47} ry={12} fill="none" stroke="#ffc93c" strokeWidth={3} strokeDasharray="5 4" /><Path d="M48 22 L50 12 L55 17 L60 9 L65 17 L70 12 L72 22 Z" fill="#ffc93c" stroke={I} strokeWidth={2} strokeLinejoin="round" /></>);
+    case 'baloes': return S('0 0 44 64', 1.45, <><Path d="M14 30 Q18 46 22 62 M30 28 Q26 46 22 62 M22 22 V62" stroke={I} strokeWidth={1.6} fill="none" /><Ellipse cx={14} cy={18} rx={10} ry={12} fill="#ff6b6b" stroke={I} strokeWidth={2.5} /><Ellipse cx={31} cy={16} rx={10} ry={12} fill="#7cc8ff" stroke={I} strokeWidth={2.5} /><Ellipse cx={22} cy={12} rx={9} ry={11} fill="#ffc93c" stroke={I} strokeWidth={2.5} /><Ellipse cx={19} cy={8} rx={2.5} ry={3.5} fill="#fff" opacity={0.7} /></>);
+    case 'mapa': return S('0 0 52 44', 0.85, <><Path d="M3 6 L17 2 L35 8 L49 4 V38 L35 42 L17 36 L3 40 Z" fill="#fff4dc" stroke={I} strokeWidth={3} strokeLinejoin="round" /><Path d="M17 2 V36 M35 8 V42" stroke={I} strokeWidth={1.5} opacity={0.5} /><Path d="M8 32 Q14 20 24 26 T42 14" stroke="#ff6b6b" strokeWidth={2.5} fill="none" strokeDasharray="3 3" strokeLinecap="round" /><Path d="M38 10 l8 8 M46 10 l-8 8" stroke="#ff6b6b" strokeWidth={3} strokeLinecap="round" /><Circle cx={10} cy={14} r={4} fill="#5cb86a" stroke={I} strokeWidth={1.5} /></>);
     case 'luzinhas': return S('0 0 60 24', 0.4, <><Path d="M2 4 Q30 16 58 4" stroke={I} strokeWidth={1.8} fill="none" />{[0, 1, 2, 3, 4].map(i => { const x = 7 + i * 11.5, y = 6 + Math.sin(((x - 2) / 56) * Math.PI) * 7; return <Circle key={i} cx={x} cy={y} r={3.6} fill={['#ffc93c', '#ff6b6b', '#7cc8ff', '#5cb86a', '#ffc93c'][i]} stroke={I} strokeWidth={1.2} />; })}</>);
     default: return null;
   }
@@ -151,7 +168,12 @@ export function CastleRoom({ kid, w, onChange }: { kid: Kid; w: number; onChange
           <Path d="M0 2 H100" stroke={I} strokeWidth={4} />
         </Svg>
       ))}
-      {box('bandeira', 0, 0, w, h * 0.09, pick.bandeira === 'luzinhas' ? (
+      {box('bandeira', 0, 0, w, h * 0.09, pick.bandeira === 'guirlanda' ? (
+        <Svg width={w} height={h * 0.09} viewBox="0 0 200 20" preserveAspectRatio="none">
+          <Path d="M0 3 Q100 14 200 3" stroke={I} strokeWidth={1.6} fill="none" />
+          {Array.from({ length: 9 }, (_, i) => { const x = i * 22 + 12, y = 4 + 9 * Math.sin((x / 200) * Math.PI); return <Path key={i} transform={`translate(${x} ${y}) scale(0.5 0.42)`} d="M0 -10 L3 -3 L10 -3 L4.5 1.5 L6.5 9 L0 4.5 L-6.5 9 L-4.5 1.5 L-10 -3 L-3 -3 Z" fill={i % 2 ? '#ffffff' : '#ffc93c'} stroke={I} strokeWidth={2} strokeLinejoin="round" />; })}
+        </Svg>
+      ) : pick.bandeira === 'luzinhas' ? (
         <Svg width={w} height={h * 0.09} viewBox="0 0 200 20" preserveAspectRatio="none">
           <Path d="M0 4 Q50 16 100 4 Q150 16 200 4" stroke={I} strokeWidth={1.6} fill="none" />
           {Array.from({ length: 11 }, (_, i) => <Circle key={i} cx={i * 19 + 5} cy={4 + 9 * Math.sin(((i * 19 + 5) % 100) / 100 * Math.PI)} r={3} fill={['#ffc93c', '#ff6b6b', '#7cc8ff', '#5cb86a'][i % 4]} stroke={I} strokeWidth={1} />)}
