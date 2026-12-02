@@ -159,3 +159,22 @@ export function afterMove(b: Board, to: string): Board {
   }
   return nb;
 }
+
+/** Primeiro lance do caminho mais curto para pegar tudo (usado pela dica da Faísca e pelo olhar do herói). */
+export function bestStep(b: Board, maxDepth = 10): string | null {
+  const key = (x: Board) => x.hero.kind + x.hero.at + '|' + x.stars.join() + '|' + x.enemies.map(e => e.at).join();
+  type N = { b: Board; first: string };
+  let frontier: N[] = [{ b, first: '' }]; const seen = new Set([key(b)]);
+  for (let d = 0; d < maxDepth && frontier.length; d++) {
+    const next: N[] = [];
+    for (const n of frontier) for (const to of heroMoves(n.b)) {
+      const nb = afterMove(n.b, to);
+      if (nb.hero.kind === 'k' && danger(nb).has(nb.hero.at)) continue;
+      const first = n.first || to;
+      if (!nb.stars.length && !nb.enemies.length) return first;
+      const k = key(nb); if (!seen.has(k)) { seen.add(k); next.push({ b: nb, first }); }
+    }
+    frontier = next;
+  }
+  return null;
+}

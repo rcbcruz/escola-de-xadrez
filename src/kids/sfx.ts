@@ -20,12 +20,28 @@ function tone(f: number, dur: number, at = 0, type: OscillatorType = 'sine', vol
   o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + dur + 0.02);
 }
 
-export type Sfx = 'move' | 'capture' | 'star' | 'ok' | 'bad' | 'win' | 'promo' | 'fall' | 'warp' | 'slide' | 'giggle' | 'pop';
+export type Sfx = 'move' | 'capture' | 'star' | 'ok' | 'bad' | 'win' | 'promo' | 'fall' | 'warp' | 'slide' | 'giggle' | 'pop' | 'magic' | 'whoosh' | 'open';
 /** Vibração curta para cada evento (Android e app de loja; o Safari do iPhone não vibra). */
-const BUZZ: Partial<Record<Sfx, number | number[]>> = { capture: 30, star: 15, bad: [12, 60, 12], win: [40, 60, 40, 60, 120], promo: [30, 40, 30], fall: [20, 40, 60], warp: 25 };
+const BUZZ: Partial<Record<Sfx, number | number[]>> = { open: [20, 30, 40], capture: 30, star: 15, bad: [12, 60, 12], win: [40, 60, 40, 60, 120], promo: [30, 40, 30], fall: [20, 40, 60], warp: 25 };
 function buzz(kind: Sfx) {
   const p = BUZZ[kind]; if (p == null || Platform.OS !== 'web' || typeof navigator === 'undefined') return;
   try { (navigator as any).vibrate?.(p); } catch {}
+}
+
+/** Musiquinha de cada peça, que lembra o jeito dela andar. */
+export function jingle(kind: 'p' | 'r' | 'b' | 'n' | 'q' | 'k') {
+  if (!on) return;
+  try {
+    const N: Record<string, [number, number][]> = {
+      p: [[523, 0], [587, 0.14], [659, 0.28]],                 // peão: passinhos para frente
+      r: [[392, 0], [392, 0.12], [392, 0.24], [523, 0.36]],    // torre: reto, reto, reto
+      b: [[784, 0], [698, 0.1], [659, 0.2], [587, 0.3]],       // bispo: escorrega na diagonal
+      n: [[523, 0], [659, 0.12], [784, 0.24], [698, 0.42]],    // cavalo: dois e um, upa
+      q: [[523, 0], [659, 0.08], [784, 0.16], [1047, 0.24], [1319, 0.34]], // rainha: brilho para todo lado
+      k: [[392, 0], [440, 0.3]],                               // rei: um passinho de cada vez
+    };
+    N[kind].forEach(([f, t]) => tone(f, 0.16, t, 'triangle', 0.1));
+  } catch {}
 }
 
 export function sfx(kind: Sfx) {
@@ -38,6 +54,9 @@ export function sfx(kind: Sfx) {
     else if (kind === 'ok') { tone(660, 0.1, 0, 'triangle', 0.1); tone(880, 0.16, 0.08, 'triangle', 0.1); }
     else if (kind === 'bad') tone(220, 0.22, 0, 'sine', 0.1, 170);
     else if (kind === 'promo') [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.14, i * 0.07, 'triangle', 0.1));
+    else if (kind === 'magic') [1047, 1319, 1568, 2093, 1568, 2093].forEach((f, i) => tone(f, 0.18, i * 0.06, 'sine', 0.06));
+    else if (kind === 'whoosh') { tone(180, 0.6, 0, 'sawtooth', 0.025, 520); tone(240, 0.6, 0.15, 'sawtooth', 0.02, 120); }
+    else if (kind === 'open') { tone(220, 0.25, 0, 'triangle', 0.1, 330); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 0.2 + i * 0.09, 'sine', 0.09)); }
     else if (kind === 'giggle') [880, 1046, 932, 1175, 988].forEach((f, i) => tone(f, 0.07, i * 0.075, 'sine', 0.09, f * 1.12));
     else if (kind === 'pop') tone(420, 0.09, 0, 'sine', 0.12, 900);
     else if (kind === 'fall') tone(700, 0.55, 0, 'sine', 0.11, 110);

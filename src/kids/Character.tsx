@@ -6,7 +6,7 @@ import { sfx } from './sfx';
 import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 import type { Kind } from './engine';
 
-export type Mood = 'feliz' | 'animado' | 'ops' | 'tonto' | 'vitoria' | 'perigo';
+export type Mood = 'feliz' | 'animado' | 'ops' | 'tonto' | 'vitoria' | 'perigo' | 'dormindo';
 export const CHAR = { creme: '#fff4dc', uva: '#6b4fa0', tinta: '#26324d', sol: '#ffc93c', morango: '#ff6b6b' };
 const ND = Platform.OS !== 'web';
 
@@ -62,10 +62,10 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
   // Bracinhos de macarrão: saem do corpo e mudam de pose com o humor.
   const [ax, ay, bx, by] = ARMS[kind];
   const pose = hands === 'wave' ? 'wave' : mood;
-  const hl: [number, number] = pose === 'vitoria' ? [ax - 10, fy - 14 - phase * 3] : pose === 'ops' ? [fx - gap - 9, fy + es + 5] : pose === 'perigo' ? [fx - 9, my + 9] : pose === 'tonto' ? [ax - 5, ay + 11] : [ax - 3, ay + 7];
-  const hr: [number, number] = pose === 'vitoria' ? [bx + 10, fy - 14 - (1 - phase) * 3] : pose === 'animado' || pose === 'wave' ? (phase ? [bx + 13, fy - 2] : [bx + 9, fy - 12]) : pose === 'ops' ? [fx + gap + 9, fy + es + 5] : pose === 'perigo' ? [fx + 9, my + 9] : pose === 'tonto' ? [bx + 5, by + 11] : [bx + 3, by + 7];
+  const hl: [number, number] = pose === 'vitoria' ? [ax - 10, fy - 14 - phase * 3] : pose === 'ops' ? [fx - gap - 9, fy + es + 5] : pose === 'perigo' ? [fx - 9, my + 9] : pose === 'tonto' || pose === 'dormindo' ? [ax - 5, ay + 11] : [ax - 3, ay + 7];
+  const hr: [number, number] = pose === 'vitoria' ? [bx + 10, fy - 14 - (1 - phase) * 3] : pose === 'animado' || pose === 'wave' ? (phase ? [bx + 13, fy - 2] : [bx + 9, fy - 12]) : pose === 'ops' ? [fx + gap + 9, fy + es + 5] : pose === 'perigo' ? [fx + 9, my + 9] : pose === 'tonto' || pose === 'dormindo' ? [bx + 5, by + 11] : [bx + 3, by + 7];
   const arm = (a: [number, number], h: [number, number]) => `M${a[0]} ${a[1]} Q${(a[0] + h[0]) / 2 + (h[0] < a[0] ? -3 : 3)} ${(a[1] + h[1]) / 2 + 4} ${h[0]} ${h[1]}`;
-  const eyesOpen = mood !== 'tonto' && mood !== 'vitoria' && !blink;
+  const eyesOpen = mood !== 'tonto' && mood !== 'vitoria' && mood !== 'dormindo' && !blink;
   return (
     <Svg width={size} height={size} viewBox="-4 -8 108 108">
       {shapes.map((s, i) => <Path key={i} d={s.d} fill={s.fill} transform={s.t} stroke={ink} strokeWidth={s.sw ?? 4} strokeLinejoin="round" strokeLinecap="round" />)}
@@ -88,11 +88,13 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
       ))}
       <Ellipse cx={fx - gap - 6} cy={fy + es + 2} rx={4} ry={2.4} fill={cheek} />
       <Ellipse cx={fx + gap + 6} cy={fy + es + 2} rx={4} ry={2.4} fill={cheek} />
-      {mood === 'feliz' ? <Path d={`M${fx - 5} ${my} Q${fx} ${my + 5} ${fx + 5} ${my}`} stroke={face} strokeWidth={3} fill="none" strokeLinecap="round" />
+      {mood === 'dormindo' ? <Path d={circ(fx, my + 1, 2.2)} stroke={face} strokeWidth={2.4} fill="none" />
+        : mood === 'feliz' ? <Path d={`M${fx - 5} ${my} Q${fx} ${my + 5} ${fx + 5} ${my}`} stroke={face} strokeWidth={3} fill="none" strokeLinecap="round" />
         : mood === 'animado' || mood === 'vitoria' ? <Path d={`M${fx - 6} ${my - 1} Q${fx} ${my + 9} ${fx + 6} ${my - 1} Z`} stroke={face} strokeWidth={3} fill={CHAR.morango} strokeLinejoin="round" />
         : mood === 'tonto' ? <Path d={circ(fx, my + 1.5, 3.2)} stroke={face} strokeWidth={3} fill={face} />
         : <Path d={`M${fx - 6} ${my + 1} q1.5 -3 3 0 t3 0 t3 0 t3 0`} stroke={face} strokeWidth={3} fill="none" strokeLinecap="round" />}
       {mood === 'perigo' ? <Path d={`M${fx + gap + 9} ${fy - 10} q4 6 0 8 q-4 -2 0 -8 Z`} fill="#9fd8ff" stroke={ink} strokeWidth={2} /> : null}
+      {mood === 'dormindo' ? <Path d={`M${fx + gap + 8} ${fy - 16} h7 l-7 8 h7 M${fx + gap + 18} ${fy - 26} h5 l-5 6 h5`} stroke={ink} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" /> : null}
       {hands !== 'none' ? ([[[ax, ay], hl], [[bx, by], hr]] as [number, number][][]).map(([a, h], i) => (
         <G key={'arm' + i}>
           <Path d={arm(a as any, h as any)} stroke={ink} strokeWidth={8.5} fill="none" strokeLinecap="round" />
@@ -106,7 +108,9 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
 
 /** Personagem vivo: respira, pisca, olha em volta, acena e reage ao humor (pula animado, balança no "ops", dança na vitória, treme em perigo).
  *  Com `tickle`, tocar nele faz cócegas: ele ri, pula e acena. */
-export const Character = memo(function Character({ kind, color = 'w', size, mood = 'feliz', still, tickle }: { kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; still?: boolean; tickle?: boolean }) {
+export const Character = memo(function Character({ kind, color = 'w', size, mood = 'feliz', still, tickle, gaze }: { kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; still?: boolean; tickle?: boolean;
+  /** Direção para onde o personagem prefere olhar (-1 a 1): o herói olha para a jogada boa. */ gaze?: [number, number] | null }) {
+  const gazeRef = useRef(gaze); gazeRef.current = gaze;
   const [blink, setBlink] = useState(false);
   const [look, setLook] = useState<[number, number]>([0, 0]);
   const [phase, setPhase] = useState(0);
@@ -119,7 +123,7 @@ export const Character = memo(function Character({ kind, color = 'w', size, mood
     if (still) return;
     let t: any, t2: any, alive = true;
     const loop = () => { t = setTimeout(() => { if (!alive) return; setBlink(true); setTimeout(() => alive && setBlink(false), 130); loop(); }, 2200 + Math.random() * 3200); };
-    const eyes = () => { t2 = setTimeout(() => { if (!alive) return; setLook(Math.random() < 0.4 ? [0, 0] : [Math.round((Math.random() * 2 - 1) * 10) / 10, Math.round((Math.random() * 2 - 1) * 8) / 10]); eyes(); }, 1400 + Math.random() * 2600); };
+    const eyes = () => { t2 = setTimeout(() => { if (!alive) return; const g = gazeRef.current; setLook(g && Math.random() < 0.65 ? g : Math.random() < 0.4 ? [0, 0] : [Math.round((Math.random() * 2 - 1) * 10) / 10, Math.round((Math.random() * 2 - 1) * 8) / 10]); eyes(); }, 1400 + Math.random() * 2600); };
     loop(); eyes();
     const a = Animated.loop(Animated.sequence([
       Animated.timing(breathe, { toValue: 1, duration: 1200 + Math.random() * 300, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),

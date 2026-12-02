@@ -2,9 +2,10 @@
 // o mundo da vez pulsa e o avatar da criança espera ao lado dele.
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { World, WORLDS } from './data';
 import { Kid, unlocked, worldDone, worldStars } from './profiles';
+import { Faisca, Twinkle } from './Faisca';
 import { Flower, Tree } from './Scene';
 import { sfx } from './sfx';
 import { BeltIcon, K, KF, KidPiece, Star } from './ui';
@@ -22,6 +23,61 @@ const Lock = () => (
   <Svg width={34} height={34} viewBox="0 0 24 24"><Path d="M7 11V8a5 5 0 0 1 10 0v3" stroke={K.ink} strokeWidth={2.6} fill="none" strokeLinecap="round" /><Rect x={4.5} y={11} width={15} height={10} rx={3} fill="#e8eef5" stroke={K.ink} strokeWidth={2.4} /></Svg>
 );
 
+const I = '#26324d';
+/** Enfeite de cada terra do reino, ao lado da ilha. */
+function WorldProp({ id, s }: { id: string; s: number }) {
+  const sw = 3;
+  if (id === 'peao') return (
+    <Svg width={s * 1.3} height={s} viewBox="0 0 66 50">
+      <Path d="M4 26 L18 12 L32 26 V46 H4 Z" fill="#fff4dc" stroke={I} strokeWidth={sw} strokeLinejoin="round" /><Path d="M1 27 L18 9 L35 27" fill="none" stroke="#ff6b6b" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" /><Rect x={14} y={33} width={8} height={13} fill="#c98a52" stroke={I} strokeWidth={2.5} />
+      <Path d="M36 32 L48 20 L60 32 V46 H36 Z" fill="#fff4dc" stroke={I} strokeWidth={sw} strokeLinejoin="round" /><Path d="M33 33 L48 17 L63 33" fill="none" stroke="#7cc8ff" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" /><Rect x={44} y={37} width={8} height={9} fill="#ffc93c" stroke={I} strokeWidth={2.5} />
+    </Svg>);
+  if (id === 'torre') return (
+    <Svg width={s * 0.7} height={s * 1.2} viewBox="0 0 34 60">
+      <Path d="M6 58 L8 18 H26 L28 58 Z" fill="#d7dde6" stroke={I} strokeWidth={sw} strokeLinejoin="round" /><Path d="M4 10 H10 V14 H14 V10 H20 V14 H24 V10 H30 V20 H4 Z" fill="#d7dde6" stroke={I} strokeWidth={sw} strokeLinejoin="round" />
+      <Path d="M17 10 V0 M17 1 L27 4 L17 7" stroke={I} strokeWidth={2.5} fill="#ff6b6b" strokeLinejoin="round" /><Rect x={13} y={28} width={8} height={10} rx={4} fill="#4f86ff" stroke={I} strokeWidth={2.5} />
+    </Svg>);
+  if (id === 'bispo') return (
+    <Svg width={s * 1.2} height={s * 1.1} viewBox="0 0 60 56">
+      {[[14, 0], [40, 6]].map(([x, d], i) => <Path key={i} d={`M${x} 54 L${x + 14} 26`} stroke="#9a6a44" strokeWidth={6} strokeLinecap="round" />)}
+      <Circle cx={30} cy={20} r={14} fill="#9b7fe0" stroke={I} strokeWidth={sw} /><Circle cx={52} cy={28} r={9} fill="#b79cf0" stroke={I} strokeWidth={sw} />
+      <Circle cx={26} cy={15} r={2.5} fill="#ffc93c" /><Circle cx={35} cy={24} r={2.5} fill="#ffc93c" />
+    </Svg>);
+  if (id === 'cavalo') return (
+    <Svg width={s * 1.3} height={s} viewBox="0 0 66 50">
+      <Path d="M6 40 Q2 32 10 30 Q12 22 22 26 Q28 20 34 28 Q42 28 40 36 Q40 42 32 42 H10 Q6 42 6 40 Z" fill="#ffffff" stroke={I} strokeWidth={sw} strokeLinejoin="round" />
+      <Path d="M36 22 Q34 14 42 14 Q46 6 54 12 Q62 12 60 20 Q60 26 52 26 H40 Q36 26 36 22 Z" fill="#ffffff" stroke={I} strokeWidth={sw} strokeLinejoin="round" />
+      <Path d="M30 30 V20 H40" stroke="#ff9a3d" strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="2 5" />
+    </Svg>);
+  if (id === 'rainha') return (
+    <Svg width={s * 1.2} height={s * 1.2} viewBox="0 0 60 60">
+      <Path d="M4 52 Q0 44 8 42 Q10 34 20 38 Q28 30 36 38 Q46 34 50 42 Q58 44 54 52 Z" fill="#ffffff" stroke={I} strokeWidth={sw} strokeLinejoin="round" />
+      <Path d="M16 42 V22 H22 V16 H28 V22 H32 V12 H38 V22 H44 V42 Z" fill="#ffb3c7" stroke={I} strokeWidth={sw} strokeLinejoin="round" /><Path d="M35 12 V2 L44 5 L35 8" fill="#ffc93c" stroke={I} strokeWidth={2.5} strokeLinejoin="round" />
+      <Rect x={26} y={30} width={8} height={12} rx={4} fill="#ff6b8a" stroke={I} strokeWidth={2.5} />
+    </Svg>);
+  if (id === 'rei') return (
+    <Svg width={s} height={s * 1.1} viewBox="0 0 50 56">
+      <Path d="M10 54 V30 H40 V54" fill="none" stroke={I} strokeWidth={sw} /><Path d="M12 30 V8 Q25 0 38 8 V30 Z" fill="#ff6b6b" stroke={I} strokeWidth={sw} strokeLinejoin="round" />
+      <Rect x={8} y={28} width={34} height={10} rx={4} fill="#ffc93c" stroke={I} strokeWidth={sw} /><Path d="M18 14 L22 8 L25 13 L28 8 L32 14 Z" fill="#ffc93c" stroke={I} strokeWidth={2} strokeLinejoin="round" />
+    </Svg>);
+  if (id === 'mate') return (
+    <Svg width={s * 1.2} height={s} viewBox="0 0 60 50">
+      {[[8, '#ff6b6b'], [28, '#ffc93c'], [48, '#7cc8ff']].map(([x, c], i) => <React.Fragment key={i}><Path d={`M${x} 48 V8`} stroke={I} strokeWidth={2.5} /><Path d={`M${x} 8 L${+x + 12} 13 L${x} 18 Z`} fill={c as string} stroke={I} strokeWidth={2.5} strokeLinejoin="round" /></React.Fragment>)}
+      <Path d="M2 48 H58" stroke={I} strokeWidth={sw} strokeLinecap="round" />
+    </Svg>);
+  if (id === 'especiais') return (
+    <Svg width={s * 1.3} height={s * 1.1} viewBox="0 0 66 56">
+      <Path d="M4 50 Q33 36 62 50 Z" fill="#f2dfb4" stroke={I} strokeWidth={sw} strokeLinejoin="round" /><Path d="M22 46 Q20 30 26 16" stroke="#9a6a44" strokeWidth={5} fill="none" strokeLinecap="round" />
+      <Path d="M26 16 Q14 10 6 18 M26 16 Q30 4 42 6 M26 16 Q38 14 44 24 M26 16 Q20 24 12 28" stroke="#3f9d57" strokeWidth={5} fill="none" strokeLinecap="round" />
+      <Rect x={38} y={36} width={18} height={12} rx={3} fill="#c98a52" stroke={I} strokeWidth={2.5} /><Rect x={45} y={36} width={4} height={12} fill="#ffc93c" />
+    </Svg>);
+  return (
+    <Svg width={s} height={s * 1.1} viewBox="0 0 50 56">
+      <Path d="M12 6 H38 V18 Q38 34 25 36 Q12 34 12 18 Z" fill="#ffc93c" stroke={I} strokeWidth={sw} strokeLinejoin="round" /><Path d="M12 10 Q2 10 4 18 Q6 24 13 24 M38 10 Q48 10 46 18 Q44 24 37 24" stroke={I} strokeWidth={sw} fill="none" />
+      <Path d="M21 36 V44 H29 V36" fill="#ffc93c" stroke={I} strokeWidth={sw} /><Rect x={14} y={44} width={22} height={8} rx={3} fill="#c98a52" stroke={I} strokeWidth={sw} />
+    </Svg>);
+}
+
 export function TrailMap({ kid, width, onOpen }: { kid: Kid; width: number; onOpen: (w: World, i: number) => void }) {
   const n = WORLDS.length;
   const xs = WORLDS.map((_, i) => (i % 2 === 0 ? 0.3 : 0.7) * width);
@@ -38,12 +94,15 @@ export function TrailMap({ kid, width, onOpen }: { kid: Kid; width: number; onOp
         <Path d={d} stroke="#f2dfb4" strokeWidth={23} fill="none" strokeLinecap="round" />
         <Path d={d} stroke="#ffffff" strokeWidth={4} fill="none" strokeLinecap="round" strokeDasharray="2 16" opacity={0.9} />
       </Svg>
+      {[[0.1, 30], [0.86, 210], [0.5, 380], [0.08, 560], [0.92, 740], [0.4, 900], [0.15, 1100], [0.88, 1280]].map(([x, y], i) => (
+        <View key={'tw' + i} pointerEvents="none" style={{ position: 'absolute', left: width * x, top: y }}><Twinkle size={14 + (i % 3) * 4} delay={i * 260} color={i % 2 ? '#ffffff' : '#ffe38a'} /></View>
+      ))}
       {WORLDS.map((w, i) => {
         // Enfeites entre as ilhas, do lado oposto ao da ilha.
-        const side = i % 2 === 0 ? width * 0.78 : width * 0.12;
         return (
-          <View key={'deco' + i} pointerEvents="none" style={{ position: 'absolute', left: side, top: ys[i] - 30, flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
-            {i % 3 === 0 ? <Tree s={30} /> : i % 3 === 1 ? <><Flower s={18} c="#ff6b6b" /><Flower s={14} c="#ffffff" /></> : <Tree s={24} fill="#4ea65c" />}
+          <View key={'deco' + i} pointerEvents="none" style={{ position: 'absolute', left: i % 2 === 0 ? width * 0.62 : width * 0.04, top: ys[i] - 44, flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
+            <WorldProp id={w.id} s={44} />
+            {i % 2 ? <Flower s={16} c="#ff6b6b" /> : <Tree s={22} fill="#4ea65c" />}
           </View>
         );
       })}
@@ -76,6 +135,7 @@ export function TrailMap({ kid, width, onOpen }: { kid: Kid; width: number; onOp
               <View pointerEvents="box-none" style={{ position: 'absolute', top: -20, [left ? 'left' : 'right']: NODE + 2, alignItems: 'center' }}>
                 <View style={{ backgroundColor: K.yellow, borderRadius: 12, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ fontFamily: KF.title, fontSize: 14, color: K.ink }}>Vamos!</Text></View>
                 <KidPiece kind={kid.avatar} size={64} mood="animado" tickle />
+                <View pointerEvents="none" style={{ position: 'absolute', top: -34, right: -26 }}><Faisca size={34} /></View>
               </View>
             ) : null}
           </View>

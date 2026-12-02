@@ -4,6 +4,7 @@ import { Captured, Slide, StarPop } from '../components/Fx';
 import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { Character, Mood } from './Character';
+import { Faisca } from './Faisca';
 import { sfx } from './sfx';
 import { Kind, xy } from './engine';
 
@@ -17,8 +18,8 @@ export const KF = { title: 'Fredoka_700Bold', semi: 'Fredoka_600SemiBold', med: 
 const ND = Platform.OS !== 'web';
 
 /** Personagem do Kids (Pepe, Teca, Bia, Caco, Rita, Beto; pretos = Uvinhas). Vivo: respira, pisca e reage ao humor. */
-export const KidPiece = memo(function KidPiece({ kind, color = 'w', size, happy = true, mood, still, tickle }: { kind: Kind; color?: 'w' | 'b'; size: number; happy?: boolean; mood?: Mood; still?: boolean; tickle?: boolean }) {
-  return <Character kind={kind} color={color} size={size} mood={mood ?? (happy ? 'feliz' : 'ops')} still={still} tickle={tickle} />;
+export const KidPiece = memo(function KidPiece({ kind, color = 'w', size, happy = true, mood, still, tickle, gaze }: { kind: Kind; color?: 'w' | 'b'; size: number; happy?: boolean; mood?: Mood; still?: boolean; tickle?: boolean; gaze?: [number, number] | null }) {
+  return <Character kind={kind} color={color} size={size} mood={mood ?? (happy ? 'feliz' : 'ops')} still={still} tickle={tickle} gaze={gaze} />;
 });
 
 export const Star = ({ size, on = true }: { size: number; on?: boolean }) => (
@@ -41,7 +42,7 @@ export type Cell = { kind?: Kind; color?: 'w' | 'b'; star?: boolean; rock?: bool
 type Trap = { kind: 'hole' | 'portal' | 'ice'; at: string; to: string } | null | undefined;
 
 /** Tabuleiro pequeno (n×n) de toque. As casas entram em onda, o herói desliza e reage, e as armadilhas se mexem. */
-export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTap, flash, last, trap, heroMood }: {
+export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTap, flash, last, trap, heroMood, hint, gaze, say }: {
   n: number; px: number; cells: Record<string, Cell>; hero?: { kind: Kind; at: string; color?: 'w' | 'b' } | null;
   dots?: string[]; danger?: string[]; sel?: string | null; onTap: (s: string) => void; flash?: 'ok' | 'bad' | null;
   /** Último lance de uma peça das casas (Guerra dos Peões): ela desliza de `from` até `to`. */
@@ -49,6 +50,9 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
   /** Armadilha do último lance: portal e buraco fazem o herói sumir e reaparecer em vez de deslizar. */
   trap?: Trap;
   heroMood?: Mood;
+  /** Casa da dica: a Faísca voa até ela. */ hint?: string | null;
+  /** Casa para onde o herói olha (a jogada boa). */ gaze?: string | null;
+  /** Fala do herói num balãozinho em cima dele. */ say?: { t: string; n: number } | null;
 }) {
   const s = px / n;
   // Efeitos: peça capturada fica tonta e some com estrelinhas; estrela pega sobe e some.
@@ -66,6 +70,27 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
     if (add.length) { setFx(f => [...f, ...add]); const ids = add.map(a => a.id); setTimeout(() => setFx(f => f.filter(x => !ids.includes(x.id))), 1000); }
   });
   const pos = (a: string) => { const [x, y] = xy(a); return { left: x * s, top: (n - 1 - y) * s }; };
+  // Faísca: voa do canto até a casa da dica e fica pulsando ali.
+  const fly = useRef(new Animated.ValueXY({ x: px - s * 0.4, y: -s * 0.9 })).current;
+  const ringH = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!hint) return;
+    const p = pos(hint);
+    fly.setValue({ x: px - s * 0.4, y: -s * 0.9 });
+    Animated.spring(fly, { toValue: { x: p.left + s * 0.15, y: p.top - s * 0.55 }, speed: 6, bounciness: 9, useNativeDriver: false }).start();
+    const a = Animated.loop(Animated.timing(ringH, { toValue: 1, duration: 1100, easing: Easing.out(Easing.quad), useNativeDriver: ND }));
+    ringH.setValue(0); a.start(); return () => a.stop();
+  }, [hint, px]);
+  // Balãozinho de fala do herói.
+  const [bubble, setBubble] = useState<string | null>(null);
+  const pop = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!say) return;
+    setBubble(say.t); pop.setValue(0);
+    Animated.spring(pop, { toValue: 1, speed: 14, bounciness: 12, useNativeDriver: ND }).start();
+    const t = setTimeout(() => setBubble(null), 2400); return () => clearTimeout(t);
+  }, [say?.n]);
+  const gz: [number, number] | null = hero && gaze ? (() => { const [hx, hy] = xy(hero.at), [gx, gy] = xy(gaze); return [Math.max(-1, Math.min(1, gx - hx)), Math.max(-1, Math.min(1, hy - gy))]; })() : null;
   // Entrada: as casas aparecem em onda, da diagonal de cima para baixo.
   const enter = useRef(new Animated.Value(0)).current;
   useEffect(() => { enter.setValue(0); Animated.timing(enter, { toValue: 1, duration: 650 + n * 40, easing: Easing.out(Easing.quad), useNativeDriver: ND }).start(); }, [n]);
@@ -138,11 +163,30 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
         {hero ? (
           <Animated.View pointerEvents="none" style={{ position: 'absolute', width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 4, transform: [...anim.getTranslateTransform(), { scale: hop.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1.22, 1] }) }] }}>
             <Animated.View style={{ opacity: warp, transform: [{ scale: warp }, { rotate: warp.interpolate({ inputRange: [0, 1], outputRange: [trap?.kind === 'hole' ? '540deg' : '-200deg', '0deg'] }) }] }}>
-              <KidPiece kind={hero.kind} color={hero.color ?? 'w'} size={s * 0.95} mood={mood} />
+              <KidPiece kind={hero.kind} color={hero.color ?? 'w'} size={s * 0.95} mood={mood} gaze={gz} />
             </Animated.View>
           </Animated.View>
         ) : null}
       </View>
+      {hint ? (() => { const p = pos(hint); return (
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 7 + p.left, top: 7 + p.top, width: s, height: s, borderRadius: s, borderWidth: 4, borderColor: K.yellow, opacity: ringH.interpolate({ inputRange: [0, 1], outputRange: [0.95, 0] }), transform: [{ scale: ringH.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1.3] }) }] }} />
+      ); })() : null}
+      {hint ? (
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 7, top: 7, zIndex: 9, transform: fly.getTranslateTransform() }}>
+          <Faisca size={s * 0.7} />
+        </Animated.View>
+      ) : null}
+      {bubble && hero ? (() => {
+        const p = pos(hero.at); const bw = Math.min(230, px * 0.7);
+        const left = Math.max(0, Math.min(px - bw, p.left + s / 2 - bw / 2)); const below = p.top < s * 1.2;
+        return (
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 7 + left, top: below ? 7 + p.top + s * 0.98 : undefined, bottom: below ? undefined : px + 7 - p.top + 2, width: bw, zIndex: 10, opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
+            <View style={{ backgroundColor: '#ffffff', borderRadius: 16, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 12, paddingVertical: 7 }}>
+              <Text style={{ fontFamily: KF.title, fontSize: 16, color: K.ink, textAlign: 'center' }}>{bubble}</Text>
+            </View>
+          </Animated.View>
+        );
+      })() : null}
     </View>
   );
 }

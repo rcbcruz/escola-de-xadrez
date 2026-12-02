@@ -10,9 +10,10 @@ import { setSfx, sfx } from './sfx';
 import { XLogo } from './Logo';
 import { TrailMap } from './Map';
 import { Scene } from './Scene';
+import Story from './Story';
 import { BeltIcon, Bubble, K, KBtn, KCard, KF, KidPiece, speak, Star } from './ui';
 
-type View_ = { k: 'map' } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string }
+type View_ = { k: 'map' } | { k: 'story' } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string }
   | { k: 'album' } | { k: 'cert'; belt: string } | { k: 'rest' };
 
 const REST_AFTER = 20; // minutos
@@ -62,7 +63,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   const kid = get(kidId);
   const ins = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const [v, setV] = useState<View_>({ k: 'map' });
+  const [v, setV] = useState<View_>(() => (get(kidId)?.seen.includes('historia') ? { k: 'map' } : { k: 'story' }));
   const [gate, setGate] = useState<null | 'exit' | 'more'>(null);
   const session = useRef({ min: 0, rested: false });
   const W = Math.min(width, 560);
@@ -134,7 +135,10 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
           <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink, textAlign: 'center' }}>Siga a trilha: cada mundo ensina uma peça!</Text>
         </View>
         <TrailMap kid={kid} width={mw} onOpen={(w) => { const seen = kid.seen.includes(w.id); setV({ k: 'world', w: w.id, step: seen ? 99 : 0 }); if (!seen) say(w.intro[0]); }} />
-        <KBtn kind="white" title="Meu álbum de figurinhas" onPress={() => setV({ k: 'album' })} style={{ alignSelf: 'stretch' }} />
+        <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
+          <KBtn kind="white" title="Meu álbum" onPress={() => setV({ k: 'album' })} style={{ flex: 1 }} />
+          <KBtn kind="white" title="Ver a história" onPress={() => setV({ k: 'story' })} style={{ flex: 1 }} />
+        </View>
       </View>
     );
   } else if (v.k === 'world') {
@@ -288,6 +292,10 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         <KBtn kind="white" title="Um adulto deixou continuar" onPress={() => setGate('more')} style={{ alignSelf: 'stretch' }} />
       </View>
     );
+  }
+
+  if (v.k === 'story') {
+    return <Story name={kid.name} voice={!!kid.voice} onDone={() => { update(kid.id, k => ({ ...k, seen: k.seen.includes('historia') ? k.seen : [...k.seen, 'historia'] })); setV({ k: 'map' }); }} />;
   }
 
   return (
