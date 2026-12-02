@@ -1,7 +1,8 @@
 // Os personagens do Kids (Pepe, Teca, Bia, Caco, Rita, Beto e os Uvinhas), desenhados em SVG.
 // Cada um respira, pisca sozinho e muda de cara conforme o humor. Mesmo desenho do quadro de design.
 import React, { memo, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform } from 'react-native';
+import { Animated, Easing, Platform, Pressable } from 'react-native';
+import { sfx } from './sfx';
 import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 import type { Kind } from './engine';
 
@@ -42,7 +43,14 @@ function shapesOf(kind: Kind, body: string, shade: string, face: string): { shap
 }
 
 /** Desenho parado de um personagem (sem animação). */
-export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = 'feliz', blink = false }: { kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; blink?: boolean }) {
+const ARMS: Record<Kind, [number, number, number, number]> = { p: [31, 70, 69, 70], r: [27, 62, 73, 62], b: [35, 66, 65, 66], n: [31, 68, 73, 66], q: [33, 64, 67, 64], k: [33, 66, 67, 66] };
+
+export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = 'feliz', blink = false, look = [0, 0], phase = 0, hands = 'auto' }: {
+  kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; blink?: boolean;
+  /** Para onde as pupilas olham (-1 a 1). */ look?: [number, number];
+  /** Fase do aceno (0 ou 1). */ phase?: number;
+  hands?: 'auto' | 'wave' | 'none';
+}) {
   const white = color === 'w';
   const body = white ? CHAR.creme : CHAR.uva, shade = white ? '#e6d4ae' : '#56408a';
   const ink = CHAR.tinta, face = white ? CHAR.tinta : '#1d1533', cheek = white ? '#ffb3a6' : '#e48ab8';
@@ -50,6 +58,13 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
   const es = es0 * (mood === 'perigo' ? 1.18 : 1);
   const up = mood === 'animado' ? -2 : 0;
   const my = fy + 13;
+  const lx = look[0] * 1.6, ly = look[1] * 1.2;
+  // Bracinhos de macarrão: saem do corpo e mudam de pose com o humor.
+  const [ax, ay, bx, by] = ARMS[kind];
+  const pose = hands === 'wave' ? 'wave' : mood;
+  const hl: [number, number] = pose === 'vitoria' ? [ax - 10, fy - 14 - phase * 3] : pose === 'ops' ? [fx - gap - 9, fy + es + 5] : pose === 'perigo' ? [fx - 9, my + 9] : pose === 'tonto' ? [ax - 5, ay + 11] : [ax - 3, ay + 7];
+  const hr: [number, number] = pose === 'vitoria' ? [bx + 10, fy - 14 - (1 - phase) * 3] : pose === 'animado' || pose === 'wave' ? (phase ? [bx + 13, fy - 2] : [bx + 9, fy - 12]) : pose === 'ops' ? [fx + gap + 9, fy + es + 5] : pose === 'perigo' ? [fx + 9, my + 9] : pose === 'tonto' ? [bx + 5, by + 11] : [bx + 3, by + 7];
+  const arm = (a: [number, number], h: [number, number]) => `M${a[0]} ${a[1]} Q${(a[0] + h[0]) / 2 + (h[0] < a[0] ? -3 : 3)} ${(a[1] + h[1]) / 2 + 4} ${h[0]} ${h[1]}`;
   const eyesOpen = mood !== 'tonto' && mood !== 'vitoria' && !blink;
   return (
     <Svg width={size} height={size} viewBox="-4 -8 108 108">
@@ -59,8 +74,8 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
           {eyesOpen ? (
             <>
               <Circle cx={x} cy={fy} r={es} fill="#fff" stroke={ink} strokeWidth={3} />
-              <Circle cx={x + 0.6} cy={fy + 0.8 + up} r={es * 0.58} fill={face} />
-              <Circle cx={x + 2} cy={fy - 1 + up} r={es * 0.22} fill="#fff" />
+              <Circle cx={x + 0.6 + lx} cy={fy + 0.8 + up + ly} r={es * 0.58} fill={face} />
+              <Circle cx={x + 2 + lx} cy={fy - 1 + up + ly} r={es * 0.22} fill="#fff" />
             </>
           ) : mood === 'tonto' ? (
             <Path d={`M${x - 4} ${fy - 4} L${x + 4} ${fy + 4} M${x + 4} ${fy - 4} L${x - 4} ${fy + 4}`} stroke={face} strokeWidth={3.4} strokeLinecap="round" />
@@ -78,48 +93,73 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
         : mood === 'tonto' ? <Path d={circ(fx, my + 1.5, 3.2)} stroke={face} strokeWidth={3} fill={face} />
         : <Path d={`M${fx - 6} ${my + 1} q1.5 -3 3 0 t3 0 t3 0 t3 0`} stroke={face} strokeWidth={3} fill="none" strokeLinecap="round" />}
       {mood === 'perigo' ? <Path d={`M${fx + gap + 9} ${fy - 10} q4 6 0 8 q-4 -2 0 -8 Z`} fill="#9fd8ff" stroke={ink} strokeWidth={2} /> : null}
+      {hands !== 'none' ? ([[[ax, ay], hl], [[bx, by], hr]] as [number, number][][]).map(([a, h], i) => (
+        <G key={'arm' + i}>
+          <Path d={arm(a as any, h as any)} stroke={ink} strokeWidth={8.5} fill="none" strokeLinecap="round" />
+          <Path d={arm(a as any, h as any)} stroke={body} strokeWidth={4} fill="none" strokeLinecap="round" />
+          <Circle cx={h[0]} cy={h[1]} r={6} fill={body} stroke={ink} strokeWidth={3} />
+        </G>
+      )) : null}
     </Svg>
   );
 });
 
-/** Personagem vivo: respira, pisca e reage ao humor (pula animado, balança no "ops", dança na vitória, treme em perigo). */
-export const Character = memo(function Character({ kind, color = 'w', size, mood = 'feliz', still }: { kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; still?: boolean }) {
+/** Personagem vivo: respira, pisca, olha em volta, acena e reage ao humor (pula animado, balança no "ops", dança na vitória, treme em perigo).
+ *  Com `tickle`, tocar nele faz cócegas: ele ri, pula e acena. */
+export const Character = memo(function Character({ kind, color = 'w', size, mood = 'feliz', still, tickle }: { kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; still?: boolean; tickle?: boolean }) {
   const [blink, setBlink] = useState(false);
+  const [look, setLook] = useState<[number, number]>([0, 0]);
+  const [phase, setPhase] = useState(0);
+  const [tick, setTick] = useState(false);
   const breathe = useRef(new Animated.Value(0)).current;
   const act = useRef(new Animated.Value(0)).current;
+  const squash = useRef(new Animated.Value(0)).current;
+  const m: Mood = tick ? 'animado' : mood;
   useEffect(() => {
     if (still) return;
-    let t: any, alive = true;
+    let t: any, t2: any, alive = true;
     const loop = () => { t = setTimeout(() => { if (!alive) return; setBlink(true); setTimeout(() => alive && setBlink(false), 130); loop(); }, 2200 + Math.random() * 3200); };
-    loop();
+    const eyes = () => { t2 = setTimeout(() => { if (!alive) return; setLook(Math.random() < 0.4 ? [0, 0] : [Math.round((Math.random() * 2 - 1) * 10) / 10, Math.round((Math.random() * 2 - 1) * 8) / 10]); eyes(); }, 1400 + Math.random() * 2600); };
+    loop(); eyes();
     const a = Animated.loop(Animated.sequence([
       Animated.timing(breathe, { toValue: 1, duration: 1200 + Math.random() * 300, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
       Animated.timing(breathe, { toValue: 0, duration: 1200, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
     ]));
     a.start();
-    return () => { alive = false; clearTimeout(t); a.stop(); };
+    return () => { alive = false; clearTimeout(t); clearTimeout(t2); a.stop(); };
   }, [still]);
+  useEffect(() => {
+    if (still || (m !== 'animado' && m !== 'vitoria')) { setPhase(0); return; }
+    const id = setInterval(() => setPhase(p => 1 - p), m === 'vitoria' ? 260 : 300);
+    return () => clearInterval(id);
+  }, [m, still]);
   useEffect(() => {
     act.stopAnimation(); act.setValue(0);
     if (still) return;
-    if (mood === 'ops') Animated.timing(act, { toValue: 1, duration: 520, easing: Easing.linear, useNativeDriver: ND }).start();
-    else if (mood === 'animado' || mood === 'vitoria' || mood === 'perigo') {
-      const a = Animated.loop(Animated.timing(act, { toValue: 1, duration: mood === 'perigo' ? 140 : mood === 'vitoria' ? 520 : 560, easing: Easing.linear, useNativeDriver: ND }));
+    if (m === 'ops') Animated.timing(act, { toValue: 1, duration: 520, easing: Easing.linear, useNativeDriver: ND }).start();
+    else if (m === 'animado' || m === 'vitoria' || m === 'perigo') {
+      const a = Animated.loop(Animated.timing(act, { toValue: 1, duration: m === 'perigo' ? 140 : m === 'vitoria' ? 520 : 560, easing: Easing.linear, useNativeDriver: ND }));
       a.start(); return () => a.stop();
     }
-  }, [mood, still]);
+  }, [m, still]);
+  const onTickle = () => {
+    sfx('giggle'); setTick(true); setTimeout(() => setTick(false), 1300);
+    squash.setValue(0); Animated.timing(squash, { toValue: 1, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: ND }).start();
+  };
   const sy = breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 0.97] });
   const sx = breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.025] });
   const tf: any[] = [];
-  if (mood === 'ops') tf.push({ rotate: act.interpolate({ inputRange: [0, 0.2, 0.4, 0.6, 0.8, 1], outputRange: ['0deg', '-10deg', '9deg', '-6deg', '4deg', '0deg'] }) });
-  if (mood === 'animado') tf.push({ translateY: act.interpolate({ inputRange: [0, 0.2, 0.55, 1], outputRange: [0, 0, -size * 0.14, 0] }) });
-  if (mood === 'vitoria') tf.push({ translateY: act.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -size * 0.12, 0, -size * 0.12, 0] }) },
+  if (m === 'ops') tf.push({ rotate: act.interpolate({ inputRange: [0, 0.2, 0.4, 0.6, 0.8, 1], outputRange: ['0deg', '-10deg', '9deg', '-6deg', '4deg', '0deg'] }) });
+  if (m === 'animado') tf.push({ translateY: act.interpolate({ inputRange: [0, 0.2, 0.55, 1], outputRange: [0, 0, -size * 0.14, 0] }) });
+  if (m === 'vitoria') tf.push({ translateY: act.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -size * 0.12, 0, -size * 0.12, 0] }) },
     { rotate: act.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: ['-8deg', '0deg', '8deg', '0deg', '-8deg'] }) });
-  if (mood === 'perigo') tf.push({ translateX: act.interpolate({ inputRange: [0, 0.25, 0.75, 1], outputRange: [0, -size * 0.015, size * 0.015, 0] }) });
-  return (
-    <Animated.View style={{ width: size, height: size, transform: [...tf, { translateY: size * 0.42 }, { scaleX: sx }, { scaleY: sy }, { translateY: -size * 0.42 }] }}>
-      <CharArt kind={kind} color={color} size={size} mood={mood} blink={blink} />
+  if (m === 'perigo') tf.push({ translateX: act.interpolate({ inputRange: [0, 0.25, 0.75, 1], outputRange: [0, -size * 0.015, size * 0.015, 0] }) });
+  const qx = squash.interpolate({ inputRange: [0, 0.3, 0.6, 1], outputRange: [1, 1.15, 0.94, 1] });
+  const qy = squash.interpolate({ inputRange: [0, 0.3, 0.6, 1], outputRange: [1, 0.85, 1.07, 1] });
+  const art = (
+    <Animated.View style={{ width: size, height: size, transform: [...tf, { translateY: size * 0.42 }, { scaleX: Animated.multiply(sx, qx) }, { scaleY: Animated.multiply(sy, qy) }, { translateY: -size * 0.42 }] }}>
+      <CharArt kind={kind} color={color} size={size} mood={m} blink={blink && !tick} look={look} phase={phase} />
     </Animated.View>
   );
+  return tickle ? <Pressable accessibilityLabel="Fazer cócegas" onPress={onTickle}>{art}</Pressable> : art;
 });
-

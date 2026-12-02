@@ -20,7 +20,7 @@ function tone(f: number, dur: number, at = 0, type: OscillatorType = 'sine', vol
   o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + dur + 0.02);
 }
 
-export type Sfx = 'move' | 'capture' | 'star' | 'ok' | 'bad' | 'win' | 'promo' | 'fall' | 'warp' | 'slide';
+export type Sfx = 'move' | 'capture' | 'star' | 'ok' | 'bad' | 'win' | 'promo' | 'fall' | 'warp' | 'slide' | 'giggle' | 'pop';
 /** Vibração curta para cada evento (Android e app de loja; o Safari do iPhone não vibra). */
 const BUZZ: Partial<Record<Sfx, number | number[]>> = { capture: 30, star: 15, bad: [12, 60, 12], win: [40, 60, 40, 60, 120], promo: [30, 40, 30], fall: [20, 40, 60], warp: 25 };
 function buzz(kind: Sfx) {
@@ -38,6 +38,8 @@ export function sfx(kind: Sfx) {
     else if (kind === 'ok') { tone(660, 0.1, 0, 'triangle', 0.1); tone(880, 0.16, 0.08, 'triangle', 0.1); }
     else if (kind === 'bad') tone(220, 0.22, 0, 'sine', 0.1, 170);
     else if (kind === 'promo') [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.14, i * 0.07, 'triangle', 0.1));
+    else if (kind === 'giggle') [880, 1046, 932, 1175, 988].forEach((f, i) => tone(f, 0.07, i * 0.075, 'sine', 0.09, f * 1.12));
+    else if (kind === 'pop') tone(420, 0.09, 0, 'sine', 0.12, 900);
     else if (kind === 'fall') tone(700, 0.55, 0, 'sine', 0.11, 110);
     else if (kind === 'warp') { tone(300, 0.25, 0, 'sine', 0.09, 1200); tone(1200, 0.2, 0.2, 'sine', 0.07, 600); }
     else if (kind === 'slide') tone(1500, 0.25, 0, 'triangle', 0.05, 900);

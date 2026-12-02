@@ -7,7 +7,10 @@ import { BELTS, Level, MAX_STARS, World, WORLDS } from './data';
 import { CollectGame, EscapeGame, FriendlyGame, MateGame, MoveGame, QuizGame, RaceGame } from './Levels';
 import { currentBelt, Kid, today, totalStars, unlocked, useKids, worldDone, worldStars } from './profiles';
 import { setSfx, sfx } from './sfx';
-import { BeltIcon, Bubble, K, KBtn, KF, KidPiece, speak, Star } from './ui';
+import { XLogo } from './Logo';
+import { TrailMap } from './Map';
+import { Scene } from './Scene';
+import { BeltIcon, Bubble, K, KBtn, KCard, KF, KidPiece, speak, Star } from './ui';
 
 type View_ = { k: 'map' } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string }
   | { k: 'album' } | { k: 'cert'; belt: string } | { k: 'rest' };
@@ -36,6 +39,22 @@ function Pop({ children, delay = 0 }: { children: React.ReactNode; delay?: numbe
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(v, { toValue: 1, duration: 420, delay, easing: Easing.out(Easing.back(2)), useNativeDriver: false }).start(); }, []);
   return <Animated.View style={{ opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }}>{children}</Animated.View>;
+}
+
+/** Chuva de confete na vitória. */
+function Confetti() {
+  const { width, height } = useWindowDimensions();
+  const bits = useMemo(() => Array.from({ length: 36 }, (_, i) => ({ x: Math.random() * width, d: 1600 + Math.random() * 1400, delay: Math.random() * 500, c: [K.yellow, K.bad, K.ok, K.sky, K.uva, '#ff9a3d'][i % 6], r: Math.random() * 720 - 360, w: 8 + Math.random() * 8, drift: Math.random() * 80 - 40 })), [width]);
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 50 }}>
+      {bits.map((b, i) => <Bit key={i} b={b} h={height} />)}
+    </View>
+  );
+}
+function Bit({ b, h }: { b: { x: number; d: number; delay: number; c: string; r: number; w: number; drift: number }; h: number }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(v, { toValue: 1, duration: b.d, delay: b.delay, easing: Easing.in(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start(); }, []);
+  return <Animated.View style={{ position: 'absolute', left: b.x, top: -20, width: b.w, height: b.w * 1.4, borderRadius: 3, backgroundColor: b.c, borderWidth: 1.5, borderColor: K.ink, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, h + 40] }) }, { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, b.drift] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${b.r}deg`] }) }] }} />;
 }
 
 export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () => void }) {
@@ -84,22 +103,22 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   const top = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 }}>
       {v.k !== 'map' ? (
-        <Pressable accessibilityLabel="Voltar" onPress={() => setV(v.k === 'level' ? { k: 'world', w: v.w, step: 99 } : v.k === 'cert' ? { k: 'album' } : { k: 'map' })} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: K.card, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityLabel="Voltar" onPress={() => { sfx('pop'); setV(v.k === 'level' ? { k: 'world', w: v.w, step: 99 } : v.k === 'cert' ? { k: 'album' } : { k: 'map' }); }} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: K.card, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}>
           <Svg width={14} height={22} viewBox="0 0 12 20"><Path d="M10 2L2 10l8 8" stroke={K.ink} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
         </Pressable>
       ) : (
-        <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: K.yellow, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={kid.avatar} size={38} /></View>
+        <View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: K.yellow, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={kid.avatar} size={40} tickle /></View>
       )}
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }} numberOfLines={1}>{v.k === 'map' ? `Oi, ${kid.name}!` : v.k === 'album' ? 'Meu álbum' : v.k === 'cert' ? 'Certificado' : ''}</Text>
-        {v.k === 'map' && belt ? <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.mute }}>{belt.name}</Text> : null}
+        {v.k === 'map' && belt ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{belt.name}</Text> : null}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 11, paddingVertical: 6 }}>
         <Star size={20} /><Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }}>{totalStars(kid)}</Text>
       </View>
       {v.k === 'map' ? (
-        <Pressable accessibilityLabel="Sair do modo Kids" onPress={() => setGate('exit')} style={{ paddingHorizontal: 12, height: 40, borderRadius: 20, backgroundColor: K.card, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.mute }}>Sair</Text>
+        <Pressable accessibilityLabel="Sair do modo Kids" onPress={() => setGate('exit')} style={{ paddingHorizontal: 12, height: 42, borderRadius: 21, backgroundColor: K.card, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>Sair</Text>
         </Pressable>
       ) : null}
     </View>
@@ -107,30 +126,15 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
 
   let body: React.ReactNode = null;
   if (v.k === 'map') {
+    const mw = Math.min(W - 32, 528);
     body = (
-      <View style={{ gap: 14 }}>
-        <Text style={{ fontFamily: KF.med, fontSize: 17, color: K.mute }}>Escolha um mundo. Cada mundo ensina uma peça!</Text>
-        {WORLDS.map((w, i) => {
-          const open = unlocked(kid, i); const done = worldDone(kid, w.id); const st = worldStars(kid, w.id);
-          return (
-            <Pop key={w.id} delay={i * 60}>
-              <Pressable disabled={!open} onPress={() => { const seen = kid.seen.includes(w.id); setV({ k: 'world', w: w.id, step: seen ? 99 : 0 }); if (!seen) say(w.intro[0]); }}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 24, backgroundColor: open ? K.card : '#dfeee4', borderBottomWidth: pressed ? 1 : 5, borderColor: open ? w.color : '#cfe0d5', marginLeft: i % 2 ? 28 : 0, marginRight: i % 2 ? 0 : 28, opacity: open ? 1 : 0.7 })}>
-                <View style={{ width: 66, height: 66, borderRadius: 33, backgroundColor: open ? w.color : '#c9d9ce', alignItems: 'center', justifyContent: 'center' }}>
-                  {open ? <KidPiece kind={w.hero} size={54} /> : <Svg width={28} height={28} viewBox="0 0 24 24"><Path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z" stroke="#6f8a79" strokeWidth={2.2} fill="none" strokeLinejoin="round" /></Svg>}
-                </View>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={{ fontFamily: KF.title, fontSize: 19, color: K.ink }}>{w.name}</Text>
-                  <View style={{ flexDirection: 'row', gap: 2, alignItems: 'center' }}>
-                    {Array.from({ length: w.levels.length * 3 }, (_, k) => <Star key={k} size={15} on={k < st} />)}
-                  </View>
-                  {w.belt ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><BeltIcon color={w.belt.color} size={26} /><Text style={{ fontFamily: KF.med, fontSize: 13, color: K.mute }}>{done ? 'Conquistada!' : `Vale a ${w.belt.name.toLowerCase()}`}</Text></View> : null}
-                </View>
-              </Pressable>
-            </Pop>
-          );
-        })}
-        <KBtn kind="white" title="Meu álbum de figurinhas" onPress={() => setV({ k: 'album' })} />
+      <View style={{ gap: 8, alignItems: 'center' }}>
+        <XLogo height={Math.min(64, mw / 6.4)} />
+        <View style={{ backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 16, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 14, paddingVertical: 6, marginBottom: 6 }}>
+          <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink, textAlign: 'center' }}>Siga a trilha: cada mundo ensina uma peça!</Text>
+        </View>
+        <TrailMap kid={kid} width={mw} onOpen={(w) => { const seen = kid.seen.includes(w.id); setV({ k: 'world', w: w.id, step: seen ? 99 : 0 }); if (!seen) say(w.intro[0]); }} />
+        <KBtn kind="white" title="Meu álbum de figurinhas" onPress={() => setV({ k: 'album' })} style={{ alignSelf: 'stretch' }} />
       </View>
     );
   } else if (v.k === 'world') {
@@ -138,8 +142,9 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     if (v.step < w.intro.length) {
       body = (
         <View style={{ gap: 20, paddingTop: 10 }}>
-          <Text style={{ fontFamily: KF.title, fontSize: 30, color: K.ink, textAlign: 'center' }}>{w.name}</Text>
-          <Pop><View style={{ alignSelf: 'center', width: 150, height: 150, borderRadius: 75, backgroundColor: w.color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={w.hero} size={124} /></View></Pop>
+          <Text style={{ fontFamily: KF.title, fontSize: 32, color: K.ink, textAlign: 'center' }}>{w.name}</Text>
+          <Pop><View style={{ alignSelf: 'center', width: 176, height: 176, borderRadius: 88, backgroundColor: w.color, borderWidth: 5, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={w.hero} size={150} mood="animado" tickle /></View></Pop>
+          {w.char.includes(',') ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink, textAlign: 'center', marginTop: -10 }}>Toque {/, a /.test(w.char) ? 'na' : 'no'} {w.char.split(',')[0]} para fazer cócegas!</Text> : null}
           <Bubble kind={w.hero} color={w.color} text={w.intro[v.step]} onSpeak={() => speak(w.intro[v.step])} />
           <KBtn title={v.step + 1 < w.intro.length ? 'Próximo' : 'Vamos jogar!'} onPress={() => {
             const n = v.step + 1;
@@ -152,16 +157,18 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       body = (
         <View style={{ gap: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 70, height: 70, borderRadius: 35, backgroundColor: w.color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={w.hero} size={58} /></View>
-            <View style={{ flex: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 26, color: K.ink }}>{w.name}</Text><Text style={{ fontFamily: KF.med, fontSize: 15, color: K.mute }}>{w.char}</Text></View>
+            <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: w.color, borderWidth: 4, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={w.hero} size={70} mood="animado" tickle /></View>
+            <View style={{ flex: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 27, color: K.ink }}>{w.name}</Text><Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>{w.char}</Text></View>
           </View>
           {w.levels.map((l, i) => {
             const prevOk = i === 0 || (kid.stars[w.levels[i - 1].id] ?? 0) > 0; const st = kid.stars[l.id] ?? 0;
             return (
-              <Pressable key={l.id} disabled={!prevOk} onPress={() => { setV({ k: 'level', w: w.id, l: l.id, run: Date.now() }); say(l.say); }}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22, backgroundColor: prevOk ? K.card : '#dfeee4', borderBottomWidth: pressed ? 1 : 5, borderColor: prevOk ? w.color : '#cfe0d5' })}>
-                <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: prevOk ? w.color : '#c9d9ce', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: KF.title, fontSize: 21, color: '#fff' }}>{i + 1}</Text></View>
-                <View style={{ flex: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 19, color: K.ink }}>{l.name}{l.bonus ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.uva }}>  bônus</Text> : null}</Text><View style={{ flexDirection: 'row', gap: 3, marginTop: 4 }}>{[0, 1, 2].map(k => <Star key={k} size={18} on={k < st} />)}</View></View>
+              <Pressable key={l.id} disabled={!prevOk} onPress={() => { sfx('pop'); setV({ k: 'level', w: w.id, l: l.id, run: Date.now() }); say(l.say); }}
+                style={({ pressed }) => ({ borderRadius: 24, backgroundColor: K.ink, paddingBottom: pressed ? 1 : 6, marginTop: pressed ? 5 : 0, opacity: prevOk ? 1 : 0.6 })}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 22, borderWidth: 3, borderColor: K.ink, backgroundColor: prevOk ? K.card : '#e8eef5' }}>
+                <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: prevOk ? w.color : '#c9d6e3', borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink }}>{i + 1}</Text></View>
+                <View style={{ flex: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 19, color: K.ink }}>{l.name}{l.bonus ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.uva }}>  bônus</Text> : null}</Text><View style={{ flexDirection: 'row', gap: 3, marginTop: 4 }}>{[0, 1, 2].map(k => <Star key={k} size={20} on={k < st} />)}</View></View>
+                </View>
               </Pressable>
             );
           })}
@@ -181,10 +188,10 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       : <MateGame level={l} px={Math.min(px, 380)} onDone={done} />;
     body = (
       <View style={{ gap: 14 }}>
-        <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, textAlign: 'center' }}>{l.name}</Text>
+        <Text style={{ fontFamily: KF.title, fontSize: 26, color: K.ink, textAlign: 'center' }}>{l.name}</Text>
         <Bubble kind={w.hero} color={w.color} text={l.say} onSpeak={() => speak(`${l.say} ${l.tip}`)} />
         <View key={v.run}>{game}</View>
-        <Text style={{ fontFamily: KF.med, fontSize: 15, color: K.mute, textAlign: 'center' }}>Dica: {l.tip}</Text>
+        <KCard style={{ paddingVertical: 10, backgroundColor: '#fffbea' }}><Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink, textAlign: 'center' }}>Dica: {l.tip}</Text></KCard>
       </View>
     );
   } else if (v.k === 'result') {
@@ -193,9 +200,16 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     const bt = v.belt ? BELTS.find(b => b.name === v.belt) : null;
     body = (
       <View style={{ gap: 18, alignItems: 'stretch', paddingTop: 10 }}>
-        <Text style={{ fontFamily: KF.title, fontSize: 34, color: K.ink, textAlign: 'center' }}>{v.stars === 3 ? 'Incrível!' : v.stars === 2 ? 'Muito bem!' : 'Conseguiu!'}</Text>
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10 }}>{[0, 1, 2].map(k => <Pop key={k} delay={200 + k * 220}><Star size={72} on={k < v.stars} /></Pop>)}</View>
-        {v.stars < 3 ? <Text style={{ fontFamily: KF.med, fontSize: 16, color: K.mute, textAlign: 'center' }}>Jogue de novo para tentar as 3 estrelas!</Text> : null}
+        <Text style={{ fontFamily: KF.title, fontSize: 38, color: K.ink, textAlign: 'center' }}>{v.stars === 3 ? 'Incrível!' : v.stars === 2 ? 'Muito bem!' : 'Conseguiu!'}</Text>
+        <View style={{ alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+            <KidPiece kind={w.hero} size={130} mood="vitoria" tickle />
+            <View style={{ marginLeft: -20 }}><KidPiece kind={kid.avatar} size={90} mood="vitoria" /></View>
+          </View>
+          <View style={{ width: 230, height: 22, borderRadius: 12, backgroundColor: '#5cb86a', borderWidth: 3, borderColor: K.ink, marginTop: -12 }} />
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10 }}>{[0, 1, 2].map(k => <Pop key={k} delay={300 + k * 260}><Star size={64} on={k < v.stars} /></Pop>)}</View>
+        {v.stars < 3 ? <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink, textAlign: 'center' }}>Jogue de novo para tentar as 3 estrelas!</Text> : null}
         {bt ? (
           <Pop delay={900}><View style={{ backgroundColor: K.card, borderRadius: 24, padding: 18, alignItems: 'center', gap: 10, borderWidth: 3, borderColor: K.yellow }}>
             <BeltIcon color={bt.color} size={90} />
@@ -218,25 +232,25 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   } else if (v.k === 'album') {
     body = (
       <View style={{ gap: 14 }}>
-        <Text style={{ fontFamily: KF.med, fontSize: 17, color: K.mute }}>Termine um mundo para ganhar a figurinha. Você tem {totalStars(kid)} de {MAX_STARS} estrelas.</Text>
+        <Text style={{ fontFamily: KF.semi, fontSize: 17, color: K.ink }}>Termine um mundo para ganhar a figurinha. Você tem {totalStars(kid)} de {MAX_STARS} estrelas.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           {WORLDS.map(w => {
             const got = worldDone(kid, w.id);
             return (
-              <View key={w.id} style={{ flexBasis: '46%', flexGrow: 1, backgroundColor: K.card, borderRadius: 20, padding: 14, alignItems: 'center', gap: 8, borderWidth: 3, borderColor: got ? w.color : K.line }}>
-                <View style={{ width: 86, height: 86, borderRadius: 43, backgroundColor: got ? w.color : '#e3ece6', alignItems: 'center', justifyContent: 'center' }}>
-                  {got ? <KidPiece kind={w.hero} size={72} /> : <Text style={{ fontFamily: KF.title, fontSize: 34, color: '#b8c9be' }}>?</Text>}
+              <View key={w.id} style={{ flexBasis: '46%', flexGrow: 1, backgroundColor: K.card, borderRadius: 20, padding: 14, alignItems: 'center', gap: 8, borderWidth: 3, borderColor: K.ink, transform: [{ rotate: `${(w.id.length % 3) - 1}deg` }] }}>
+                <View style={{ width: 90, height: 90, borderRadius: 45, backgroundColor: got ? w.color : '#e8eef5', borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}>
+                  {got ? <KidPiece kind={w.hero} size={76} tickle /> : <Text style={{ fontFamily: KF.title, fontSize: 34, color: '#9fb0c4' }}>?</Text>}
                 </View>
                 <Text style={{ fontFamily: KF.semi, fontSize: 15, color: got ? K.ink : K.mute, textAlign: 'center' }}>{got ? w.sticker : w.name}</Text>
               </View>
             );
           })}
         </View>
-        <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, marginTop: 6 }}>Minhas faixas</Text>
+        <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, marginTop: 6 }}>Minhas faixas</Text>
         {BELTS.map(b => {
           const got = kid.belts.find(x => x.name === b.name);
           return (
-            <Pressable key={b.name} disabled={!got} onPress={() => setV({ k: 'cert', belt: b.name })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: K.card, borderRadius: 18, padding: 12, opacity: got ? 1 : 0.55 }}>
+            <Pressable key={b.name} disabled={!got} onPress={() => setV({ k: 'cert', belt: b.name })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: K.card, borderRadius: 18, borderWidth: 3, borderColor: K.ink, padding: 12, opacity: got ? 1 : 0.6 }}>
               <BeltIcon color={b.color} size={50} />
               <View style={{ flex: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>{b.name}</Text><Text style={{ fontFamily: KF.med, fontSize: 14, color: K.mute }}>{got ? 'Toque para ver o certificado' : 'Ainda não'}</Text></View>
             </Pressable>
@@ -251,7 +265,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       <View style={{ gap: 16 }}>
         <View style={{ backgroundColor: '#fffdf6', borderRadius: 20, padding: 10, borderWidth: 4, borderColor: K.yellow }}>
           <View style={{ borderWidth: 2, borderColor: K.yellowEdge, borderRadius: 14, padding: 22, alignItems: 'center', gap: 12 }}>
-            <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, letterSpacing: 1 }}>rcpolgar Kids</Text>
+            <XLogo height={40} animate={false} />
             <Text style={{ fontFamily: KF.title, fontSize: 34, color: K.ink }}>Certificado</Text>
             <Text style={{ fontFamily: KF.med, fontSize: 17, color: K.mute }}>Este certificado é de</Text>
             <Text style={{ fontFamily: KF.title, fontSize: 32, color: K.ink, textAlign: 'center' }}>{kid.name}</Text>
@@ -267,9 +281,9 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   } else if (v.k === 'rest') {
     body = (
       <View style={{ gap: 18, alignItems: 'center', paddingTop: 30 }}>
-        <View style={{ width: 160, height: 160, borderRadius: 80, backgroundColor: '#ff9a3d', alignItems: 'center', justifyContent: 'center' }}><KidPiece kind="n" size={130} happy={false} /></View>
+        <View style={{ width: 170, height: 170, borderRadius: 85, backgroundColor: '#ff9a3d', borderWidth: 5, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind="n" size={140} mood="tonto" /></View>
         <Text style={{ fontFamily: KF.title, fontSize: 28, color: K.ink, textAlign: 'center' }}>O Caco cansou!</Text>
-        <Text style={{ fontFamily: KF.med, fontSize: 18, color: K.mute, textAlign: 'center' }}>Vocês jogaram {REST_AFTER} minutos. Hora de descansar os olhos e brincar um pouco longe da tela. Amanhã tem mais!</Text>
+        <Text style={{ fontFamily: KF.semi, fontSize: 18, color: K.ink, textAlign: 'center' }}>Vocês jogaram {REST_AFTER} minutos. Hora de descansar os olhos e brincar um pouco longe da tela. Amanhã tem mais!</Text>
         <KBtn title="Tchau por hoje!" onPress={onExit} style={{ alignSelf: 'stretch' }} />
         <KBtn kind="white" title="Um adulto deixou continuar" onPress={() => setGate('more')} style={{ alignSelf: 'stretch' }} />
       </View>
@@ -278,9 +292,11 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
 
   return (
     <View style={{ flex: 1, backgroundColor: K.bg }}>
-      <View style={{ height: ins.top, backgroundColor: K.bg }} />
+      <Scene tint={v.k === 'world' || v.k === 'level' || v.k === 'result' ? world(v.w).color : '#9fd4a6'}  />
+      <View style={{ height: ins.top }} />
       {top}
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: ins.bottom + 32, width: '100%', maxWidth: 560, alignSelf: 'center' }}>{body}</ScrollView>
+      {v.k === 'result' ? <Confetti key={v.l + v.stars} /> : null}
       {gate ? <ParentGate onCancel={() => setGate(null)} onPass={() => { const g = gate; setGate(null); if (g === 'exit') onExit(); else setV({ k: 'map' }); }} /> : null}
     </View>
   );

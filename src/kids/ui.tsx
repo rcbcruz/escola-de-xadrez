@@ -4,6 +4,7 @@ import { Captured, Slide, StarPop } from '../components/Fx';
 import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { Character, Mood } from './Character';
+import { sfx } from './sfx';
 import { Kind, xy } from './engine';
 
 export const K = {
@@ -16,8 +17,8 @@ export const KF = { title: 'Fredoka_700Bold', semi: 'Fredoka_600SemiBold', med: 
 const ND = Platform.OS !== 'web';
 
 /** Personagem do Kids (Pepe, Teca, Bia, Caco, Rita, Beto; pretos = Uvinhas). Vivo: respira, pisca e reage ao humor. */
-export const KidPiece = memo(function KidPiece({ kind, color = 'w', size, happy = true, mood, still }: { kind: Kind; color?: 'w' | 'b'; size: number; happy?: boolean; mood?: Mood; still?: boolean }) {
-  return <Character kind={kind} color={color} size={size} mood={mood ?? (happy ? 'feliz' : 'ops')} still={still} />;
+export const KidPiece = memo(function KidPiece({ kind, color = 'w', size, happy = true, mood, still, tickle }: { kind: Kind; color?: 'w' | 'b'; size: number; happy?: boolean; mood?: Mood; still?: boolean; tickle?: boolean }) {
+  return <Character kind={kind} color={color} size={size} mood={mood ?? (happy ? 'feliz' : 'ops')} still={still} tickle={tickle} />;
 });
 
 export const Star = ({ size, on = true }: { size: number; on?: boolean }) => (
@@ -158,28 +159,30 @@ export function speak(text: string) {
 }
 export const canSpeak = () => Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window;
 
+/** Botão de brinquedo: cor viva, contorno de tinta e "degrau" embaixo que afunda ao tocar. */
 export function KBtn({ title, onPress, kind = 'yellow', small, style }: { title: string; onPress: () => void; kind?: 'yellow' | 'white' | 'green'; small?: boolean; style?: any }) {
   const bg = kind === 'yellow' ? K.yellow : kind === 'green' ? K.ok : K.card;
-  const edge = kind === 'yellow' ? K.yellowEdge : kind === 'green' ? '#228a54' : K.line;
   const fg = kind === 'green' ? '#fff' : K.ink;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [{ backgroundColor: bg, borderRadius: 18, borderBottomWidth: pressed ? 2 : 5, borderColor: edge, borderWidth: kind === 'white' ? 2 : 0, paddingVertical: small ? 10 : 15, paddingHorizontal: 20, alignItems: 'center', marginTop: pressed ? 3 : 0 }, style]}>
-      <Text style={{ fontFamily: KF.semi, fontSize: small ? 16 : 19, color: fg }}>{title}</Text>
+    <Pressable onPress={() => { sfx('pop'); onPress(); }} accessibilityRole="button" style={({ pressed }) => [{ borderRadius: 20, backgroundColor: K.ink, paddingBottom: pressed ? 1 : 5, marginTop: pressed ? 4 : 0 }, style]}>
+      <View style={{ backgroundColor: bg, borderRadius: 18, borderWidth: 3, borderColor: K.ink, paddingVertical: small ? 9 : 14, paddingHorizontal: 20, alignItems: 'center' }}>
+        <Text style={{ fontFamily: KF.title, fontSize: small ? 17 : 20, color: fg }}>{title}</Text>
+      </View>
     </Pressable>
   );
 }
 
-/** Balão de fala do personagem, com botão de ouvir. */
+/** Balão de fala do personagem, com botão de ouvir. Tocar no personagem faz cócegas. */
 export function Bubble({ kind, color, text, onSpeak }: { kind: Kind; color: string; text: string; onSpeak?: () => void }) {
   const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => { v.setValue(0); Animated.timing(v, { toValue: 1, duration: 280, easing: Easing.out(Easing.back(1.6)), useNativeDriver: false }).start(); }, [text]);
+  useEffect(() => { v.setValue(0); Animated.timing(v, { toValue: 1, duration: 300, easing: Easing.out(Easing.back(1.8)), useNativeDriver: false }).start(); }, [text]);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
-      <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={kind} size={52} /></View>
-      <Animated.View style={{ flex: 1, backgroundColor: K.card, borderRadius: 20, borderBottomLeftRadius: 4, padding: 14, gap: 6, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }}>
-        <Text style={{ fontFamily: KF.med, fontSize: 18, lineHeight: 24, color: K.ink }}>{text}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+      <View style={{ width: 70, height: 70, borderRadius: 35, backgroundColor: color, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={kind} size={58} mood="animado" tickle /></View>
+      <Animated.View style={{ flex: 1, backgroundColor: K.card, borderRadius: 20, borderBottomLeftRadius: 6, borderWidth: 3, borderColor: K.ink, padding: 13, gap: 6, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }}>
+        <Text style={{ fontFamily: KF.semi, fontSize: 18, lineHeight: 24, color: K.ink }}>{text}</Text>
         {onSpeak && canSpeak() ? (
-          <Pressable onPress={onSpeak} hitSlop={8} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.bg, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 }}>
+          <Pressable onPress={onSpeak} hitSlop={8} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#e3f4ff', borderRadius: 12, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 10, paddingVertical: 4 }}>
             <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M4 9v6h4l5 4V5L8 9z" fill={K.ink} /><Path d="M16 8.5c1.5 1.8 1.5 5.2 0 7M18.5 6c3 3.3 3 8.7 0 12" stroke={K.ink} strokeWidth={1.8} fill="none" strokeLinecap="round" /></Svg>
             <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>Ouvir</Text>
           </Pressable>
@@ -188,6 +191,11 @@ export function Bubble({ kind, color, text, onSpeak }: { kind: Kind; color: stri
     </View>
   );
 }
+
+/** Cartão de brinquedo (fundo branco, contorno de tinta). */
+export const KCard = ({ children, style }: { children: React.ReactNode; style?: any }) => (
+  <View style={[{ backgroundColor: K.card, borderRadius: 22, borderWidth: 3, borderColor: K.ink, padding: 14 }, style]}>{children}</View>
+);
 
 export const BeltIcon = ({ color, size = 40 }: { color: string; size?: number }) => (
   <Svg width={size} height={size * 0.6} viewBox="0 0 50 30"><Rect x={1} y={9} width={48} height={10} rx={3} fill={color} stroke="#26324d" strokeWidth={1.5} /><Path d="M20 19l-5 10M30 19l5 10" stroke="#26324d" strokeWidth={6} strokeLinecap="round" /><Path d="M20 19l-5 10M30 19l5 10" stroke={color} strokeWidth={3.5} strokeLinecap="round" /><Rect x={19} y={7} width={12} height={14} rx={3} fill={color} stroke="#26324d" strokeWidth={1.5} /></Svg>
