@@ -15,6 +15,7 @@ import Drawer from './src/components/Drawer';
 import { Lockup } from './src/components/Logo';
 import WelcomeScreen from './src/screens/WelcomeScreen';
 import ChooserScreen from './src/screens/ChooserScreen';
+import { KIDS_ONLY } from './src/kidsOnly';
 import ParentsScreen from './src/screens/ParentsScreen';
 import DrillScreen from './src/screens/DrillScreen';
 import KidsApp from './src/kids/KidsApp';
@@ -51,7 +52,7 @@ function Shell() {
   const { ready, settings, getJSON } = useStore();
   const [menu, setMenu] = useState(false);
   // Quem está usando: a tela de escolha (ao abrir o app), o adulto ou uma criança (modo Kids).
-  const [mode, setMode] = useState<'choose' | 'adult' | { kid: string }>('choose');
+  const [mode, setMode] = useState<'choose' | 'adult' | 'parents' | { kid: string }>('choose');
   const profile = ready ? getJSON<{ name: string } | null>('profile', null) : null;
   // Tira a tela de abertura animada (index.html) quando o app está pronto.
   useEffect(() => { if (ready && Platform.OS === 'web') (window as any).__hideSplash?.(); }, [ready]);
@@ -110,8 +111,10 @@ function Shell() {
         <NavCtx.Provider value={nav}>
           <View style={{ flex: 1, backgroundColor: theme.bg }}>
             {mode === 'choose'
-              ? <ChooserScreen onAdult={() => { setStack([]); setMode('adult'); }} onKid={id => setMode({ kid: id })} onParents={() => { setStack([{ name: 'parents' }]); setMode('adult'); }} />
-              : <KidsApp kidId={mode.kid} onExit={() => setMode('choose')} />}
+              ? <ChooserScreen onAdult={() => { setStack([]); setMode('adult'); }} onKid={id => setMode({ kid: id })} onParents={() => { if (KIDS_ONLY) setMode('parents'); else { setStack([{ name: 'parents' }]); setMode('adult'); } }} />
+              : mode === 'parents'
+                ? <NavCtx.Provider value={{ ...nav, pop: () => setMode('choose') }}><ParentsScreen /></NavCtx.Provider>
+                : <KidsApp kidId={mode.kid} onExit={() => setMode('choose')} />}
           </View>
           <EngineHost />
         </NavCtx.Provider>

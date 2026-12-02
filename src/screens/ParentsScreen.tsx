@@ -15,7 +15,7 @@ export default function ParentsScreen() {
   return (
     <Screen>
       <Header title="Área dos pais" onBack={nav.pop} />
-      <T muted>O progresso de cada criança no rcpolgar Kids. Os perfis guardam só o primeiro nome e ficam neste aparelho.</T>
+      <T muted>O progresso de cada criança no Xequinho. Os perfis guardam só o primeiro nome e ficam neste aparelho.</T>
       {!kids.length ? <Card><T>Nenhuma criança ainda. Na tela "Quem vai jogar?", toque em Modo Kids para criar um perfil.</T></Card> : null}
       {kids.map(k => {
         const a = AVATARS.find(x => x.kind === k.avatar)!;

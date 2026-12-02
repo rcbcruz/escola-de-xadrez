@@ -1,7 +1,7 @@
 // Transforma a versão web num app instalável que funciona sem internet:
 // metadados da Tela de Início, manifest, e um service worker que guarda o app e o Stockfish no aparelho.
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const BASE = '/escola-de-xadrez/';
@@ -82,6 +82,57 @@ const splash = `
 html = html.replace('</body>', splash);
 writeFileSync(file, html);
 
+// Xequinho separado: /xequinho/ abre só a parte infantil, com nome, cores, ícone e abertura próprios.
+const letters = [['X', '#ff6b6b'], ['e', '#ffc93c'], ['q', '#5cb86a'], ['u', '#7cc8ff'], ['i', '#9b7fe0'], ['n', '#ff9a3d'], ['h', '#ff6b8a'], ['o', '#ffc93c']]
+  .map(([c, col], i) => `<span style="color:${col};animation-delay:${i * 0.09}s">${c}</span>`).join('');
+const kidsSplash = `
+    <div id="splash" aria-label="Carregando o Xequinho">
+      <div class="xq-star">★</div>
+      <div class="xq-word">${letters}</div>
+      <div class="xq-sub">acordando as peças…</div>
+    </div>
+    <style>
+      #splash{position:fixed;inset:0;z-index:9999;background:linear-gradient(#7cc8ff,#bfe6ff);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .4s ease, transform .4s ease;font-family:Fredoka,'Arial Rounded MT Bold',system-ui,sans-serif}
+      #splash.out{opacity:0;transform:scale(1.04);pointer-events:none}
+      .xq-star{font-size:64px;color:#ffc93c;-webkit-text-stroke:3px #26324d;animation:xq-spin 2.4s ease-in-out infinite}
+      .xq-word{font-size:52px;font-weight:800;letter-spacing:1px;-webkit-text-stroke:3px #26324d;paint-order:stroke fill}
+      .xq-word span{display:inline-block;animation:xq-hop 1.6s ease-in-out infinite}
+      .xq-sub{color:#26324d;font-size:16px;font-weight:600}
+      @keyframes xq-hop{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-12px)}}
+      @keyframes xq-spin{0%,100%{transform:rotate(-12deg) scale(1)}50%{transform:rotate(12deg) scale(1.12)}}
+      @media (prefers-reduced-motion: reduce){.xq-word span,.xq-star{animation:none}}
+    </style>
+    <script>`;
+let kids = html
+  .replace('<head>', '<head>\n    <script>window.__XEQUINHO__ = true;</script>')
+  .replace(/<title>[^<]*<\/title>/, '<title>Xequinho</title>')
+  .replace('content="rcpolgar"', 'content="Xequinho"')
+  .replace('<meta name="theme-color" content="#0e1f18" />', '<meta name="theme-color" content="#7cc8ff" />')
+  .replace(`${BASE}apple-touch-icon.png`, `${BASE}xequinho-touch.png`)
+  .replace(`${BASE}manifest.webmanifest`, `${BASE}xequinho.webmanifest`)
+  .replace('html,body{background:#0e1f18;', 'html,body{background:#7cc8ff;');
+kids = kids.slice(0, kids.indexOf('<div id="splash"')) + kidsSplash.trimStart() + kids.slice(kids.indexOf('<script>', kids.indexOf('<div id="splash"')) + '<script>'.length);
+mkdirSync(join(DIST, 'xequinho'), { recursive: true });
+writeFileSync(join(DIST, 'xequinho', 'index.html'), kids);
+writeFileSync(join(DIST, 'xequinho.webmanifest'), JSON.stringify({
+  id: BASE + 'xequinho/',
+  name: 'Xequinho',
+  short_name: 'Xequinho',
+  description: 'Xadrez para crianças: uma aventura num reino mágico, uma peça de cada vez.',
+  lang: 'pt-BR',
+  start_url: BASE + 'xequinho/',
+  scope: BASE + 'xequinho/',
+  display: 'standalone',
+  orientation: 'portrait',
+  background_color: '#7cc8ff',
+  theme_color: '#7cc8ff',
+  icons: [
+    { src: `${BASE}xequinho-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },
+    { src: `${BASE}xequinho-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },
+    { src: `${BASE}xequinho-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
+}, null, 2));
+
 writeFileSync(join(DIST, 'manifest.webmanifest'), JSON.stringify({
   id: BASE,
   name: 'rcpolgar xadrez',
@@ -127,7 +178,8 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin || !url.pathname.startsWith(BASE)) return; // chess.com, Lichess etc. vão direto à internet
   if (req.mode === 'navigate') {
     // Página: tenta a versão nova; sem internet, usa a guardada.
-    e.respondWith(fetch(req).catch(() => caches.match(BASE)));
+    const home = url.pathname.startsWith(BASE + 'xequinho') ? BASE + 'xequinho/' : BASE;
+    e.respondWith(fetch(req).catch(() => caches.match(home)));
     return;
   }
   e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {

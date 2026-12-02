@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mark } from '../components/Logo';
 import { AVATARS } from '../kids/data';
 import { XLogo } from '../kids/Logo';
+import { KIDS_ONLY } from '../kidsOnly';
 import { Scene } from '../kids/Scene';
 import { ParentGate } from '../kids/KidsApp';
 import { totalStars, useKids } from '../kids/profiles';
@@ -63,8 +64,15 @@ export default function ChooserScreen({ onAdult, onKid, onParents }: { onAdult: 
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
+    <View style={{ flex: 1, backgroundColor: KIDS_ONLY ? K.bg : t.bg }}>
+      {KIDS_ONLY ? <Scene /> : null}
       <ScrollView contentContainerStyle={{ padding: 22, paddingTop: ins.top + 30, paddingBottom: ins.bottom + 30, gap: 14, width: '100%', maxWidth: 480, alignSelf: 'center', flexGrow: 1, justifyContent: 'center' }}>
+        {KIDS_ONLY ? (
+          <View style={{ alignItems: 'center', gap: 10, marginBottom: 6 }}>
+            <XLogo height={60} />
+            <Text style={{ fontFamily: KF.title, fontSize: 30, color: K.ink }}>Quem vai jogar?</Text>
+          </View>
+        ) : <>
         <Mark size={56} />
         <Text style={{ fontFamily: F.display, fontSize: 34, lineHeight: 40, color: t.ink }}>Quem vai jogar?</Text>
         <Pressable onPress={onAdult} style={({ pressed }) => ({ ...card, backgroundColor: t.surf, borderWidth: 1, borderColor: t.line, opacity: pressed ? 0.85 : 1 })}>
@@ -77,6 +85,7 @@ export default function ChooserScreen({ onAdult, onKid, onParents }: { onAdult: 
           </View>
         </Pressable>
         <View style={{ marginTop: 14, marginBottom: 2 }}><XLogo height={38} /></View>
+        </>}
         {kids.map(k => {
           const a = AVATARS.find(x => x.kind === k.avatar)!;
           if (edit) return (
@@ -102,18 +111,18 @@ export default function ChooserScreen({ onAdult, onKid, onParents }: { onAdult: 
         {!edit ? <Pressable onPress={() => setCreating(true)} style={({ pressed }) => ({ ...card, backgroundColor: K.yellow, borderWidth: 3, borderColor: K.ink, opacity: pressed ? 0.85 : 1 })}>
           <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: '#fff4dc', borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind="p" size={46} /></View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>{kids.length ? 'Adicionar criança' : 'Modo Kids'}</Text>
+            <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>{kids.length ? 'Adicionar criança' : KIDS_ONLY ? 'Começar a aventura' : 'Modo Kids'}</Text>
             <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.ink }}>Aprender xadrez brincando, uma peça de cada vez</Text>
           </View>
         </Pressable> : null}
-        {edit ? <Text style={{ fontFamily: F.body, fontSize: 14, color: t.mute }}>Toque no nome para mudar. Apagar remove o perfil e o progresso da criança deste aparelho.</Text> : null}
+        {edit ? <Text style={{ fontFamily: F.body, fontSize: 14, color: KIDS_ONLY ? K.ink : t.mute }}>Toque no nome para mudar. Apagar remove o perfil e o progresso da criança deste aparelho.</Text> : null}
         {kids.length ? (
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
             <Pressable onPress={() => { if (edit) { setEdit(false); setDel(null); } else { setGateFor('edit'); setGate(true); } }} style={{ padding: 12 }}>
-              <Text style={{ fontFamily: F.semi, fontSize: 15, color: edit ? t.accent : t.mute }}>{edit ? 'Pronto' : 'Editar perfis'}</Text>
+              <Text style={{ fontFamily: F.semi, fontSize: 15, color: KIDS_ONLY ? K.ink : edit ? t.accent : t.mute }}>{edit ? 'Pronto' : 'Editar perfis'}</Text>
             </Pressable>
             <Pressable onPress={() => { setGateFor('parents'); setGate(true); }} style={{ padding: 12 }}>
-              <Text style={{ fontFamily: F.semi, fontSize: 15, color: t.mute }}>Área dos pais</Text>
+              <Text style={{ fontFamily: F.semi, fontSize: 15, color: KIDS_ONLY ? K.ink : t.mute }}>Área dos pais</Text>
             </Pressable>
           </View>
         ) : null}
