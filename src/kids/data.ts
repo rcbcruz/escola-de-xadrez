@@ -73,7 +73,7 @@ export const WORLDS: World[] = [
     intro: ['O Vento Bagunça me soprou até o castelo nas nuvens. Que vista linda daqui!', 'Eu sou a Rita, a Rainha! Sou a peça mais forte do tabuleiro.', 'Eu ando reto como a torre e na diagonal como o bispo. Quantas casas quiser!'],
     levels: [
       { id: 'q1', name: 'Rainha poderosa', say: 'Pegue as estrelas!', tip: 'A rainha anda reto e na diagonal.', type: 'collect', size: 6, hero: e('q', 'd1'), stars: ['d6', 'a3', 'f3'], par: 3 },
-      { id: 'q2', name: 'Banquete', say: 'Capture todos os peões!', tip: 'Procure um caminho em que cada lance captura um peão.', type: 'collect', size: 6, hero: e('q', 'a1'), enemies: [e('p', 'c3'), e('p', 'c6'), e('p', 'f6'), e('p', 'f1')], par: 4 },
+      { id: 'q2', name: 'Banquete', say: 'Capture todos os peões!', tip: 'Procure um caminho em que cada jogada captura um peão.', type: 'collect', size: 6, hero: e('q', 'a1'), enemies: [e('p', 'c3'), e('p', 'c6'), e('p', 'f6'), e('p', 'f1')], par: 4 },
       { id: 'q3', name: 'Fuja, rainha!', say: 'A rainha é valiosa: leve-a para longe do perigo!', tip: 'Antes de mexer, veja onde a peça preta ataca.', type: 'escape', size: 6, rounds: [
         { hero: e('q', 'd4'), enemies: [e('n', 'f5')] },
         { hero: e('q', 'c3'), enemies: [e('p', 'd4'), e('p', 'b5')] },
@@ -99,9 +99,9 @@ export const WORLDS: World[] = [
   },
   {
     id: 'mate', name: 'Arena do Xeque-mate', hero: 'q', char: 'Todos juntos', color: '#3fbf7f', sticker: 'Campeões da arena',
-    intro: ['Os Uvinhas desafiaram a turma na Arena! Vamos mostrar tudo o que aprendemos?', 'Chegou a hora de ganhar a partida!', 'XEQUE-MATE é quando o rei está atacado e não tem como escapar.', 'Encontre o lance que dá xeque-mate de uma vez!'],
+    intro: ['Os Uvinhas desafiaram a turma na Arena! Vamos mostrar tudo o que aprendemos?', 'Chegou a hora de ganhar a partida!', 'XEQUE-MATE é quando o rei está atacado e não tem como escapar.', 'Encontre a jogada que dá xeque-mate de uma vez!'],
     levels: [
-      { id: 'm1', name: 'Primeiros mates', say: 'Dê xeque-mate em um lance!', tip: 'Ataque o rei de um jeito que ele não tenha casa para fugir.', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', '7k/8/6K1/8/8/8/8/Q7 w - - 0 1', 'k7/1R6/2K5/8/8/8/8/7R w - - 0 1'] },
+      { id: 'm1', name: 'Primeiros mates', say: 'Dê xeque-mate em uma jogada!', tip: 'Ataque o rei de um jeito que ele não tenha casa para fugir.', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', '7k/8/6K1/8/8/8/8/Q7 w - - 0 1', 'k7/1R6/2K5/8/8/8/8/7R w - - 0 1'] },
       { id: 'm2', name: 'Mates famosos', say: 'Mais três mates! Esses são clássicos.', tip: 'Olhe as casas em volta do rei preto: quais estão livres?', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', '6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1'] },
       { id: 'm3', name: 'Prova da faixa verde', say: 'A prova final! Três mates para ganhar a faixa verde.', tip: 'O seu rei também ajuda a prender o rei preto.', type: 'mate', fens: ['3k4/8/3K4/8/8/8/8/7R w - - 0 1', '4k3/8/4K3/8/8/8/8/7Q w - - 0 1', 'k7/pp6/8/8/8/8/8/K6R w - - 0 1'] },
     ],
@@ -111,7 +111,7 @@ export const WORLDS: World[] = [
 WORLDS.push(
   {
     id: 'especiais', name: 'Jogadas Especiais', hero: 'p', char: 'Pepe e Beto', color: '#4fc6c0', sticker: 'Pepe coroado',
-    intro: ['Chegamos à Ilha das Surpresas, onde moram as jogadas mágicas!', 'O xadrez tem três jogadas mágicas! Vamos aprender?', 'Promoção: quando o peão chega do outro lado, ele vira uma rainha!', 'Roque: o rei e a torre trocam de lugar num lance só, para o rei ficar protegido.', 'E o en passant: um jeito especial de um peão capturar outro peão que andou duas casas e parou ao lado dele.'],
+    intro: ['Chegamos à Ilha das Surpresas, onde moram as jogadas mágicas!', 'O xadrez tem três jogadas mágicas! Vamos aprender?', 'Promoção: quando o peão chega do outro lado, ele vira uma rainha!', 'Roque: o rei e a torre trocam de lugar numa jogada só, para o rei ficar protegido.', 'E o en passant: um jeito especial de um peão capturar outro peão que andou duas casas e parou ao lado dele.'],
     levels: [
       { id: 'e1', name: 'Promoção', say: 'Leve o Pepe até o outro lado: ele vira rainha! Depois pegue as outras estrelas.', tip: 'Quando o peão chega na última fileira, vira rainha.', type: 'collect', size: 5, hero: e('p', 'c3'), stars: ['c5', 'e5', 'e1'], par: 4 },
       { id: 'e2', name: 'Roque', say: 'Faça o roque: o rei anda duas casas para o lado da torre.', tip: 'Mova o rei duas casas para o lado da torre. A torre passa para o outro lado do rei sozinha.', type: 'move', items: [
@@ -120,7 +120,7 @@ WORLDS.push(
       ] },
       { id: 'e3', name: 'En passant', say: 'O peão preto andou duas casas e parou ao lado do seu. Capture en passant!', tip: 'Seu peão captura na diagonal, indo para a casa por onde o peão preto passou.', type: 'move', items: [
         { fen: 'rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3', accept: ['exf6'], ask: 'O peão preto andou duas casas e parou ao lado do seu. Capture en passant!', why: 'Seu peão capturou na diagonal, e o peão preto saiu do tabuleiro.' },
-        { fen: 'rnbqkbnr/pp2pppp/8/2ppP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3', accept: ['exd6'], ask: 'De novo! Agora do outro lado.', why: 'O en passant só vale no lance logo depois que o peão anda duas casas.' },
+        { fen: 'rnbqkbnr/pp2pppp/8/2ppP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3', accept: ['exd6'], ask: 'De novo! Agora do outro lado.', why: 'O en passant só vale na jogada logo depois que o peão anda duas casas.' },
       ] },
     ],
   },

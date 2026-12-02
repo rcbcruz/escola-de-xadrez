@@ -20,9 +20,20 @@ function tone(f: number, dur: number, at = 0, type: OscillatorType = 'sine', vol
   o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + dur + 0.02);
 }
 
-export type Sfx = 'move' | 'capture' | 'star' | 'ok' | 'bad' | 'win' | 'promo' | 'fall' | 'warp' | 'slide' | 'giggle' | 'pop' | 'magic' | 'whoosh' | 'open' | 'aww';
+export type Sfx = 'move' | 'capture' | 'star' | 'ok' | 'bad' | 'win' | 'promo' | 'fall' | 'warp' | 'slide' | 'giggle' | 'pop' | 'magic' | 'whoosh' | 'open' | 'aww' | 'thunder' | 'boss' | 'friend';
+/** Ruído filtrado que cai devagar: um trovão de desenho animado (sem susto: volume baixo). */
+function rumble(at = 0, dur = 1.3, vol = 0.18) {
+  const c = ac(); if (!c) return;
+  const n = Math.floor(c.sampleRate * dur); const buf = c.createBuffer(1, n, c.sampleRate); const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+  const src = c.createBufferSource(); src.buffer = buf;
+  const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380;
+  const g = c.createGain(); const t0 = c.currentTime + at; g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f); f.connect(g); g.connect(c.destination); src.start(t0);
+}
+
 /** Vibração curta para cada evento (Android e app de loja; o Safari do iPhone não vibra). */
-const BUZZ: Partial<Record<Sfx, number | number[]>> = { aww: [15, 80, 15], open: [20, 30, 40], capture: 30, star: 15, bad: [12, 60, 12], win: [40, 60, 40, 60, 120], promo: [30, 40, 30], fall: [20, 40, 60], warp: 25 };
+const BUZZ: Partial<Record<Sfx, number | number[]>> = { thunder: [60, 40, 120], aww: [15, 80, 15], open: [20, 30, 40], capture: 30, star: 15, bad: [12, 60, 12], win: [40, 60, 40, 60, 120], promo: [30, 40, 30], fall: [20, 40, 60], warp: 25 };
 function buzz(kind: Sfx) {
   const p = BUZZ[kind]; if (p == null || Platform.OS !== 'web' || typeof navigator === 'undefined') return;
   try { (navigator as any).vibrate?.(p); } catch {}
@@ -65,6 +76,9 @@ export function sfx(kind: Sfx) {
     else if (kind === 'whoosh') { tone(180, 0.6, 0, 'sawtooth', 0.025, 520); tone(240, 0.6, 0.15, 'sawtooth', 0.02, 120); }
     else if (kind === 'open') { tone(220, 0.25, 0, 'triangle', 0.1, 330); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 0.2 + i * 0.09, 'sine', 0.09)); }
     else if (kind === 'giggle') [880, 1046, 932, 1175, 988].forEach((f, i) => tone(f, 0.07, i * 0.075, 'sine', 0.09, f * 1.12));
+    else if (kind === 'thunder') { rumble(0, 1.4, 0.2); tone(70, 0.6, 0, 'sawtooth', 0.04, 45); }
+    else if (kind === 'boss') { [[196, 0], [185, 0.28], [175, 0.56], [131, 0.84]].forEach(([f, t]) => tone(f, 0.32, t, 'square', 0.05)); }
+    else if (kind === 'friend') { [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.38]].forEach(([f, t]) => tone(f, 0.22, t, 'triangle', 0.1)); }
     else if (kind === 'aww') { tone(523, 0.22, 0, 'triangle', 0.09, 494); tone(440, 0.45, 0.24, 'triangle', 0.09, 392); }
     else if (kind === 'pop') tone(420, 0.09, 0, 'sine', 0.12, 900);
     else if (kind === 'fall') tone(700, 0.55, 0, 'sine', 0.11, 110);

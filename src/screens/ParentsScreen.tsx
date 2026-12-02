@@ -72,7 +72,7 @@ export default function ParentsScreen() {
                   const won = BOTS.filter(b => (k.arena?.[b.id]?.wins ?? 0) > 0);
                   const games = BOTS.reduce((a, b) => a + (k.arena?.[b.id]?.games ?? 0), 0);
                   if (!worldDone(k, 'mate')) return 'Abre quando a criança terminar a Arena do Xeque-mate.';
-                  if (!games) return 'Ainda não jogou. Os robôs vão do nível 250 ao 700, como os bots iniciantes do chess.com.';
+                  if (!games) return 'Ainda não jogou. Os adversários vão do nível 250 ao 700, como os bots iniciantes do chess.com.';
                   return won.length ? `Venceu ${won.map(b => `${b.name} (nível ${b.rating})`).join(', ')}, em ${games} ${games === 1 ? 'partida' : 'partidas'}.` : `${games} ${games === 1 ? 'partida' : 'partidas'}, ainda sem vitória: o Bip é o primeiro.`;
                 })()}</T>
               </View>
@@ -109,7 +109,7 @@ export default function ParentsScreen() {
       <Section title={KIDS_ONLY ? 'Como o Xequinho ensina' : 'Como o rcpolgar Kids ensina'}>
         <Card style={{ gap: 8 }}>
           <T>Uma peça de cada vez, em minijogos curtos e em tabuleiros pequenos. A criança só vê a partida completa depois de conhecer todas as peças.</T>
-          <T>Depois vem a Liga dos Robôs: partidas de verdade contra cinco robôs, do nível 250 ao 700 (valores aproximados). Nos três primeiros, a Faísca avisa quando uma peça vai ficar sem proteção e deixa voltar o lance; nos dois últimos, a criança joga sozinha, como num torneio.</T>
+          <T>Depois vem a Liga dos Robôs: partidas de verdade contra cinco adversários, do nível 250 ao 700 (valores aproximados). Começa com dois robozinhos e sobe até três chefões (Capitão Ferrugem, Dragão de Lata e Lorde Bagunça), assustadores só de brincadeira: quando perdem, viram amigos. Nos três primeiros, a Faísca avisa quando uma peça vai ficar sem proteção e deixa voltar a jogada; nos dois últimos, a criança joga sozinha, como num torneio.</T>
           <T>Errar nunca tira estrelas: o app mostra para onde a peça pode ir e deixa tentar de novo. Depois de {20} minutos seguidos, ele sugere uma pausa.</T>
           <T>Sem anúncios, sem compras e sem conversa com estranhos.</T>
         </Card>

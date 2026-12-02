@@ -17,7 +17,7 @@ import Coronation from './Coronation';
 import { CastleRoom, CastleShelf, DEFAULT_CASTLE, drawGift, giftReady, GiftPop, Item, ItemArt, itemsUnlocked, nextItem, prevNeed } from './Castle';
 import { onKid } from './events';
 import { ArenaGame, ArenaList } from './Arena';
-import { botById, BotId, BOTS } from './arena';
+import { botById, BotId, BOTS, OLD_IDS } from './arena';
 import { Robot, RobotArt } from './Robot';
 import { Victory } from './Result';
 import { Faisca } from './Faisca';
@@ -109,10 +109,13 @@ function LeagueCard({ kid, onOpen }: { kid: Kid; onOpen: () => void }) {
   return (
     <Pressable accessibilityLabel="Liga dos Robôs" disabled={!open} onPress={() => { sfx('pop'); onOpen(); }}
       style={({ pressed }) => ({ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: open ? '#e5f3ff' : '#eef3f8', borderRadius: 20, borderWidth: 3, borderColor: open ? K.ink : '#9fb0c4', padding: 10, transform: [{ translateY: pressed ? 2 : 0 }] })}>
-      <View style={{ flexDirection: 'row' }}>{BOTS.slice(0, 2).map((b, i) => <View key={b.id} style={{ marginLeft: i ? -18 : 0 }}><RobotArt color={open ? b.color : '#c9d6e3'} size={54} mood="feliz" /></View>)}</View>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+        <RobotArt color={BOTS[0].color} size={50} mood="feliz" shadow={!open} />
+        <View style={{ marginLeft: -14 }}><RobotArt color={BOTS[4].color} size={62} look={BOTS[4].look} mood={(kid.arena?.bagunca?.wins ?? 0) > 0 ? 'amigo' : 'bravo'} shadow={!open || !(kid.arena?.dragao?.wins)} /></View>
+      </View>
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: KF.title, fontSize: 19, color: open ? K.ink : K.mute }}>Liga dos Robôs</Text>
-        <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: open ? K.ink : K.mute }}>{open ? (wins ? `Você já venceu ${wins} de ${BOTS.length} robôs.` : 'Partidas de verdade contra robôs!') : 'Abre quando você terminar a Arena do Xeque-mate.'}</Text>
+        <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: open ? K.ink : K.mute }}>{open ? (wins ? `Você já venceu ${wins} de ${BOTS.length}. Lá no alto tem chefões!` : 'Partidas de verdade contra robôs e chefões!') : 'Abre quando você terminar a Arena do Xeque-mate.'}</Text>
       </View>
       {open ? null : <Lock size={20} color="#9fb0c4" />}
     </Pressable>
@@ -197,6 +200,8 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
 
   // Faixas sempre de acordo com os mundos terminados (as faixas mudaram de mundo na versão com faixa preta).
   useEffect(() => { update(kidId, k => { const b = syncBelts(k); return JSON.stringify(b) === JSON.stringify(k.belts) ? k : { ...k, belts: b }; }); }, [kidId]);
+  // A Liga ganhou chefões: o progresso dos nomes antigos (zuca, tico, mega) passa para os novos.
+  useEffect(() => { update(kidId, k => { const a = k.arena; if (!a || !Object.keys(a).some(x => OLD_IDS[x])) return k; const n: typeof a = {}; Object.entries(a).forEach(([id, r]) => { n[OLD_IDS[id] ?? id] = r; }); return { ...k, arena: n }; }); }, [kidId]);
   // Missão do dia "faça cócegas": basta um toque em qualquer personagem.
   const tickled = useRef('');
   useEffect(() => onKid(e => {
@@ -297,12 +302,14 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     body = <ArenaList kid={kid} onPlay={id => setV({ k: 'leagueGame', bot: id, run: Date.now() })} />;
   } else if (v.k === 'leagueGame') {
     const bot = botById(v.bot);
-    body = <ArenaGame key={v.run} bot={bot} kid={kid} px={Math.min(px, 420)}
+    body = <ArenaGame key={v.run} bot={bot} kid={kid} px={Math.min(px, 420)} onSay={say}
       onEnd={(r, stars) => update(kid.id, k => {
         const rec = k.arena?.[bot.id] ?? { wins: 0, games: 0, stars: 0 };
         if (r === 'win') firstWin.current = rec.wins === 0;
         const d = dailyOf(k);
-        return { ...k, arena: { ...(k.arena ?? {}), [bot.id]: { wins: rec.wins + (r === 'win' ? 1 : 0), games: rec.games + 1, stars: Math.max(rec.stars, stars) } }, daily: r === 'win' ? { ...d, levels: d.levels + 1, stars: d.stars + stars } : k.daily };
+        // Vencer o chefão final dá a Taça da Liga para o castelo.
+        const gifts = r === 'win' && bot.boss === 2 && !(k.gifts ?? []).includes('taca-liga') ? [...(k.gifts ?? []), 'taca-liga'] : k.gifts;
+        return { ...k, gifts, arena: { ...(k.arena ?? {}), [bot.id]: { wins: rec.wins + (r === 'win' ? 1 : 0), games: rec.games + 1, stars: Math.max(rec.stars, stars) } }, daily: r === 'win' ? { ...d, levels: d.levels + 1, stars: d.stars + stars } : k.daily };
       })}
       onWin={(stars, note) => setV({ k: 'leagueWin', bot: bot.id, stars, note, first: firstWin.current })}
       onExit={() => setV({ k: 'league' })} />;
@@ -310,12 +317,28 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     const bot = botById(v.bot); const i = BOTS.indexOf(bot); const next = BOTS[i + 1];
     body = (
       <View style={{ gap: 14 }}>
-        <Victory key={`${v.bot}-${v.stars}`} hero={kid.avatar} avatar={kid.avatar} color={bot.color} stars={v.stars} note={v.note} onSay={say} partner={<Robot color={bot.color} size={92} mood="tonto" />} />
+        <Victory key={`${v.bot}-${v.stars}`} hero={kid.avatar} avatar={kid.avatar} color={bot.color} stars={v.stars} note={v.note} onSay={say} partner={<Robot color={bot.color} size={92} look={bot.look} mood={bot.boss ? 'amigo' : 'tonto'} />} />
+        {bot.boss ? (
+          <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#efe9ff' }}>
+            <RobotArt color={bot.color} size={70} look={bot.look} mood="amigo" />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>{bot.name} virou seu amigo!</Text>
+              <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: K.ink }}>"{bot.taunts.defeated}"</Text>
+            </View>
+          </KCard>
+        ) : null}
+        {bot.boss === 2 && v.first ? (
+          <KCard style={{ alignItems: 'center', gap: 8, backgroundColor: '#fff7d6' }}>
+            <ItemArt id="taca-liga" w={90} />
+            <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink, textAlign: 'center' }}>Você ganhou a Taça da Liga!</Text>
+            <KBtn small title="Colocar no meu castelo" onPress={() => { update(kid.id, k => ({ ...k, castle: { ...(k.castle ?? DEFAULT_CASTLE), chao2: 'taca-liga' } })); sfx('magic'); setV({ k: 'castle' }); }} style={{ alignSelf: 'stretch' }} />
+          </KCard>
+        ) : null}
         {v.first && next ? (
           <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff7d6' }}>
-            <RobotArt color={next.color} size={64} mood="feliz" />
+            <RobotArt color={next.color} size={64} look={next.look} mood={next.boss ? 'bravo' : 'feliz'} />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: KF.title, fontSize: 19, color: K.ink }}>Novo robô liberado: {next.name}!</Text>
+              <Text style={{ fontFamily: KF.title, fontSize: 19, color: K.ink }}>{next.boss ? `Um chefão apareceu: ${next.name}!` : `Novo robô liberado: ${next.name}!`}</Text>
               <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>nível {next.rating}. {next.lesson}</Text>
             </View>
           </KCard>

@@ -1,8 +1,9 @@
-// Liga dos Robôs: partidas de verdade contra robôs que ficam mais fortes aos poucos, com a Faísca
-// comentando cada lance (peça sem proteção, xeque-mate escondido, captura boa) e o valor das peças.
+// Liga dos Robôs: partidas de verdade contra robôs e chefões que ficam mais fortes aos poucos, com a Faísca
+// comentando cada jogada (peça sem proteção, xeque-mate escondido, captura boa) e o valor das peças.
 import { Chess, Move } from 'chess.js';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import Board from '../components/Board';
 import { ThemeCtx } from '../theme';
 import { afterBotMove, afterKidMove, bestMove, Bot, botMove, BotId, BOTS, Comment, pieceName, points, VALUE } from './arena';
@@ -11,9 +12,11 @@ import { kidTheme } from './Levels';
 import type { Kid } from './profiles';
 import { TryAgain } from './Result';
 import { Robot, RobotArt, RobotMood } from './Robot';
+import { useCalm } from './motion';
 import { sfx } from './sfx';
 import { K, KBtn, KCard, KF, KidPiece, Lock, Star } from './ui';
 
+const ND = Platform.OS !== 'web';
 export type ArenaRec = { wins: number; games: number; stars: number };
 /** O robô está aberto se for o primeiro ou se a criança já ganhou do anterior. */
 export const botOpen = (kid: Kid, i: number) => i === 0 || (kid.arena?.[BOTS[i - 1].id]?.wins ?? 0) > 0;
@@ -37,30 +40,43 @@ export function PieceValues() {
   );
 }
 
-/** Lista dos robôs da Liga. */
+const won = (kid: Kid, id: BotId) => (kid.arena?.[id]?.wins ?? 0) > 0;
+
+/** Lista da Liga: começa com robozinhos e sobe até os chefões. Chefão vencido aparece como amigo. */
 export function ArenaList({ kid, onPlay }: { kid: Kid; onPlay: (id: BotId) => void }) {
+  const final = BOTS[BOTS.length - 1];
   return (
     <View style={{ gap: 12 }}>
       <View style={{ alignItems: 'center', gap: 4 }}>
-        <View style={{ flexDirection: 'row', gap: 4 }}>{BOTS.slice(0, 3).map(b => <RobotArt key={b.id} color={b.color} size={58} mood="feliz" />)}</View>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+          <RobotArt color={BOTS[0].color} size={58} mood="feliz" />
+          <RobotArt color={BOTS[1].color} size={58} mood="feliz" />
+          <RobotArt color={final.color} size={76} look={final.look} mood={won(kid, final.id) ? 'amigo' : 'bravo'} shadow={!botOpen(kid, BOTS.length - 1)} />
+        </View>
         <Text style={{ fontFamily: KF.title, fontSize: 28, color: K.ink }}>Liga dos Robôs</Text>
-        <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink, textAlign: 'center' }}>Partidas de verdade! Cada robô é um pouco mais forte. Ganhe de um para enfrentar o próximo.</Text>
+        <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink, textAlign: 'center' }}>Partidas de verdade! Comece pelo Bip e suba até os chefões. Chefão vencido vira amigo.</Text>
       </View>
       {BOTS.map((b, i) => {
-        const open = botOpen(kid, i); const rec = kid.arena?.[b.id];
+        const open = botOpen(kid, i); const rec = kid.arena?.[b.id]; const beat = won(kid, b.id);
+        const dark = b.boss > 0 && open && !beat;
+        const ink = dark ? '#ffffff' : open ? K.ink : K.mute;
         return (
           <Pressable key={b.id} accessibilityLabel={`${b.name}, nível ${b.rating}`} disabled={!open} onPress={() => { sfx('pop'); onPlay(b.id); }}
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: open ? K.card : '#eef3f8', borderRadius: 20, borderWidth: 3, borderColor: open ? K.ink : '#9fb0c4', padding: 10, transform: [{ translateY: pressed ? 2 : 0 }] })}>
-            <View style={{ width: 74, height: 74, borderRadius: 37, backgroundColor: open ? b.color + '33' : '#dbe5ef', alignItems: 'center', justifyContent: 'center' }}>
-              {open ? <RobotArt color={b.color} size={66} mood={rec?.wins ? 'tonto' : 'feliz'} /> : <Lock size={26} color="#9fb0c4" />}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: dark ? '#2b2547' : open ? K.card : '#eef3f8', borderRadius: 20, borderWidth: b.boss === 2 && open ? 4 : 3, borderColor: b.boss === 2 && open ? '#ffc93c' : open ? K.ink : '#9fb0c4', padding: 10, transform: [{ translateY: pressed ? 2 : 0 }] })}>
+            <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: dark ? '#40366a' : open ? b.color + '33' : '#dbe5ef', alignItems: 'center', justifyContent: 'center' }}>
+              <RobotArt color={b.color} size={74} look={b.look} shadow={!open} mood={beat ? (b.boss ? 'amigo' : 'tonto') : b.boss ? 'bravo' : 'feliz'} />
+              {open ? null : <View style={{ position: 'absolute', right: -2, bottom: -2, backgroundColor: '#eef3f8', borderRadius: 14, padding: 3 }}><Lock size={18} color="#9fb0c4" /></View>}
             </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={{ fontFamily: KF.title, fontSize: 20, color: open ? K.ink : K.mute }}>{b.name}</Text>
+            <View style={{ flex: 1, gap: 3 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <Text style={{ fontFamily: KF.title, fontSize: 19, color: ink }}>{open || !b.boss ? b.name : '???'}</Text>
+                {b.boss ? <View style={{ backgroundColor: b.boss === 2 ? '#ffc93c' : '#ff5a5a', borderRadius: 10, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 7, paddingVertical: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 12, color: b.boss === 2 ? K.ink : '#fff' }}>{b.boss === 2 ? 'Chefão final' : 'Chefão'}</Text></View> : null}
                 <View style={{ backgroundColor: open ? b.color : '#c9d6e3', borderRadius: 10, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 7, paddingVertical: 1 }}><Text style={{ fontFamily: KF.semi, fontSize: 12, color: K.ink }}>nível {b.rating}</Text></View>
               </View>
-              <Text style={{ fontFamily: KF.med, fontSize: 14, lineHeight: 19, color: open ? K.ink : K.mute }}>{open ? b.style : `Ganhe do ${BOTS[i - 1].name} para abrir.`}</Text>
-              {rec?.wins ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ flexDirection: 'row' }}>{[0, 1, 2].map(s => <Star key={s} size={16} on={s < rec.stars} />)}</View><Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.mute }}>{rec.wins} {rec.wins === 1 ? 'vitória' : 'vitórias'}</Text></View> : null}
+              <Text style={{ fontFamily: KF.med, fontSize: 14, lineHeight: 19, color: ink }}>
+                {!open ? (b.boss ? `Um chefão escondido... ganhe do ${BOTS[i - 1].name} para descobrir quem é!` : `Ganhe do ${BOTS[i - 1].name} para abrir.`) : beat && b.boss ? 'Virou seu amigo! Quer jogar de novo?' : b.style}
+              </Text>
+              {rec?.wins ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ flexDirection: 'row' }}>{[0, 1, 2].map(x => <Star key={x} size={16} on={x < rec.stars} />)}</View><Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.mute }}>{rec.wins} {rec.wins === 1 ? 'vitória' : 'vitórias'}</Text></View> : null}
             </View>
           </Pressable>
         );
@@ -70,19 +86,75 @@ export function ArenaList({ kid, onPlay }: { kid: Kid; onPlay: (id: BotId) => vo
   );
 }
 
+/** Entrada do chefão: palco escuro, raios, ele cresce e treme, e solta a provocação. */
+export function BossIntro({ bot, onAccept, onLeave, onSay }: { bot: Bot; onAccept: () => void; onLeave: () => void; onSay: (t: string) => void }) {
+  const calm = useCalm();
+  const grow = useRef(new Animated.Value(calm ? 1 : 0)).current;
+  const flash = useRef(new Animated.Value(0)).current;
+  const shake = useRef(new Animated.Value(0)).current;
+  const talk = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    sfx('thunder');
+    const t1 = setTimeout(() => sfx('boss'), 650);
+    const t2 = setTimeout(() => { onSay(bot.taunts.start); }, 1300);
+    if (!calm) {
+      Animated.sequence([Animated.timing(flash, { toValue: 1, duration: 80, useNativeDriver: ND }), Animated.timing(flash, { toValue: 0, duration: 300, useNativeDriver: ND }), Animated.delay(250), Animated.timing(flash, { toValue: 0.7, duration: 60, useNativeDriver: ND }), Animated.timing(flash, { toValue: 0, duration: 400, useNativeDriver: ND })]).start();
+      Animated.sequence([Animated.delay(450), Animated.spring(grow, { toValue: 1, speed: 6, bounciness: 12, useNativeDriver: ND })]).start();
+      Animated.sequence([Animated.delay(1100), ...[1, -1, 1, -1, 0].map(v => Animated.timing(shake, { toValue: v, duration: 70, useNativeDriver: ND }))]).start();
+    }
+    Animated.sequence([Animated.delay(calm ? 200 : 1300), Animated.spring(talk, { toValue: 1, speed: 10, bounciness: 8, useNativeDriver: ND })]).start();
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, []);
+  return (
+    <View style={{ backgroundColor: '#1d1833', borderRadius: 26, borderWidth: 3, borderColor: K.ink, padding: 18, gap: 14, overflow: 'hidden', alignItems: 'center' }}>
+      {/* chuva e nuvens */}
+      <Svg width="100%" height="100%" style={{ position: 'absolute', left: 0, top: 0 }} viewBox="0 0 100 160" preserveAspectRatio="none">
+        {Array.from({ length: 18 }, (_, i) => <Path key={i} d={`M${(i * 37) % 100} ${(i * 23) % 150} l-3 8`} stroke="#8fa3d6" strokeOpacity={0.35} strokeWidth={0.8} strokeLinecap="round" />)}
+        <Path d="M0 8 Q12 0 24 6 Q36 -2 50 6 Q64 -2 78 6 Q90 0 100 8 V0 H0 Z" fill="#2e2750" />
+      </Svg>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+        <View style={{ backgroundColor: bot.boss === 2 ? '#ffc93c' : '#ff5a5a', borderRadius: 14, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 12, paddingVertical: 3 }}>
+          <Text style={{ fontFamily: KF.title, fontSize: 16, color: bot.boss === 2 ? K.ink : '#fff' }}>{bot.boss === 2 ? 'Chefão final!' : 'Chefão!'}</Text>
+        </View>
+        <View style={{ backgroundColor: bot.color, borderRadius: 14, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 10, paddingVertical: 3 }}><Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>nível {bot.rating}</Text></View>
+      </View>
+      <Animated.View style={{ transform: [{ scale: grow.interpolate({ inputRange: [0, 1], outputRange: [0.25, 1] }) }, { translateX: shake.interpolate({ inputRange: [-1, 1], outputRange: [-8, 8] }) }] }}>
+        <Robot color={bot.color} size={190} look={bot.look} mood="bravo" />
+      </Animated.View>
+      <Text style={{ fontFamily: KF.title, fontSize: 30, color: '#fff', textAlign: 'center' }}>{bot.name}</Text>
+      <Animated.View style={{ alignSelf: 'stretch', opacity: talk, transform: [{ scale: talk.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }}>
+        <View style={{ alignSelf: 'center', width: 0, height: 0, borderLeftWidth: 12, borderRightWidth: 12, borderBottomWidth: 14, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: '#fff' }} />
+        <View style={{ backgroundColor: '#fff', borderRadius: 18, borderWidth: 3, borderColor: K.ink, padding: 12 }}>
+          <Text style={{ fontFamily: KF.title, fontSize: 18, lineHeight: 24, color: K.ink, textAlign: 'center' }}>{bot.taunts.start}</Text>
+        </View>
+      </Animated.View>
+      <View style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#2e2750', borderRadius: 16, padding: 10 }}>
+        <Faisca size={40} />
+        <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: '#e6dcff' }}>Não tenha medo! {bot.lesson}</Text>
+      </View>
+      <KBtn title="Aceitar o desafio!" onPress={onAccept} style={{ alignSelf: 'stretch' }} />
+      <KBtn small kind="white" title="Agora não" onPress={onLeave} style={{ alignSelf: 'stretch' }} />
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#ffffff', opacity: flash }} />
+    </View>
+  );
+}
+
 /** Uma partida contra um robô. A criança joga com as brancas. */
-export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit }: { bot: Bot; kid: Kid; px: number; onWin: (stars: number, note?: string) => void; onEnd: (r: 'win' | 'loss' | 'draw', stars: number) => void; onExit: () => void }) {
+export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay }: { bot: Bot; kid: Kid; px: number; onWin: (stars: number, note?: string) => void; onEnd: (r: 'win' | 'loss' | 'draw', stars: number) => void; onExit: () => void; onSay: (t: string) => void }) {
+  const base: RobotMood = bot.look === 'robo' ? 'feliz' : 'bravo';
+  const [intro, setIntro] = useState(bot.boss > 0);
+  const [taunt, setTaunt] = useState(bot.taunts.start);
   const [fen, setFen] = useState(new Chess().fen());
   const [last, setLast] = useState<{ from: string; to: string } | null>(null);
   const [think, setThink] = useState(false);
-  const [say, setSay] = useState<Comment>({ text: `${bot.lesson} Você joga com as brancas: faça o primeiro lance!` });
+  const [say, setSay] = useState<Comment>({ text: `${bot.lesson} Você joga com as brancas: faça a primeira jogada!` });
   const [ask, setAsk] = useState<{ pre: string; post: string } | null>(null);
   const [arrow, setArrow] = useState<{ from: string; to: string } | null>(null);
   const [over, setOver] = useState<'win' | 'loss' | 'draw' | null>(null);
   const [oops, setOops] = useState(false);
-  const [mood, setMood] = useState<RobotMood>('feliz');
+  const [mood, setMood] = useState<RobotMood>(base);
   const helps = useRef({ hints: 0, undos: 0 });
-  const turns = useRef<string[]>([]); // posições na vez da criança, para voltar lance
+  const turns = useRef<string[]>([]); // posições na vez da criança, para voltar jogada
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
 
@@ -92,10 +164,10 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit }: { bot: Bot; ki
     const h = helps.current.hints + helps.current.undos; const stars = h === 0 ? 3 : h <= 3 ? 2 : 1;
     onEnd(r, r === 'win' ? stars : 0);
     if (r === 'win') {
-      setMood('tonto'); setSay({ text: `XEQUE-MATE! Você ganhou do ${bot.name}!`, tone: 'ok' }); sfx('win');
-      setTimeout(() => alive.current && onWin(stars, h ? 'ganhar sem dicas e sem voltar lances.' : undefined), 1800);
+      setMood('tonto'); setTaunt(bot.taunts.defeated); setSay({ text: `XEQUE-MATE! Você ganhou do ${bot.name}!`, tone: 'ok' }); sfx('win');
+      setTimeout(() => alive.current && onWin(stars, h ? 'ganhar sem dicas e sem voltar jogadas.' : undefined), 1800);
     } else {
-      setMood(r === 'loss' ? 'vitoria' : 'pensando');
+      setMood(r === 'loss' ? 'vitoria' : 'pensando'); setTaunt(r === 'loss' ? bot.taunts.win : 'Empatamos! Quero revanche!'); if (r === 'loss') onSay(bot.taunts.win);
       setSay({ text: r === 'loss' ? `O ${bot.name} deu xeque-mate.` : 'Empate! Ninguém ganhou.', tone: 'bad' });
       setTimeout(() => alive.current && setOops(true), 900);
     }
@@ -112,7 +184,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit }: { bot: Bot; ki
       sfx(mv.captured ? 'capture' : 'move');
       setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setArrow(null);
       const r = endOf(c); if (r) { finish(r); return; }
-      setSay(afterBotMove(c, mv, bot)); setMood('feliz'); setThink(false);
+      setSay(afterBotMove(c, mv, bot)); setMood(mv.captured ? 'vitoria' : base); if (mv.captured) setTaunt(bot.taunts.capture); setThink(false);
     }, 650);
   };
 
@@ -126,8 +198,9 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit }: { bot: Bot; ki
     const r = endOf(c); if (r) { finish(r); return; }
     const cm = afterKidMove(pre, mv, bot);
     setSay(cm); if (cm.arrow) setArrow(cm.arrow);
-    setMood(c.inCheck() ? 'perigo' : mv.captured ? 'triste' : 'feliz');
-    if (cm.undo) { setAsk({ pre, post }); setMood('feliz'); return; }
+    setMood(c.inCheck() ? 'perigo' : mv.captured ? 'triste' : base);
+    if (c.inCheck()) setTaunt(bot.taunts.check); else if (mv.captured) setTaunt(bot.taunts.lost);
+    if (cm.undo) { setAsk({ pre, post }); setMood(base); return; }
     robotTurn(post);
   };
 
@@ -136,8 +209,8 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit }: { bot: Bot; ki
     if (think || over) return;
     const prev = turns.current.pop(); if (!prev) return;
     setFen(prev); setAsk(null);
-    helps.current.undos++; setLast(null); setArrow(null); setMood('feliz'); sfx('whoosh');
-    setSay({ text: 'Lance desfeito. Olhe com calma: o que o robô pode capturar?' });
+    helps.current.undos++; setLast(null); setArrow(null); setMood(base); sfx('whoosh');
+    setSay({ text: 'Jogada desfeita. Olhe com calma: o que o adversário pode capturar?' });
   };
   const goOn = () => { if (!ask) return; const p = ask.post; setAsk(null); setArrow(null); setSay({ text: `O ${bot.name} está pensando…` }); robotTurn(p); };
 
@@ -156,23 +229,26 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit }: { bot: Bot; ki
   };
 
   const restart = () => {
-    setFen(new Chess().fen()); setLast(null); setArrow(null); setOver(null); setOops(false); setAsk(null); setThink(false); setMood('feliz');
+    setFen(new Chess().fen()); setLast(null); setArrow(null); setOver(null); setOops(false); setAsk(null); setThink(false); setMood(base); setTaunt(bot.taunts.start);
     helps.current = { hints: 0, undos: 0 }; turns.current = [];
     setSay({ text: 'Nova partida! Você começa.' });
   };
 
   const pts = points(fen);
+  if (intro) return <BossIntro bot={bot} onSay={onSay} onLeave={onExit} onAccept={() => { sfx('pop'); setIntro(false); }} />;
   return (
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Robot color={bot.color} size={68} mood={mood} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>{bot.name} <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute }}>nível {bot.rating}</Text></Text>
-          <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{think ? 'Pensando…' : over ? (over === 'win' ? 'Ops, perdi!' : over === 'loss' ? 'Ganhei! Bip-bop!' : 'Empatamos.') : 'Sua vez!'}</Text>
+        <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: bot.boss ? '#2b2547' : bot.color + '33', alignItems: 'center', justifyContent: 'center' }}><Robot color={bot.color} size={70} look={bot.look} mood={mood} /></View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }} numberOfLines={1}>{bot.name}</Text>
+          <View style={{ alignSelf: 'flex-start', backgroundColor: K.card, borderRadius: 12, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 3 }}>
+            <Text style={{ fontFamily: KF.semi, fontSize: 13, lineHeight: 17, color: K.ink }}>{think ? 'Hmm… deixa eu pensar…' : taunt}</Text>
+          </View>
         </View>
         <View style={{ alignItems: 'flex-end', gap: 4 }}>
           <Score label="Você" n={pts.kid} />
-          <Score label={bot.name} n={pts.bot} />
+          <Score label={bot.short} n={pts.bot} />
         </View>
       </View>
       <ThemeCtx.Provider value={kidTheme}>
@@ -186,13 +262,13 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit }: { bot: Bot; ki
       </KCard>
       {ask ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <KBtn small title="Voltar lance" onPress={undo} style={{ flex: 1 }} />
+          <KBtn small title="Voltar jogada" onPress={undo} style={{ flex: 1 }} />
           <KBtn small kind="white" title="Seguir assim" onPress={goOn} style={{ flex: 1 }} />
         </View>
       ) : (
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {!over ? <KBtn small kind="white" title="Dica" onPress={hint} style={{ flex: 1 }} /> : null}
-          {!over && bot.coach ? <KBtn small kind="white" title="Voltar lance" onPress={undo} style={{ flex: 1 }} /> : null}
+          {!over && bot.coach ? <KBtn small kind="white" title="Voltar jogada" onPress={undo} style={{ flex: 1 }} /> : null}
           <KBtn small kind={over ? 'yellow' : 'white'} title={over ? 'Jogar de novo' : 'Recomeçar'} onPress={restart} style={{ flex: 1 }} />
         </View>
       )}

@@ -13,7 +13,7 @@ const ND = Platform.OS !== 'web';
 const I = '#26324d';
 
 export type Slot = 'bandeira' | 'janela' | 'parede1' | 'parede2' | 'chao1' | 'chao2' | 'tapete';
-export type Item = { id: string; slot: Slot; name: string; need: number | 'presente'; who?: Kind };
+export type Item = { id: string; slot: Slot; name: string; need: number | 'presente' | 'liga'; who?: Kind };
 export const ITEMS: Item[] = [
   { id: 'tapete-redondo', slot: 'tapete', name: 'Tapete redondo', need: 0 },
   { id: 'quadro-pepe', slot: 'parede1', name: 'Quadro do Pepe', need: 0, who: 'p' },
@@ -39,11 +39,13 @@ export const ITEMS: Item[] = [
   { id: 'livros', slot: 'chao1', name: 'Pilha de livros', need: 'presente' },
   { id: 'quadro-rita', slot: 'parede1', name: 'Quadro da Rita', need: 'presente', who: 'q' },
   { id: 'baloes', slot: 'chao2', name: 'Balões', need: 'presente' },
+  // Prêmio por vencer o Lorde Bagunça, o chefão final da Liga dos Robôs.
+  { id: 'taca-liga', slot: 'chao2', name: 'Taça da Liga', need: 'liga' },
   { id: 'mapa', slot: 'parede1', name: 'Mapa do reino', need: 'presente' },
 ];
 /** Começo do castelo: tapete, quadro do Pepe e plantinha já colocados. */
 export const DEFAULT_CASTLE: Record<string, string> = { tapete: 'tapete-redondo', parede1: 'quadro-pepe', chao1: 'planta' };
-export const owned = (k: Kid) => { const s = totalStars(k); return ITEMS.filter(it => (it.need === 'presente' ? (k.gifts ?? []).includes(it.id) : s >= it.need)); };
+export const owned = (k: Kid) => { const s = totalStars(k); return ITEMS.filter(it => (typeof it.need === 'number' ? s >= it.need : (k.gifts ?? []).includes(it.id))); };
 export const giftReady = (k: Kid) => k.giftDay !== today();
 /** Próximo enfeite que se ganha com estrelas (ou nada, se já tem todos). */
 export const nextItem = (stars: number) => ITEMS.filter(it => typeof it.need === 'number' && it.need > stars).sort((a, b) => (a.need as number) - (b.need as number))[0] ?? null;
@@ -69,6 +71,7 @@ export function ItemArt({ id, w }: { id: string; w: number }) {
     case 'tapete-xadrez': return S('0 0 120 36', 0.3, <><Path d="M14 2 H106 L118 34 H2 Z" fill="#fff4dc" stroke={I} strokeWidth={3} strokeLinejoin="round" />{[0, 1, 2, 3, 4, 5].map(c => [0, 1].map(r => (c + r) % 2 ? <Path key={c + '-' + r} d={`M${14 + c * 15.3 - r * 6} ${2 + r * 16} h15.3 l${r ? 6 : 6} 16 h-15.3 Z`} fill="#5cb86a" /> : null))}</>);
     case 'planta': return S('0 0 40 56', 1.4, <><Path d="M20 30 Q8 20 6 6 Q18 12 20 30 Q24 10 36 8 Q32 24 20 30" fill="#5cb86a" stroke={I} strokeWidth={2.5} strokeLinejoin="round" /><Path d="M8 30 H32 L29 54 H11 Z" fill="#ff9a3d" stroke={I} strokeWidth={3} strokeLinejoin="round" /></>);
     case 'abajur': return S('0 0 40 60', 1.5, <><Path d="M8 22 L14 4 H26 L32 22 Z" fill="#ffc93c" stroke={I} strokeWidth={3} strokeLinejoin="round" /><Path d="M20 22 V52" stroke={I} strokeWidth={3} /><Rect x={10} y={52} width={20} height={6} rx={3} fill="#c98a52" stroke={I} strokeWidth={3} /></>);
+    case 'taca-liga': return S('0 0 48 60', 1.25, <><Path d="M10 6 H38 V16 Q38 32 24 34 Q10 32 10 16 Z" fill="#ffc93c" stroke={I} strokeWidth={3} strokeLinejoin="round" /><Path d="M10 9 Q1 9 3 17 Q5 23 11 23 M38 9 Q47 9 45 17 Q43 23 37 23" stroke={I} strokeWidth={3} fill="none" /><Path d="M24 11 l2.4 5 l5.4 0.6 l-4 3.6 l1.2 5.4 l-5 -2.8 l-5 2.8 l1.2 -5.4 l-4 -3.6 l5.4 -0.6 Z" fill="#fff" stroke={I} strokeWidth={1.5} strokeLinejoin="round" /><Path d="M21 34 V42 H27 V34" fill="#ffc93c" stroke={I} strokeWidth={3} /><Rect x={11} y={42} width={26} height={12} rx={3} fill="#6b4fb8" stroke={I} strokeWidth={3} /><Path d="M16 48 h16" stroke="#ffc93c" strokeWidth={2.5} strokeLinecap="round" /></>);
     case 'trofeu': return S('0 0 44 52', 1.18, <><Path d="M10 4 H34 V14 Q34 28 22 30 Q10 28 10 14 Z" fill="#ffc93c" stroke={I} strokeWidth={3} strokeLinejoin="round" /><Path d="M10 8 Q2 8 4 15 Q6 20 11 20 M34 8 Q42 8 40 15 Q38 20 33 20" stroke={I} strokeWidth={3} fill="none" /><Path d="M19 30 V38 H25 V30" fill="#ffc93c" stroke={I} strokeWidth={3} /><Rect x={12} y={38} width={20} height={10} rx={3} fill="#c98a52" stroke={I} strokeWidth={3} /></>);
     case 'trono': return S('0 0 44 56', 1.27, <><Path d="M8 54 V30 H36 V54" fill="none" stroke={I} strokeWidth={3} /><Path d="M10 30 V8 Q22 0 34 8 V30 Z" fill="#ff6b6b" stroke={I} strokeWidth={3} strokeLinejoin="round" /><Rect x={6} y={28} width={32} height={10} rx={4} fill="#ffc93c" stroke={I} strokeWidth={3} /></>);
     case 'bau': return S('0 0 48 40', 0.83, <><Rect x={4} y={16} width={40} height={22} rx={4} fill="#c98a52" stroke={I} strokeWidth={3} /><Path d="M4 18 Q4 4 24 4 Q44 4 44 18 Z" fill="#b5733f" stroke={I} strokeWidth={3} strokeLinejoin="round" /><Rect x={20} y={14} width={8} height={10} rx={2} fill="#ffc93c" stroke={I} strokeWidth={2.5} /></>);
@@ -211,7 +214,7 @@ export function CastleShelf({ kid }: { kid: Kid }) {
           return (
             <View key={it.id} style={{ width: 64, height: 72, borderRadius: 14, borderWidth: 2.5, borderColor: got ? I : '#c9d6e3', backgroundColor: got ? '#e3f4ff' : '#f1f5f9', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
               {got ? <View style={{ transform: [{ scale: 0.85 }] }}><ItemArt id={it.id} w={it.slot === 'tapete' ? 56 : 34} /></View> : <Text style={{ fontFamily: KF.title, fontSize: 20, color: '#9fb0c4' }}>?</Text>}
-              <Text style={{ fontFamily: KF.semi, fontSize: 11, color: got ? K.ink : '#7f8ea3' }}>{got ? 'Seu!' : it.need === 'presente' ? 'Presente' : `${it.need} estrelas`}</Text>
+              <Text style={{ fontFamily: KF.semi, fontSize: 11, color: got ? K.ink : '#7f8ea3' }}>{got ? 'Seu!' : it.need === 'presente' ? 'Presente' : it.need === 'liga' ? 'Vença a Liga' : `${it.need} estrelas`}</Text>
             </View>
           );
         })}

@@ -1,27 +1,55 @@
-// Liga dos Robôs: robôs fracos em JavaScript (sem o Stockfish, para a força ser previsível) e o treinador
+// Liga dos Robôs: adversários fracos em JavaScript (sem o Stockfish, para a força ser previsível) e o treinador
 // que comenta cada lance da criança. Os níveis são aproximados, no estilo dos bots de 250 a 700 do chess.com.
 import { Chess, Move, Square } from 'chess.js';
 
-export type BotId = 'bip' | 'bop' | 'zuca' | 'tico' | 'mega';
+export type BotId = 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca';
+/** Desenho do adversário: robozinho, pirata, dragão ou o Lorde Bagunça. */
+export type BotLook = 'robo' | 'pirata' | 'dragao' | 'lorde';
+/** Falas do adversário durante a partida. */
+export type Taunts = { start: string; capture: string; lost: string; check: string; win: string; defeated: string };
 export type Bot = {
-  id: BotId; name: string; rating: number; color: string;
-  /** O que o robô faz (falado para a criança). */
+  id: BotId; name: string; rating: number; color: string; look: BotLook;
+  /** Nome curto para o placar. */
+  short: string;
+  /** 0 = robô comum, 1 = chefão, 2 = chefão final. */
+  boss: 0 | 1 | 2;
+  /** O que ele diz de si mesmo (na lista). */
   style: string;
   /** O que treinar contra ele. */
   lesson: string;
-  /** Voltar lance e avisos antes do robô jogar. */
+  /** Voltar jogada e avisos da Faísca antes de ele jogar. */
   coach: boolean;
   /** Dica da tela de derrota. */
   tip: string;
+  taunts: Taunts;
 };
 
+// Começa com robozinhos fofos e vai ficando "assustador" (de brincadeira): pirata, dragão e o Lorde Bagunça,
+// que mandou o Vento Bagunça embaralhar o reino. Chefão vencido vira amigo.
 export const BOTS: Bot[] = [
-  { id: 'bip', name: 'Bip', rating: 250, color: '#5cb86a', coach: true, style: 'Eu jogo quase sem pensar. Bip, bip!', lesson: 'Treine o xeque-mate e capture as peças que eu esquecer.', tip: 'o Bip deixa peças sozinhas. Antes de jogar, procure uma peça dele que você possa capturar.' },
-  { id: 'bop', name: 'Bop', rating: 350, color: '#4fa8f0', coach: true, style: 'Eu adoro capturar! Tudo o que eu vejo, eu pego.', lesson: 'Proteja as suas peças: o Bop captura tudo o que fica sem defesa.', tip: 'o Bop captura qualquer peça que ficar sem proteção. Veja se a sua peça fica segura antes de mexer.' },
-  { id: 'zuca', name: 'Zuca', rating: 450, color: '#9b7fe0', coach: true, style: 'Eu cuido das minhas peças e não perco um xeque-mate.', lesson: 'Faça trocas boas: capture peças que valem mais do que a sua.', tip: 'conte os pontos antes de trocar: peão 1, cavalo e bispo 3, torre 5, rainha 9.' },
-  { id: 'tico', name: 'Tico', rating: 550, color: '#ff9a3d', coach: false, style: 'Eu penso dois lances antes de jogar.', lesson: 'Agora sem voltar lance: pense antes de mexer, como num torneio.', tip: 'antes de jogar, pergunte: o que o robô quer fazer no próximo lance?' },
-  { id: 'mega', name: 'Mega', rating: 700, color: '#ff5a5a', coach: false, style: 'Eu sou o campeão da Liga. Pode vir!', lesson: 'Use tudo o que aprendeu: desenvolva as peças, proteja o rei e ataque junto.', tip: 'tire o cavalo e o bispo de casa cedo, faça o roque e só depois ataque.' },
+  { id: 'bip', name: 'Bip', short: 'Bip', rating: 250, color: '#5cb86a', look: 'robo', boss: 0, coach: true,
+    style: 'Eu jogo quase sem pensar. Bip, bip!', lesson: 'Treine o xeque-mate e capture as peças que eu esquecer.',
+    tip: 'o Bip deixa peças sozinhas. Antes de jogar, procure uma peça dele que você possa capturar.',
+    taunts: { start: 'Bip, bip! Vamos jogar?', capture: 'Bip! Peguei uma!', lost: 'Bip... minha peça!', check: 'Bip?! Meu rei!', win: 'Bip, bip! Ganhei!', defeated: 'Bip! Você joga muito!' } },
+  { id: 'bop', name: 'Bop', short: 'Bop', rating: 350, color: '#4fa8f0', look: 'robo', boss: 0, coach: true,
+    style: 'Eu adoro capturar! Tudo o que eu vejo, eu pego.', lesson: 'Proteja as suas peças: o Bop captura tudo o que fica sem defesa.',
+    tip: 'o Bop captura qualquer peça que ficar sem proteção. Veja se a sua peça fica segura antes de mexer.',
+    taunts: { start: 'Bop! Estou com fome de peças!', capture: 'Nham! Que delícia de peça!', lost: 'Ei, essa era minha!', check: 'Bop?! Xeque em mim?', win: 'Bop! Barriga cheia!', defeated: 'Bop... você me pegou!' } },
+  { id: 'ferrugem', name: 'Capitão Ferrugem', short: 'Capitão', rating: 450, color: '#d9783b', look: 'pirata', boss: 1, coach: true,
+    style: 'Arrr! Eu cuido das minhas peças e não perco um xeque-mate.', lesson: 'Faça trocas boas: capture peças que valem mais do que a sua.',
+    tip: 'conte os pontos antes de trocar: peão 1, cavalo e bispo 3, torre 5, rainha 9.',
+    taunts: { start: 'Arrr! Este tabuleiro agora é do meu navio!', capture: 'Arrr! Essa peça vai para o meu baú!', lost: 'Minha peça! Volte aqui, marujo!', check: 'Xeque?! Todos para o bote!', win: 'Arrr! Treine mais e volte, marujo!', defeated: 'Arrr... você venceu! Agora sou da sua tripulação.' } },
+  { id: 'dragao', name: 'Dragão de Lata', short: 'Dragão', rating: 550, color: '#2fa58f', look: 'dragao', boss: 1, coach: false,
+    style: 'ROAR! Eu penso duas jogadas antes de mexer. E solto fumaça!', lesson: 'Agora sem voltar jogada: pense antes de mexer, como num torneio.',
+    tip: 'antes de jogar, pergunte: o que o dragão quer fazer na próxima jogada?',
+    taunts: { start: 'ROAR! Só os corajosos enfrentam o Dragão de Lata!', capture: 'Nham! Mais uma peça para a minha coleção!', lost: 'Ai, minha escama de lata!', check: 'Ei! Meu rei está em perigo!', win: 'ROAR! Desta vez eu venci!', defeated: 'Você me venceu... agora eu solto fumaça de alegria!' } },
+  { id: 'bagunca', name: 'Lorde Bagunça', short: 'Lorde', rating: 700, color: '#6b4fb8', look: 'lorde', boss: 2, coach: false,
+    style: 'Fui eu que mandei o Vento Bagunça embaralhar o reino. Duvido você me vencer!', lesson: 'Use tudo o que aprendeu: desenvolva as peças, proteja o rei e ataque junto.',
+    tip: 'tire o cavalo e o bispo de casa cedo, faça o roque e só depois ataque.',
+    taunts: { start: 'Rá, rá, rá! Eu sou o Lorde Bagunça, o dono do Vento Bagunça!', capture: 'Bagunçado! Essa peça agora é minha!', lost: 'O quê?! Ninguém captura as minhas peças!', check: 'Xeque em mim?! Impossível!', win: 'Rá, rá! A bagunça venceu... por enquanto!', defeated: 'Você me venceu! O vento parou e o reino está em paz. Posso ser seu amigo?' } },
 ];
+/** Nomes antigos dos robôs (antes dos chefões), para o progresso não se perder. */
+export const OLD_IDS: Record<string, BotId> = { zuca: 'ferrugem', tico: 'dragao', mega: 'bagunca' };
 export const botById = (id: string) => BOTS.find(b => b.id === id)!;
 
 /** Pontos de cada peça, como se ensina às crianças. */
@@ -101,7 +129,7 @@ export function botMove(fen: string, id: BotId, rnd: () => number = Math.random)
     const checks = ms.filter(m => m.san.includes('+'));
     return checks.length && rnd() < 0.3 ? pickRandom(checks, rnd) : pickRandom(ms, rnd);
   }
-  const cfg = { zuca: { depth: 2, noise: 140, blunder: 0.15 }, tico: { depth: 2, noise: 60, blunder: 0.08 }, mega: { depth: 3, noise: 30, blunder: 0.04 } }[id];
+  const cfg = { ferrugem: { depth: 2, noise: 140, blunder: 0.15 }, dragao: { depth: 2, noise: 60, blunder: 0.08 }, bagunca: { depth: 3, noise: 30, blunder: 0.04 } }[id];
   const mate = mateIn1(c); if (mate) return mate;
   if (rnd() < cfg.blunder) return pickRandom(ms, rnd);
   const scored = deepScores(c, cfg.depth, SEARCH.ms).map(x => ({ ...x, v: x.v + (rnd() - 0.5) * 2 * cfg.noise }));
@@ -159,7 +187,7 @@ export function afterKidMove(preFen: string, mv: Move, bot: Bot): Comment {
   if (danger) {
     const victim = pieceName(danger.captured!);
     return bot.coach
-      ? { text: `Cuidado! Assim o ${bot.name} pode capturar ${victim} em ${danger.to} (vale ${VALUE[danger.captured!]}). Quer voltar o lance?`, undo: true, tone: 'bad', arrow: { from: danger.from, to: danger.to } }
+      ? { text: `Cuidado! Assim o ${bot.name} pode capturar ${victim} em ${danger.to} (vale ${VALUE[danger.captured!]}). Quer voltar a jogada?`, undo: true, tone: 'bad', arrow: { from: danger.from, to: danger.to } }
       : { text: 'O robô está pensando…' };
   }
   if (mv.captured) {

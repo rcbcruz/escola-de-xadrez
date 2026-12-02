@@ -84,7 +84,7 @@ export function CollectGame({ level, px, onDone }: { level: Collect; px: number;
     const finish = (fb: KB) => {
       if (!fb.stars.length && !fb.enemies.length) {
         setOver(true); setFlash('ok'); setMsg({ t: m <= level.par ? 'Perfeito! Do jeito mais rápido!' : 'Conseguiu!', tone: 'ok' });
-        setTimeout(() => onDone(m <= level.par ? 3 : m <= level.par + 2 ? 2 : 1, m <= level.par ? undefined : `chegar em ${level.par} lances (você usou ${m}).`), 1300);
+        setTimeout(() => onDone(m <= level.par ? 3 : m <= level.par + 2 ? 2 : 1, m <= level.par ? undefined : `chegar em ${level.par} jogadas (você usou ${m}).`), 1300);
       }
     };
     const t = nb.trap;
@@ -119,7 +119,7 @@ export function CollectGame({ level, px, onDone }: { level: Collect; px: number;
   const dz = showDanger ? [...danger(b)] : [];
   return (
     <View style={{ gap: 14 }}>
-      <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Lances: {moves}   (meta: {level.par})</Text>
+      <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Jogadas: {moves}   (meta: {level.par})</Text>
       <KidBoard n={level.size} px={px} cells={cells} hero={b.hero} dots={over || busy ? [] : legal} danger={dz} onTap={tap} flash={flash} trap={b.trap} heroMood={b.trap?.kind === 'hole' ? 'triste' : hint ? 'pensando' : msg?.tone === 'ok' ? 'animado' : 'feliz'} hint={hint} gaze={best} say={say} />
       <Line text={msg?.t ?? ''} tone={msg?.tone} who={b.hero.kind} />
       <Bench total={(level.enemies ?? []).length} out={(level.enemies ?? []).filter(e => !b.enemies.some(x => x.at === e.at)).map(e => e.kind)} />
@@ -269,7 +269,7 @@ export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDon
       setTimeout(() => { setLock(false); if (i + 1 < level.fens.length) setI(i + 1); else onDone(starsFor(mist), mistNote(mist)); }, 1300);
     } else {
       sfx('bad'); setMist(x => x + 1); setErrs(x => x + 1);
-      setMsg({ t: c.inCheck() ? 'É xeque, mas o rei ainda consegue fugir!' : 'Esse lance não ataca o rei. Tente de novo!', tone: 'bad' });
+      setMsg({ t: c.inCheck() ? 'É xeque, mas o rei ainda consegue fugir!' : 'Essa jogada não ataca o rei. Tente de novo!', tone: 'bad' });
       setTimeout(() => { setFen(level.fens[i]); setLast(null); setLock(false); }, 1400);
     }
   };
@@ -304,7 +304,7 @@ export function MoveGame({ level, px, onDone }: { level: MoveL; px: number; onDo
       sfx('ok'); setMsg({ t: `Isso! ${q.why}`, tone: 'ok' });
       setTimeout(() => { setLock(false); if (i + 1 < level.items.length) setI(i + 1); else onDone(starsFor(mist), mistNote(mist)); }, 1800);
     } else {
-      sfx('bad'); setMist(x => x + 1); setMsg({ t: 'Esse lance é permitido, mas não é a jogada especial. Tente de novo!', tone: 'bad' });
+      sfx('bad'); setMist(x => x + 1); setMsg({ t: 'Essa jogada é permitida, mas não é a jogada especial. Tente de novo!', tone: 'bad' });
       setTimeout(() => { setFen(q.fen); setLast(null); setLock(false); }, 1500);
     }
   };
@@ -328,7 +328,7 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
   const [think, setThink] = useState(false);
   const [hint, setHint] = useState<{ from: string; to: string } | null>(null);
   const [hints, setHints] = useState(0);
-  const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>({ t: 'Você joga com as brancas. Faça o primeiro lance!' });
+  const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>({ t: 'Você joga com as brancas. Faça a primeira jogada!' });
   const [over, setOver] = useState<string | null>(null);
   const [oops, setOops] = useState(false);
   const end = (c: Chess) => {

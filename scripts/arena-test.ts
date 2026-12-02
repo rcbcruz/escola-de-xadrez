@@ -31,7 +31,7 @@ for (let i = 1; i < BOTS.length; i++) {
 }
 
 // 2) Treinador.
-const bip = botById('bip'), tico = botById('tico');
+const bip = botById('bip'), tico = botById('dragao');
 // Cavalo branco vai para uma casa atacada por peão preto: deve avisar e oferecer voltar o lance.
 {
   const fen = 'rnbqkbnr/ppp1pppp/8/3p4/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 2';
@@ -54,7 +54,7 @@ const bip = botById('bip'), tico = botById('tico');
   const fen = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
   const other = new Chess(fen).move('Nf3');
   check(/xeque-mate/.test(afterKidMove(fen, other, bip).text), 'deveria avisar do mate perdido (Bip)');
-  check(!!afterKidMove(fen, other, tico).arrow, 'no Tico mostra a seta do mate perdido');
+  check(!!afterKidMove(fen, other, tico).arrow, 'no Dragão mostra a seta do mate perdido');
   const mate = new Chess(fen).move('Qxf7#');
   check(!/Psiu/.test(afterKidMove(fen, mate, bip).text), 'jogar o mate não é erro');
 }
