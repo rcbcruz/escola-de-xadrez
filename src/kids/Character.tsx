@@ -2,6 +2,7 @@
 // Cada um respira, pisca sozinho e muda de cara conforme o humor. Mesmo desenho do quadro de design.
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable } from 'react-native';
+import { useCalm } from './motion';
 import { sfx } from './sfx';
 import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 import type { Kind } from './engine';
@@ -111,6 +112,8 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
 export const Character = memo(function Character({ kind, color = 'w', size, mood = 'feliz', still, tickle, gaze }: { kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; still?: boolean; tickle?: boolean;
   /** Direção para onde o personagem prefere olhar (-1 a 1): o herói olha para a jogada boa. */ gaze?: [number, number] | null }) {
   const gazeRef = useRef(gaze); gazeRef.current = gaze;
+  const calm = useCalm();
+  const quiet = still || calm;
   const [blink, setBlink] = useState(false);
   const [look, setLook] = useState<[number, number]>([0, 0]);
   const [phase, setPhase] = useState(0);
@@ -125,13 +128,14 @@ export const Character = memo(function Character({ kind, color = 'w', size, mood
     const loop = () => { t = setTimeout(() => { if (!alive) return; setBlink(true); setTimeout(() => alive && setBlink(false), 130); loop(); }, 2200 + Math.random() * 3200); };
     const eyes = () => { t2 = setTimeout(() => { if (!alive) return; const g = gazeRef.current; setLook(g && Math.random() < 0.65 ? g : Math.random() < 0.4 ? [0, 0] : [Math.round((Math.random() * 2 - 1) * 10) / 10, Math.round((Math.random() * 2 - 1) * 8) / 10]); eyes(); }, 1400 + Math.random() * 2600); };
     loop(); eyes();
+    if (calm) return () => { alive = false; clearTimeout(t); clearTimeout(t2); };
     const a = Animated.loop(Animated.sequence([
       Animated.timing(breathe, { toValue: 1, duration: 1200 + Math.random() * 300, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
       Animated.timing(breathe, { toValue: 0, duration: 1200, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
     ]));
     a.start();
     return () => { alive = false; clearTimeout(t); clearTimeout(t2); a.stop(); };
-  }, [still]);
+  }, [still, calm]);
   useEffect(() => {
     if (still || (m !== 'animado' && m !== 'vitoria')) { setPhase(0); return; }
     const id = setInterval(() => setPhase(p => 1 - p), m === 'vitoria' ? 260 : 300);
@@ -139,13 +143,13 @@ export const Character = memo(function Character({ kind, color = 'w', size, mood
   }, [m, still]);
   useEffect(() => {
     act.stopAnimation(); act.setValue(0);
-    if (still) return;
+    if (quiet) return;
     if (m === 'ops') Animated.timing(act, { toValue: 1, duration: 520, easing: Easing.linear, useNativeDriver: ND }).start();
     else if (m === 'animado' || m === 'vitoria' || m === 'perigo') {
       const a = Animated.loop(Animated.timing(act, { toValue: 1, duration: m === 'perigo' ? 140 : m === 'vitoria' ? 520 : 560, easing: Easing.linear, useNativeDriver: ND }));
       a.start(); return () => a.stop();
     }
-  }, [m, still]);
+  }, [m, quiet]);
   const onTickle = () => {
     sfx('giggle'); setTick(true); setTimeout(() => setTick(false), 1300);
     squash.setValue(0); Animated.timing(squash, { toValue: 1, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: ND }).start();

@@ -2,6 +2,7 @@
 // Fica atrás das telas das crianças; `tint` pinta o morro do fundo com a cor do mundo.
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, useWindowDimensions, View } from 'react-native';
+import { useCalm } from './motion';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 const ND = Platform.OS !== 'web';
@@ -17,8 +18,10 @@ function Cloud({ w }: { w: number }) {
 }
 
 function Drift({ top, w, dur, delay, width }: { top: number; w: number; dur: number; delay: number; width: number }) {
-  const v = useRef(new Animated.Value(0)).current;
+  const v = useRef(new Animated.Value(delay)).current;
+  const calm = useCalm();
   useEffect(() => {
+    if (calm) { v.setValue(delay); return; }
     let loop: Animated.CompositeAnimation | null = null;
     v.setValue(delay);
     Animated.timing(v, { toValue: 1, duration: dur * (1 - delay), easing: Easing.linear, useNativeDriver: ND }).start(({ finished }) => {
@@ -28,7 +31,7 @@ function Drift({ top, w, dur, delay, width }: { top: number; w: number; dur: num
       loop.start();
     });
     return () => { v.stopAnimation(); loop?.stop(); };
-  }, [width]);
+  }, [width, calm]);
   return (
     <Animated.View pointerEvents="none" style={{ position: 'absolute', top, left: 0, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-w - 20, width + 20] }) }] }}>
       <Cloud w={w} />
@@ -55,7 +58,8 @@ const Flower = ({ s, c }: { s: number; c: string }) => (
 export function Scene({ tint = '#9fd4a6', hills = true }: { tint?: string; hills?: boolean }) {
   const { width, height } = useWindowDimensions();
   const spin = useRef(new Animated.Value(0)).current;
-  useEffect(() => { const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 30000, easing: Easing.linear, useNativeDriver: ND })); a.start(); return () => a.stop(); }, []);
+  const calm = useCalm();
+  useEffect(() => { if (calm) return; const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 30000, easing: Easing.linear, useNativeDriver: ND })); a.start(); return () => a.stop(); }, [calm]);
   const hh = Math.min(220, height * 0.24);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden' }}>

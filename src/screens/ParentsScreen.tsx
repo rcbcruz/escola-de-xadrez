@@ -63,6 +63,10 @@ export default function ParentsScreen() {
                 <Segmented value={k.sound === false ? 'off' : 'on'} onChange={v => update(k.id, x => ({ ...x, sound: v === 'on' }))} options={[{ key: 'on', label: 'Ligados' }, { key: 'off', label: 'Desligados' }]} />
               </View>
               <View style={{ gap: 6 }}>
+                <T v="label" muted>Animações</T>
+                <Segmented value={k.calm ? 'calm' : 'normal'} onChange={v => update(k.id, x => ({ ...x, calm: v === 'calm' }))} options={[{ key: 'normal', label: 'Normais' }, { key: 'calm', label: 'Calmas' }]} />
+              </View>
+              <View style={{ gap: 6 }}>
                 <T v="label" muted>Ler em voz alta</T>
                 <Segmented value={k.voice ? 'on' : 'off'} onChange={v => update(k.id, x => ({ ...x, voice: v === 'on' }))} options={[{ key: 'on', label: 'Ligado' }, { key: 'off', label: 'Desligado' }]} />
               </View>

@@ -5,6 +5,7 @@ import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native'
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { Character, Mood } from './Character';
 import { Faisca } from './Faisca';
+import { useCalm } from './motion';
 import { sfx } from './sfx';
 import { Kind, xy } from './engine';
 
@@ -92,11 +93,12 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
   }, [say?.n]);
   const gz: [number, number] | null = hero && gaze ? (() => { const [hx, hy] = xy(hero.at), [gx, gy] = xy(gaze); return [Math.max(-1, Math.min(1, gx - hx)), Math.max(-1, Math.min(1, hy - gy))]; })() : null;
   // Entrada: as casas aparecem em onda, da diagonal de cima para baixo.
+  const calm = useCalm();
   const enter = useRef(new Animated.Value(0)).current;
-  useEffect(() => { enter.setValue(0); Animated.timing(enter, { toValue: 1, duration: 650 + n * 40, easing: Easing.out(Easing.quad), useNativeDriver: ND }).start(); }, [n]);
+  useEffect(() => { if (calm) { enter.setValue(1); return; } enter.setValue(0); Animated.timing(enter, { toValue: 1, duration: 650 + n * 40, easing: Easing.out(Easing.quad), useNativeDriver: ND }).start(); }, [n]);
   // Giro contínuo dos portais e brilho das estrelas.
   const spin = useRef(new Animated.Value(0)).current;
-  useEffect(() => { const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: ND })); a.start(); return () => a.stop(); }, []);
+  useEffect(() => { if (calm) return; const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: ND })); a.start(); return () => a.stop(); }, [calm]);
   const anim = useRef(new Animated.ValueXY(hero ? { x: pos(hero.at).left, y: pos(hero.at).top } : { x: 0, y: 0 })).current;
   const heroWas = useRef(hero?.at);
   const hop = useRef(new Animated.Value(0)).current;

@@ -6,6 +6,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { World, WORLDS } from './data';
 import { Kid, unlocked, worldDone, worldStars } from './profiles';
 import { Faisca, Twinkle } from './Faisca';
+import { useCalm } from './motion';
 import { Flower, Tree } from './Scene';
 import { sfx } from './sfx';
 import { BeltIcon, K, KF, KidPiece, Star } from './ui';
@@ -15,7 +16,8 @@ const ROW = 168, NODE = 96;
 
 function Pulse({ color }: { color: string }) {
   const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => { const a = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1400, easing: Easing.out(Easing.quad), useNativeDriver: ND })); a.start(); return () => a.stop(); }, []);
+  const calm = useCalm();
+  useEffect(() => { if (calm) { v.setValue(0.3); return; } const a = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1400, easing: Easing.out(Easing.quad), useNativeDriver: ND })); a.start(); return () => a.stop(); }, [calm]);
   return <Animated.View pointerEvents="none" style={{ position: 'absolute', width: NODE, height: NODE, borderRadius: NODE, borderWidth: 6, borderColor: color, opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.45] }) }] }} />;
 }
 
@@ -78,15 +80,17 @@ function WorldProp({ id, s }: { id: string; s: number }) {
     </Svg>);
 }
 
-export function TrailMap({ kid, width, onOpen }: { kid: Kid; width: number; onOpen: (w: World, i: number) => void }) {
-  const n = WORLDS.length;
-  const xs = WORLDS.map((_, i) => (i % 2 === 0 ? 0.3 : 0.7) * width);
-  const ys = WORLDS.map((_, i) => 70 + i * ROW);
+export function TrailMap({ kid, width, onOpen, onFinale }: { kid: Kid; width: number; onOpen: (w: World, i: number) => void; onFinale: () => void }) {
+  const n = WORLDS.length + 1; // a última parada é a Festa da Coroação
+  const xs = Array.from({ length: n }, (_, i) => (i === n - 1 ? 0.5 : i % 2 === 0 ? 0.3 : 0.7) * width);
+  const ys = Array.from({ length: n }, (_, i) => 70 + i * ROW);
+  const allDone = WORLDS.every(w => worldDone(kid, w.id));
+  const party = kid.seen.includes('coroacao');
   const current = WORLDS.findIndex((w, i) => unlocked(kid, i) && !worldDone(kid, w.id));
   // Estrada: curvas suaves ligando o centro de cada ilha.
   let d = `M${xs[0]} ${ys[0]}`;
   for (let i = 1; i < n; i++) { const my = (ys[i - 1] + ys[i]) / 2; d += ` C${xs[i - 1]} ${my} ${xs[i]} ${my} ${xs[i]} ${ys[i]}`; }
-  const H = ys[n - 1] + 120;
+  const H = ys[n - 1] + 150;
   return (
     <View style={{ width, height: H }}>
       <Svg width={width} height={H} style={{ position: 'absolute' }}>
@@ -141,6 +145,22 @@ export function TrailMap({ kid, width, onOpen }: { kid: Kid; width: number; onOp
           </View>
         );
       })}
+      {/* Festa da Coroação: o castelo no fim da trilha */}
+      <View style={{ position: 'absolute', left: xs[n - 1] - 70, top: ys[n - 1] - 64, width: 140, alignItems: 'center' }}>
+        {allDone && !party ? <Pulse color="#ffc93c" /> : null}
+        <Pressable accessibilityLabel="Festa da Coroação" disabled={!allDone} onPress={() => { sfx('magic'); onFinale(); }} style={({ pressed }) => ({ opacity: allDone ? 1 : 0.55, transform: [{ translateY: pressed ? 3 : 0 }] })}>
+          <Svg width={140} height={120} viewBox="0 0 140 120">
+            <Path d="M14 112 V44 H34 V58 H54 V24 H86 V58 H106 V44 H126 V112 Z" fill={allDone ? '#ffb3c7' : '#c9d6e3'} stroke={I} strokeWidth={5} strokeLinejoin="round" />
+            <Path d="M70 24 V4 L88 10 L70 16" fill={allDone ? '#ffc93c' : '#e8eef5'} stroke={I} strokeWidth={4} strokeLinejoin="round" />
+            <Rect x={56} y={76} width={28} height={36} rx={14} fill={allDone ? '#9b7fe0' : '#aab7c6'} stroke={I} strokeWidth={4} />
+            <Path d="M50 46 L56 34 L62 42 L70 30 L78 42 L84 34 L90 46 Z" fill="#ffc93c" stroke={I} strokeWidth={3.5} strokeLinejoin="round" />
+          </Svg>
+        </Pressable>
+        <View style={{ marginTop: 2, backgroundColor: allDone ? K.yellow : '#eef3f8', borderRadius: 14, borderWidth: 3, borderColor: I, paddingHorizontal: 12, paddingVertical: 5, alignItems: 'center' }}>
+          <Text style={{ fontFamily: KF.title, fontSize: 16, color: K.ink }}>Festa da Coroação</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 12, color: K.ink }}>{allDone ? (party ? 'Rever a festa' : 'Toque para entrar!') : 'Termine todos os mundos'}</Text>
+        </View>
+      </View>
     </View>
   );
 }

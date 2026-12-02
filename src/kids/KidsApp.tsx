@@ -6,14 +6,18 @@ import Svg, { Path } from 'react-native-svg';
 import { BELTS, Level, MAX_STARS, World, WORLDS } from './data';
 import { CollectGame, EscapeGame, FriendlyGame, MateGame, MoveGame, QuizGame, RaceGame } from './Levels';
 import { currentBelt, Kid, today, totalStars, unlocked, useKids, worldDone, worldStars } from './profiles';
+import { setCalm, useCalm } from './motion';
 import { setSfx, sfx } from './sfx';
 import { XLogo } from './Logo';
 import { TrailMap } from './Map';
 import { Scene } from './Scene';
 import Story from './Story';
+import Coronation from './Coronation';
+import { CastleRoom, CastleShelf, DEFAULT_CASTLE, drawGift, giftReady, GiftPop, Item } from './Castle';
+import { Faisca } from './Faisca';
 import { BeltIcon, Bubble, K, KBtn, KCard, KF, KidPiece, speak, Star } from './ui';
 
-type View_ = { k: 'map' } | { k: 'story' } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string }
+type View_ = { k: 'map' } | { k: 'story' } | { k: 'castle' } | { k: 'party' } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string }
   | { k: 'album' } | { k: 'cert'; belt: string } | { k: 'rest' };
 
 const REST_AFTER = 20; // minutos
@@ -65,6 +69,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   const { width } = useWindowDimensions();
   const [v, setV] = useState<View_>(() => (get(kidId)?.seen.includes('historia') ? { k: 'map' } : { k: 'story' }));
   const [gate, setGate] = useState<null | 'exit' | 'more'>(null);
+  const [gift, setGift] = useState<{ item: Item | null } | null>(null);
   const session = useRef({ min: 0, rested: false });
   const W = Math.min(width, 560);
   const px = Math.min(W - 40, 440);
@@ -80,6 +85,8 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   }, [kidId]);
 
   useEffect(() => { setSfx(kid?.sound !== false); }, [kid?.sound]);
+  useEffect(() => { setCalm(!!kid?.calm); return () => setCalm(false); }, [kid?.calm]);
+  const calm = useCalm();
   if (!kid) return null;
   const say = (t: string) => { if (kid.voice) speak(t); };
   const world = (id: string) => WORLDS.find(w => w.id === id)!;
@@ -111,7 +118,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         <View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: K.yellow, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={kid.avatar} size={40} tickle /></View>
       )}
       <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }} numberOfLines={1}>{v.k === 'map' ? `Oi, ${kid.name}!` : v.k === 'album' ? 'Meu álbum' : v.k === 'cert' ? 'Certificado' : ''}</Text>
+        <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }} numberOfLines={1}>{v.k === 'map' ? `Oi, ${kid.name}!` : v.k === 'castle' ? 'Meu Castelo' : v.k === 'album' ? 'Meu álbum' : v.k === 'cert' ? 'Certificado' : ''}</Text>
         {v.k === 'map' && belt ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{belt.name}</Text> : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 11, paddingVertical: 6 }}>
@@ -134,10 +141,24 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         <View style={{ backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 16, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 14, paddingVertical: 6, marginBottom: 6 }}>
           <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink, textAlign: 'center' }}>Siga a trilha: cada mundo ensina uma peça!</Text>
         </View>
-        <TrailMap kid={kid} width={mw} onOpen={(w) => { const seen = kid.seen.includes(w.id); setV({ k: 'world', w: w.id, step: seen ? 99 : 0 }); if (!seen) say(w.intro[0]); }} />
-        <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
-          <KBtn kind="white" title="Meu álbum" onPress={() => setV({ k: 'album' })} style={{ flex: 1 }} />
-          <KBtn kind="white" title="Ver a história" onPress={() => setV({ k: 'story' })} style={{ flex: 1 }} />
+        {giftReady(kid) ? (
+          <Pressable accessibilityLabel="Presente da Faísca" onPress={() => {
+            const item = drawGift(kid);
+            update(kid.id, k => ({ ...k, giftDay: today(), gifts: item ? [...(k.gifts ?? []), item.id] : k.gifts }));
+            sfx('magic'); setGift({ item });
+          }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', backgroundColor: K.yellow, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 12, paddingVertical: 8, transform: [{ translateY: pressed ? 2 : 0 }] })}>
+            <Faisca size={46} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>A Faísca trouxe um presente!</Text>
+              <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>Toque para abrir. Amanhã tem outro.</Text>
+            </View>
+          </Pressable>
+        ) : null}
+        <TrailMap kid={kid} width={mw} onOpen={(w) => { const seen = kid.seen.includes(w.id); setV({ k: 'world', w: w.id, step: seen ? 99 : 0 }); if (!seen) say(w.intro[0]); }} onFinale={() => setV({ k: 'party' })} />
+        <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'stretch' }}>
+          <KBtn small kind="white" title="Castelo" onPress={() => setV({ k: 'castle' })} style={{ flex: 1 }} />
+          <KBtn small kind="white" title="Álbum" onPress={() => setV({ k: 'album' })} style={{ flex: 1 }} />
+          <KBtn small kind="white" title="História" onPress={() => setV({ k: 'story' })} style={{ flex: 1 }} />
         </View>
       </View>
     );
@@ -228,9 +249,20 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         ) : null}
         {next ? <KBtn title={`Próxima: ${next.name}`} onPress={() => { setV({ k: 'level', w: w.id, l: next.id, run: Date.now() }); say(next.say); }} />
           : nextWorld ? <KBtn title={`Ir para ${nextWorld.name}`} onPress={() => { setV({ k: 'world', w: nextWorld.id, step: kid.seen.includes(nextWorld.id) ? 99 : 0 }); if (!kid.seen.includes(nextWorld.id)) say(nextWorld.intro[0]); }} />
+          : WORLDS.every(x => worldDone({ ...kid, stars: { ...kid.stars, [v.l]: Math.max(kid.stars[v.l] ?? 0, v.stars) } }, x.id)) ? <KBtn title="Ir para a Festa da Coroação!" onPress={() => setV({ k: 'party' })} />
           : <KBtn title="Ver meu álbum" onPress={() => setV({ k: 'album' })} />}
         <KBtn kind="white" title="Jogar de novo" onPress={() => setV({ k: 'level', w: w.id, l: v.l, run: Date.now() })} />
         <KBtn kind="white" title="Voltar ao mapa" onPress={() => setV({ k: 'map' })} />
+      </View>
+    );
+  } else if (v.k === 'castle') {
+    body = (
+      <View style={{ gap: 14 }}>
+        <CastleRoom kid={kid} w={Math.min(W - 32, 480)} onChange={(slot, id) => update(kid.id, k => ({ ...k, castle: { ...(k.castle ?? DEFAULT_CASTLE), [slot]: id ?? '' } }))} />
+        <View style={{ backgroundColor: 'rgba(255,255,255,0.88)', borderRadius: 16, borderWidth: 3, borderColor: K.ink, padding: 10 }}>
+          <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink, textAlign: 'center' }}>Toque nos cantinhos com + para decorar. Tocar de novo troca o enfeite.</Text>
+        </View>
+        <CastleShelf kid={kid} />
       </View>
     );
   } else if (v.k === 'album') {
@@ -294,6 +326,9 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     );
   }
 
+  if (v.k === 'party') {
+    return <Coronation name={kid.name} voice={!!kid.voice} onDone={() => { update(kid.id, k => ({ ...k, seen: k.seen.includes('coroacao') ? k.seen : [...k.seen, 'coroacao'] })); setV({ k: 'map' }); }} />;
+  }
   if (v.k === 'story') {
     return <Story name={kid.name} voice={!!kid.voice} onDone={() => { update(kid.id, k => ({ ...k, seen: k.seen.includes('historia') ? k.seen : [...k.seen, 'historia'] })); setV({ k: 'map' }); }} />;
   }
@@ -304,7 +339,8 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       <View style={{ height: ins.top }} />
       {top}
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: ins.bottom + 32, width: '100%', maxWidth: 560, alignSelf: 'center' }}>{body}</ScrollView>
-      {v.k === 'result' ? <Confetti key={v.l + v.stars} /> : null}
+      {gift ? <GiftPop item={gift.item} onClose={() => setGift(null)} onPlace={() => { const it = gift.item; if (it) update(kid.id, k => ({ ...k, castle: { ...(k.castle ?? DEFAULT_CASTLE), [it.slot]: it.id } })); setGift(null); setV({ k: 'castle' }); }} /> : null}
+      {v.k === 'result' && !calm ? <Confetti key={v.l + v.stars} /> : null}
       {gate ? <ParentGate onCancel={() => setGate(null)} onPass={() => { const g = gate; setGate(null); if (g === 'exit') onExit(); else setV({ k: 'map' }); }} /> : null}
     </View>
   );

@@ -2,6 +2,7 @@
 // e voa até a casa certa quando a criança pede uma dica.
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, View } from 'react-native';
+import { useCalm } from './motion';
 import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 
 const ND = Platform.OS !== 'web';
@@ -37,7 +38,9 @@ export const FaiscaArt = memo(function FaiscaArt({ size, blink = false, happy = 
 /** Brilhinho de quatro pontas que pisca. */
 export function Twinkle({ size, delay = 0, color = '#ffffff' }: { size: number; delay?: number; color?: string }) {
   const v = useRef(new Animated.Value(0)).current;
+  const calm = useCalm();
   useEffect(() => {
+    if (calm) { v.setValue(0.8); return; }
     const a = Animated.loop(Animated.sequence([
       Animated.delay(delay),
       Animated.timing(v, { toValue: 1, duration: 600, easing: Easing.out(Easing.quad), useNativeDriver: ND }),
@@ -45,7 +48,7 @@ export function Twinkle({ size, delay = 0, color = '#ffffff' }: { size: number; 
       Animated.delay(900),
     ]));
     a.start(); return () => a.stop();
-  }, []);
+  }, [calm]);
   return (
     <Animated.View pointerEvents="none" style={{ opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] }) }] }}>
       <Svg width={size} height={size} viewBox="0 0 20 20"><Path d="M10 0 Q11.5 8.5 20 10 Q11.5 11.5 10 20 Q8.5 11.5 0 10 Q8.5 8.5 10 0 Z" fill={color} /></Svg>
@@ -57,17 +60,18 @@ export function Twinkle({ size, delay = 0, color = '#ffffff' }: { size: number; 
 export function Faisca({ size = 56, happy = true }: { size?: number; happy?: boolean }) {
   const bob = useRef(new Animated.Value(0)).current;
   const [blink, setBlink] = useState(false);
+  const calm = useCalm();
   useEffect(() => {
     const a = Animated.loop(Animated.sequence([
       Animated.timing(bob, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
       Animated.timing(bob, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
     ]));
-    a.start();
+    if (!calm) a.start();
     let alive = true; let t: any;
     const loop = () => { t = setTimeout(() => { if (!alive) return; setBlink(true); setTimeout(() => alive && setBlink(false), 140); loop(); }, 2000 + Math.random() * 2500); };
     loop();
     return () => { alive = false; clearTimeout(t); a.stop(); };
-  }, []);
+  }, [calm]);
   return (
     <Animated.View style={{ width: size, height: size, transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [-size * 0.06, size * 0.06] }) }, { rotate: bob.interpolate({ inputRange: [0, 1], outputRange: ['-8deg', '8deg'] }) }] }}>
       <View pointerEvents="none" style={{ position: 'absolute', left: -size * 0.18, top: size * 0.1 }}><Twinkle size={size * 0.28} color="#fff3c4" /></View>

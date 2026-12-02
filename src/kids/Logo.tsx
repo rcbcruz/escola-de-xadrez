@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { CharArt } from './Character';
+import { useCalm } from './motion';
 import { LOGO_LETTERS, LOGO_W } from './logoPaths';
 
 const ND = Platform.OS !== 'web';
@@ -39,15 +40,16 @@ function Letter({ i, scale, wave }: { i: number; scale: number; wave: Animated.V
 export function XLogo({ height = 64, animate = true, pepe = true }: { height?: number; animate?: boolean; pepe?: boolean }) {
   const scale = height / H;
   const wave = useRef(new Animated.Value(0)).current;
+  const calm = useCalm();
   useEffect(() => {
-    if (!animate) return;
+    if (!animate || calm) return;
     const a = Animated.loop(Animated.sequence([
       Animated.timing(wave, { toValue: 1, duration: 1400, easing: Easing.linear, useNativeDriver: ND }),
       Animated.delay(2600),
       Animated.timing(wave, { toValue: 0, duration: 0, useNativeDriver: ND }),
     ]));
     a.start(); return () => a.stop();
-  }, [animate]);
+  }, [animate, calm]);
   const w = (LOGO_W + 20) * scale;
   const ps = height * 0.95;
   return (
