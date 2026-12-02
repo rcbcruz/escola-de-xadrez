@@ -13,7 +13,7 @@ import { OOPS } from './talk';
 import { Cell, K, KBtn, KF, KidBoard, KidPiece } from './ui';
 
 type Done = (stars: number, note?: string) => void;
-const kidTheme = { ...DARK, boardLight: K.light, boardDark: K.dark, lastMove: 'rgba(255,200,60,0.55)', selected: 'rgba(79,179,255,0.5)', check: 'rgba(255,90,90,0.75)' };
+export const kidTheme = { ...DARK, boardLight: K.light, boardDark: K.dark, lastMove: 'rgba(255,200,60,0.55)', selected: 'rgba(79,179,255,0.5)', check: 'rgba(255,90,90,0.75)' };
 
 /** Mensagem do jogo dita por um personagem, que mostra no rosto o que aconteceu: fica triste no erro e comemora no acerto. */
 function Line({ text, tone, who = 'p' }: { text: string; tone?: 'ok' | 'bad' | null; who?: Kind }) {

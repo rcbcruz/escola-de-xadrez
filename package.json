@@ -34,7 +34,8 @@
     "build:web": "expo export -p web && node scripts/pwa.mjs",
     "typecheck": "tsc --noEmit",
     "test:review": "tsx scripts/review-test.ts",
-    "test:kids": "tsx scripts/kids-test.ts"
+    "test:kids": "tsx scripts/kids-test.ts",
+    "test:arena": "N=6 tsx scripts/arena-test.ts"
   },
   "private": true
 }

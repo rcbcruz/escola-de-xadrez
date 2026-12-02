@@ -17,6 +17,7 @@ import WelcomeScreen from './src/screens/WelcomeScreen';
 import ChooserScreen from './src/screens/ChooserScreen';
 import { KIDS_ONLY } from './src/kidsOnly';
 import ParentsScreen from './src/screens/ParentsScreen';
+import WhyChessScreen from './src/screens/WhyChessScreen';
 import DrillScreen from './src/screens/DrillScreen';
 import KidsApp from './src/kids/KidsApp';
 import { Fredoka_500Medium } from '@expo-google-fonts/fredoka/500Medium';
@@ -52,7 +53,7 @@ function Shell() {
   const { ready, settings, getJSON } = useStore();
   const [menu, setMenu] = useState(false);
   // Quem está usando: a tela de escolha (ao abrir o app), o adulto ou uma criança (modo Kids).
-  const [mode, setMode] = useState<'choose' | 'adult' | 'parents' | { kid: string }>('choose');
+  const [mode, setMode] = useState<'choose' | 'adult' | 'parents' | 'why' | { kid: string }>('choose');
   const profile = ready ? getJSON<{ name: string } | null>('profile', null) : null;
   // Tira a tela de abertura animada (index.html) quando o app está pronto.
   useEffect(() => { if (ready && Platform.OS === 'web') (window as any).__hideSplash?.(); }, [ready]);
@@ -111,7 +112,9 @@ function Shell() {
         <NavCtx.Provider value={nav}>
           <View style={{ flex: 1, backgroundColor: theme.bg }}>
             {mode === 'choose'
-              ? <ChooserScreen onAdult={() => { setStack([]); setMode('adult'); }} onKid={id => setMode({ kid: id })} onParents={() => { if (KIDS_ONLY) setMode('parents'); else { setStack([{ name: 'parents' }]); setMode('adult'); } }} />
+              ? <ChooserScreen onAdult={() => { setStack([]); setMode('adult'); }} onKid={id => setMode({ kid: id })} onParents={() => { if (KIDS_ONLY) setMode('parents'); else { setStack([{ name: 'parents' }]); setMode('adult'); } }} onWhy={() => setMode('why')} />
+              : mode === 'why'
+                ? <ThemeCtx.Provider value={XEQ_THEME}><View style={{ flex: 1, backgroundColor: XEQ_THEME.bg }}><WhyChessScreen onBack={() => setMode('choose')} backText="Voltar" /></View></ThemeCtx.Provider>
               : mode === 'parents'
                 ? <ThemeCtx.Provider value={XEQ_THEME}><NavCtx.Provider value={{ ...nav, pop: () => setMode('choose') }}><View style={{ flex: 1, backgroundColor: XEQ_THEME.bg }}><ParentsScreen /></View></NavCtx.Provider></ThemeCtx.Provider>
                 : <KidsApp kidId={mode.kid} onExit={() => setMode('choose')} />}

@@ -16,11 +16,14 @@ import Story from './Story';
 import Coronation from './Coronation';
 import { CastleRoom, CastleShelf, DEFAULT_CASTLE, drawGift, giftReady, GiftPop, Item, ItemArt, itemsUnlocked, nextItem, prevNeed } from './Castle';
 import { onKid } from './events';
+import { ArenaGame, ArenaList } from './Arena';
+import { botById, BotId, BOTS } from './arena';
+import { Robot, RobotArt } from './Robot';
 import { Victory } from './Result';
 import { Faisca } from './Faisca';
 import { BeltIcon, Bubble, K, KBtn, KCard, KF, KidPiece, speak, Star, Lock } from './ui';
 
-type View_ = { k: 'map' } | { k: 'story' } | { k: 'castle' } | { k: 'party' } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string; prev: number; now: number; note?: string }
+type View_ = { k: 'map' } | { k: 'story' } | { k: 'castle' } | { k: 'party' } | { k: 'league' } | { k: 'leagueGame'; bot: BotId; run: number } | { k: 'leagueWin'; bot: BotId; stars: number; note?: string; first: boolean } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string; prev: number; now: number; note?: string }
   | { k: 'album' } | { k: 'cert'; belt: string } | { k: 'rest' };
 
 const REST_AFTER = 20; // minutos
@@ -99,6 +102,23 @@ function Chest({ ready, open }: { ready: boolean; open: boolean }) {
 }
 
 /** As três missões do dia e o baú. */
+/** Entrada da Liga dos Robôs no mapa. Abre depois do mundo do xeque-mate. */
+function LeagueCard({ kid, onOpen }: { kid: Kid; onOpen: () => void }) {
+  const open = worldDone(kid, 'mate');
+  const wins = BOTS.filter(b => (kid.arena?.[b.id]?.wins ?? 0) > 0).length;
+  return (
+    <Pressable accessibilityLabel="Liga dos Robôs" disabled={!open} onPress={() => { sfx('pop'); onOpen(); }}
+      style={({ pressed }) => ({ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: open ? '#e5f3ff' : '#eef3f8', borderRadius: 20, borderWidth: 3, borderColor: open ? K.ink : '#9fb0c4', padding: 10, transform: [{ translateY: pressed ? 2 : 0 }] })}>
+      <View style={{ flexDirection: 'row' }}>{BOTS.slice(0, 2).map((b, i) => <View key={b.id} style={{ marginLeft: i ? -18 : 0 }}><RobotArt color={open ? b.color : '#c9d6e3'} size={54} mood="feliz" /></View>)}</View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: KF.title, fontSize: 19, color: open ? K.ink : K.mute }}>Liga dos Robôs</Text>
+        <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: open ? K.ink : K.mute }}>{open ? (wins ? `Você já venceu ${wins} de ${BOTS.length} robôs.` : 'Partidas de verdade contra robôs!') : 'Abre quando você terminar a Arena do Xeque-mate.'}</Text>
+      </View>
+      {open ? null : <Lock size={20} color="#9fb0c4" />}
+    </Pressable>
+  );
+}
+
 function Missions({ kid, onChest }: { kid: Kid; onChest: () => void }) {
   const d = dailyOf(kid); const ms = MISSIONS(d); const all = ms.every(m => m.done);
   const icon = (id: string, done: boolean) => (
@@ -161,6 +181,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   const [gate, setGate] = useState<null | 'exit' | 'more'>(null);
   const [gift, setGift] = useState<{ item: Item | null } | null>(null);
   const session = useRef({ min: 0, rested: false });
+  const firstWin = useRef(false);
   const W = Math.min(width, 560);
   const px = Math.min(W - 40, 440);
 
@@ -212,7 +233,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   const top = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 }}>
       {v.k !== 'map' ? (
-        <Pressable accessibilityLabel="Voltar" onPress={() => { sfx('pop'); setV(v.k === 'level' ? { k: 'world', w: v.w, step: 99 } : v.k === 'cert' ? { k: 'album' } : { k: 'map' }); }} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: K.card, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityLabel="Voltar" onPress={() => { sfx('pop'); setV(v.k === 'level' ? { k: 'world', w: v.w, step: 99 } : v.k === 'cert' ? { k: 'album' } : v.k === 'leagueGame' || v.k === 'leagueWin' ? { k: 'league' } : { k: 'map' }); }} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: K.card, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}>
           <Svg width={14} height={22} viewBox="0 0 12 20"><Path d="M10 2L2 10l8 8" stroke={K.ink} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
         </Pressable>
       ) : (
@@ -264,11 +285,49 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
           </Pressable>
         ) : null}
         <TrailMap kid={kid} width={mw} onOpen={(w) => { const seen = kid.seen.includes(w.id); setV({ k: 'world', w: w.id, step: seen ? 99 : 0 }); if (!seen) say(w.intro[0]); }} onFinale={() => setV({ k: 'party' })} />
+        <LeagueCard kid={kid} onOpen={() => setV({ k: 'league' })} />
         <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'stretch' }}>
           <KBtn small kind="white" title="Castelo" onPress={() => setV({ k: 'castle' })} style={{ flex: 1 }} />
           <KBtn small kind="white" title="Álbum" onPress={() => setV({ k: 'album' })} style={{ flex: 1 }} />
           <KBtn small kind="white" title="História" onPress={() => setV({ k: 'story' })} style={{ flex: 1 }} />
         </View>
+      </View>
+    );
+  } else if (v.k === 'league') {
+    body = <ArenaList kid={kid} onPlay={id => setV({ k: 'leagueGame', bot: id, run: Date.now() })} />;
+  } else if (v.k === 'leagueGame') {
+    const bot = botById(v.bot);
+    body = <ArenaGame key={v.run} bot={bot} kid={kid} px={Math.min(px, 420)}
+      onEnd={(r, stars) => update(kid.id, k => {
+        const rec = k.arena?.[bot.id] ?? { wins: 0, games: 0, stars: 0 };
+        if (r === 'win') firstWin.current = rec.wins === 0;
+        const d = dailyOf(k);
+        return { ...k, arena: { ...(k.arena ?? {}), [bot.id]: { wins: rec.wins + (r === 'win' ? 1 : 0), games: rec.games + 1, stars: Math.max(rec.stars, stars) } }, daily: r === 'win' ? { ...d, levels: d.levels + 1, stars: d.stars + stars } : k.daily };
+      })}
+      onWin={(stars, note) => setV({ k: 'leagueWin', bot: bot.id, stars, note, first: firstWin.current })}
+      onExit={() => setV({ k: 'league' })} />;
+  } else if (v.k === 'leagueWin') {
+    const bot = botById(v.bot); const i = BOTS.indexOf(bot); const next = BOTS[i + 1];
+    body = (
+      <View style={{ gap: 14 }}>
+        <Victory key={`${v.bot}-${v.stars}`} hero={kid.avatar} avatar={kid.avatar} color={bot.color} stars={v.stars} note={v.note} onSay={say} partner={<Robot color={bot.color} size={92} mood="tonto" />} />
+        {v.first && next ? (
+          <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff7d6' }}>
+            <RobotArt color={next.color} size={64} mood="feliz" />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: KF.title, fontSize: 19, color: K.ink }}>Novo robô liberado: {next.name}!</Text>
+              <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>nível {next.rating}. {next.lesson}</Text>
+            </View>
+          </KCard>
+        ) : v.first && !next ? (
+          <KCard style={{ alignItems: 'center', gap: 6, backgroundColor: '#fff7d6' }}>
+            <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, textAlign: 'center' }}>Você é campeã(o) da Liga dos Robôs!</Text>
+            <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink, textAlign: 'center' }}>Agora dá para jogar com pessoas de verdade, com um adulto ajudando.</Text>
+          </KCard>
+        ) : null}
+        {next ? <KBtn title={`Enfrentar o ${next.name}`} onPress={() => setV({ k: 'leagueGame', bot: next.id, run: Date.now() })} /> : null}
+        <KBtn kind="white" title={`Jogar de novo com o ${bot.name}`} onPress={() => setV({ k: 'leagueGame', bot: bot.id, run: Date.now() })} />
+        <KBtn kind="white" title="Voltar para a Liga" onPress={() => setV({ k: 'league' })} />
       </View>
     );
   } else if (v.k === 'world') {

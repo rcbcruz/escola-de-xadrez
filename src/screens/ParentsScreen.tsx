@@ -5,6 +5,8 @@ import { AVATARS, BELTS, MAX_STARS, TIPS_FOR_PARENTS, WORLDS } from '../kids/dat
 import { currentBelt, nextLevel, syncBelts, today, totalStars, useKids, weekMinutes, worldDone } from '../kids/profiles';
 import { XLogo } from '../kids/Logo';
 import { KIDS_ONLY } from '../kidsOnly';
+import { BOTS } from '../kids/arena';
+import WhyChessScreen from './WhyChessScreen';
 import { KidPiece } from '../kids/ui';
 import { useNav } from '../nav';
 import { F, useTheme } from '../theme';
@@ -14,11 +16,19 @@ export default function ParentsScreen() {
   const t = useTheme(); const nav = useNav();
   const { kids, update, remove } = useKids();
   const [del, setDel] = useState<string | null>(null);
+  const [why, setWhy] = useState(false);
+  if (why) return <WhyChessScreen onBack={() => setWhy(false)} backText="Área dos pais" />;
   return (
     <Screen>
       {KIDS_ONLY ? <View style={{ alignItems: 'flex-start', marginBottom: -4 }}><XLogo height={34} /></View> : null}
       <Header title="Área dos pais" onBack={nav.pop} backText={KIDS_ONLY ? 'Voltar' : undefined} />
       <T muted>O progresso de cada criança no Xequinho. Os perfis guardam só o primeiro nome e ficam neste aparelho.</T>
+      <Pressable accessibilityRole="button" onPress={() => setWhy(true)}>
+        <Card style={{ gap: 4, borderWidth: 2, borderColor: t.primary }}>
+          <T v="strong">Por que xadrez?</T>
+          <T muted>A história da Judit Polgár, o que o xadrez exercita e o que as pesquisas dizem.</T>
+        </Card>
+      </Pressable>
       {!kids.length ? <Card><T>Nenhuma criança ainda. Na tela "Quem vai jogar?", toque em {KIDS_ONLY ? 'Começar a aventura' : 'Modo Kids'} para criar um perfil.</T></Card> : null}
       {kids.map(k => {
         const a = AVATARS.find(x => x.kind === k.avatar)!;
@@ -56,6 +66,16 @@ export default function ParentsScreen() {
                   ))}
                 </Row>
               </View>
+              <View style={{ gap: 4 }}>
+                <T v="label" muted>Liga dos Robôs (partidas de verdade)</T>
+                <T>{(() => {
+                  const won = BOTS.filter(b => (k.arena?.[b.id]?.wins ?? 0) > 0);
+                  const games = BOTS.reduce((a, b) => a + (k.arena?.[b.id]?.games ?? 0), 0);
+                  if (!worldDone(k, 'mate')) return 'Abre quando a criança terminar a Arena do Xeque-mate.';
+                  if (!games) return 'Ainda não jogou. Os robôs vão do nível 250 ao 700, como os bots iniciantes do chess.com.';
+                  return won.length ? `Venceu ${won.map(b => `${b.name} (nível ${b.rating})`).join(', ')}, em ${games} ${games === 1 ? 'partida' : 'partidas'}.` : `${games} ${games === 1 ? 'partida' : 'partidas'}, ainda sem vitória: o Bip é o primeiro.`;
+                })()}</T>
+              </View>
               {cur ? (
                 <View style={{ borderLeftWidth: 3, borderLeftColor: t.primary, paddingLeft: 12, gap: 2 }}>
                   <T v="label" color={t.accent}>Para fazer junto</T>
@@ -86,9 +106,10 @@ export default function ParentsScreen() {
           </Section>
         );
       })}
-      <Section title="Como o rcpolgar Kids ensina">
+      <Section title={KIDS_ONLY ? 'Como o Xequinho ensina' : 'Como o rcpolgar Kids ensina'}>
         <Card style={{ gap: 8 }}>
           <T>Uma peça de cada vez, em minijogos curtos e em tabuleiros pequenos. A criança só vê a partida completa depois de conhecer todas as peças.</T>
+          <T>Depois vem a Liga dos Robôs: partidas de verdade contra cinco robôs, do nível 250 ao 700 (valores aproximados). Nos três primeiros, a Faísca avisa quando uma peça vai ficar sem proteção e deixa voltar o lance; nos dois últimos, a criança joga sozinha, como num torneio.</T>
           <T>Errar nunca tira estrelas: o app mostra para onde a peça pode ir e deixa tentar de novo. Depois de {20} minutos seguidos, ele sugere uma pausa.</T>
           <T>Sem anúncios, sem compras e sem conversa com estranhos.</T>
         </Card>

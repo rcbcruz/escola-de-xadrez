@@ -77,7 +77,7 @@ function FallingStar({ i, on, size, onLand }: { i: number; on: boolean; size: nu
 }
 
 /** Topo da tela de resultado: faixa, palco com o herói e a criança, estrelas e a fala do herói. */
-export function Victory({ hero, avatar, color, stars, note, onSay }: { hero: Kind; avatar: Kind; color: string; stars: number; note?: string; onSay: (t: string) => void }) {
+export function Victory({ hero, avatar, color, stars, note, onSay, partner }: { hero: Kind; avatar: Kind; color: string; stars: number; note?: string; onSay: (t: string) => void; partner?: React.ReactNode }) {
   const [talk, setTalk] = useState(false);
   const hop = useRef(new Animated.Value(0)).current;
   const bubble = useRef(new Animated.Value(0)).current;
@@ -102,7 +102,7 @@ export function Victory({ hero, avatar, color, stars, note, onSay }: { hero: Kin
         <Rays size={300} color={color} />
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 30 }}>
           <Animated.View style={{ transform: [{ translateY: ty }] }}><KidPiece kind={hero} size={132} mood={heroMood} tickle /></Animated.View>
-          <Animated.View style={{ marginLeft: -18, transform: [{ translateY: Animated.multiply(ty, 0.6) }] }}><KidPiece kind={avatar} size={92} mood={kidMood} /></Animated.View>
+          <Animated.View style={{ marginLeft: -18, transform: [{ translateY: Animated.multiply(ty, 0.6) }] }}>{partner ?? <KidPiece kind={avatar} size={92} mood={kidMood} />}</Animated.View>
         </View>
         <View style={{ width: 240, height: 22, borderRadius: 12, backgroundColor: '#5cb86a', borderWidth: 3, borderColor: I, marginTop: -12 }} />
       </View>

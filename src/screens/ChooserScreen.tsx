@@ -13,7 +13,7 @@ import { K, KBtn, KCard, KF, KidPiece } from '../kids/ui';
 import { useStore } from '../store';
 import { F, useTheme } from '../theme';
 
-export default function ChooserScreen({ onAdult, onKid, onParents }: { onAdult: () => void; onKid: (id: string) => void; onParents: () => void }) {
+export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { onAdult: () => void; onKid: (id: string) => void; onParents: () => void; onWhy?: () => void }) {
   const t = useTheme(); const ins = useSafeAreaInsets();
   const { getJSON } = useStore();
   const { kids, add, update, remove } = useKids();
@@ -146,6 +146,11 @@ export default function ChooserScreen({ onAdult, onKid, onParents }: { onAdult: 
               <Text style={{ fontFamily: F.semi, fontSize: 15, color: KIDS_ONLY ? K.ink : t.mute }}>Área dos pais</Text>
             </Pressable>
           </View>
+        ) : null}
+        {KIDS_ONLY && onWhy ? (
+          <Pressable onPress={onWhy} style={[pill, { alignSelf: 'center' }]} accessibilityRole="button">
+            <Text style={{ fontFamily: F.semi, fontSize: 15, color: K.ink }}>Por que xadrez? (para os pais)</Text>
+          </Pressable>
         ) : null}
       </ScrollView>
       {gate ? <ParentGate title={gateFor === 'edit' ? 'Editar perfis' : 'Área dos pais'} onCancel={() => setGate(false)} onPass={() => { setGate(false); if (gateFor === 'edit') setEdit(true); else onParents(); }} /> : null}

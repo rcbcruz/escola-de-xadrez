@@ -1,0 +1,74 @@
+// Confere a Arena dos Robôs: cada robô ganha do anterior na maioria das partidas, e o treinador
+// percebe peça sem proteção, xeque-mate perdido e captura boa.  npx tsx scripts/arena-test.ts
+import { Chess } from 'chess.js';
+import { afterKidMove, botById, botMove, BotId, BOTS, freeCapture, points } from '../src/kids/arena';
+
+let seed = 7;
+const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+let fails = 0;
+const check = (ok: boolean, msg: string) => { if (!ok) { fails++; console.log('FALHOU:', msg); } };
+
+function play(white: BotId, black: BotId) {
+  const c = new Chess();
+  for (let ply = 0; ply < 160 && !c.isGameOver(); ply++) {
+    const m = botMove(c.fen(), c.turn() === 'w' ? white : black, rnd);
+    if (!m) break; c.move(m);
+  }
+  if (c.isCheckmate()) return c.turn() === 'w' ? 0 : 1;
+  if (c.isGameOver()) return 0.5;
+  const p = points(c.fen()); // sem fim: decide pelos pontos capturados
+  return p.kid > p.bot + 2 ? 1 : p.bot > p.kid + 2 ? 0 : 0.5;
+}
+
+// 1) Força: o robô de cima ganha do de baixo (metade das partidas com cada cor).
+const N = Number(process.env.N ?? 10);
+for (let i = 1; i < BOTS.length; i++) {
+  const strong = BOTS[i].id, weak = BOTS[i - 1].id; let s = 0;
+  const t0 = Date.now();
+  for (let g = 0; g < N; g++) s += g % 2 ? 1 - play(weak, strong) : play(strong, weak);
+  console.log(`${strong} x ${weak}: ${s}/${N} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  check(s / N >= 0.6, `${strong} deveria ganhar de ${weak}`);
+}
+
+// 2) Treinador.
+const bip = botById('bip'), tico = botById('tico');
+// Cavalo branco vai para uma casa atacada por peão preto: deve avisar e oferecer voltar o lance.
+{
+  const fen = 'rnbqkbnr/ppp1pppp/8/3p4/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 2';
+  const c = new Chess(fen); const mv = c.move('Nc3'); c.undo();
+  const mv2 = new Chess(fen).move({ from: 'g1', to: 'f3' });
+  check(!afterKidMove(fen, mv2, bip).undo, 'Cf3 é seguro, não deveria avisar');
+  const bad = new Chess('rnbqkbnr/ppp1pppp/8/3p4/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 2').move({ from: 'g1', to: 'h3' });
+  check(!afterKidMove(fen, bad, bip).undo, 'Ch3 não fica atacado');
+  void mv;
+}
+{
+  // Cavalo em e5 atacado por peão d6, sem defesa: Ce5 é erro.
+  const fen = 'rnbqkbnr/ppp2ppp/3p4/4p3/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 3';
+  const mv = new Chess(fen).move('Nxe5');
+  const cm = afterKidMove(fen, mv, bip);
+  check(!!cm.undo, 'Cxe5 entrega o cavalo para o peão: deveria avisar');
+}
+{
+  // Mate do pastor disponível (Dxf7#); jogar outra coisa deve ser apontado.
+  const fen = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
+  const other = new Chess(fen).move('Nf3');
+  check(/xeque-mate/.test(afterKidMove(fen, other, bip).text), 'deveria avisar do mate perdido (Bip)');
+  check(!!afterKidMove(fen, other, tico).arrow, 'no Tico mostra a seta do mate perdido');
+  const mate = new Chess(fen).move('Qxf7#');
+  check(!/Psiu/.test(afterKidMove(fen, mate, bip).text), 'jogar o mate não é erro');
+}
+{
+  // Captura de graça: torre preta solta em a5 atacada pelo bispo e1? Use dama capturando torre solta.
+  const fen = '4k3/8/8/r7/8/8/8/Q3K3 w - - 0 1';
+  const f = freeCapture(new Chess(fen));
+  check(!!f && f.to === 'a5' && f.gain === 5, 'Dxa5 ganha a torre');
+  const mv = new Chess(fen).move('Qxa5');
+  check(/Boa captura/.test(afterKidMove(fen, mv, bip).text), 'deveria elogiar a captura');
+}
+{
+  const p = points('4k3/8/8/8/8/8/8/Q3K3 w - - 0 1');
+  check(p.kid === 39 && p.bot === 30, `placar errado ${p.kid} x ${p.bot}`);
+}
+console.log(fails ? `${fails} problema(s)` : 'tudo certo');
+process.exit(fails ? 1 : 0);

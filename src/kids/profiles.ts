@@ -7,6 +7,7 @@ export type Kid = {
   id: string; name: string; avatar: Kind; age: 'pequeno' | 'medio' | 'grande'; voice: boolean; sound?: boolean; calm?: boolean;
   /** Meu Castelo: item escolhido em cada cantinho e itens ganhos de presente. */ castle?: Record<string, string>; gifts?: string[]; giftDay?: string;
   /** Missões do dia: o que já fez hoje e se o baú foi aberto. */ daily?: Daily;
+  /** Liga dos Robôs: vitórias, partidas e melhores estrelas contra cada robô. */ arena?: Partial<Record<string, { wins: number; games: number; stars: number }>>;
   stars: Record<string, number>; seen: string[]; minutes: Record<string, number>; belts: { name: string; at: number }[]; created: number;
 };
 export type Daily = { day: string; levels: number; stars: number; tickle: boolean; claimed: boolean };
