@@ -2,7 +2,9 @@
 import React, { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { AVATARS, BELTS, MAX_STARS, TIPS_FOR_PARENTS, WORLDS } from '../kids/data';
-import { currentBelt, nextLevel, today, totalStars, useKids, weekMinutes, worldDone } from '../kids/profiles';
+import { currentBelt, nextLevel, syncBelts, today, totalStars, useKids, weekMinutes, worldDone } from '../kids/profiles';
+import { XLogo } from '../kids/Logo';
+import { KIDS_ONLY } from '../kidsOnly';
 import { KidPiece } from '../kids/ui';
 import { useNav } from '../nav';
 import { F, useTheme } from '../theme';
@@ -14,15 +16,17 @@ export default function ParentsScreen() {
   const [del, setDel] = useState<string | null>(null);
   return (
     <Screen>
-      <Header title="Área dos pais" onBack={nav.pop} />
+      {KIDS_ONLY ? <View style={{ alignItems: 'flex-start', marginBottom: -4 }}><XLogo height={34} /></View> : null}
+      <Header title="Área dos pais" onBack={nav.pop} backText={KIDS_ONLY ? 'Voltar' : undefined} />
       <T muted>O progresso de cada criança no Xequinho. Os perfis guardam só o primeiro nome e ficam neste aparelho.</T>
-      {!kids.length ? <Card><T>Nenhuma criança ainda. Na tela "Quem vai jogar?", toque em Modo Kids para criar um perfil.</T></Card> : null}
+      {!kids.length ? <Card><T>Nenhuma criança ainda. Na tela "Quem vai jogar?", toque em {KIDS_ONLY ? 'Começar a aventura' : 'Modo Kids'} para criar um perfil.</T></Card> : null}
       {kids.map(k => {
         const a = AVATARS.find(x => x.kind === k.avatar)!;
         const done = WORLDS.filter(w => worldDone(k, w.id));
         const cur = WORLDS.find(w => !worldDone(k, w.id));
-        const nl = nextLevel(k); const belt = currentBelt(k);
-        const nextBelt = BELTS.find(b => !k.belts.some(x => x.name === b.name));
+        const belts = syncBelts(k); // faixas pelos mundos terminados, mesmo antes de a criança abrir o jogo de novo
+        const nl = nextLevel(k); const belt = currentBelt({ ...k, belts });
+        const nextBelt = BELTS.find(b => !belts.some(x => x.name === b.name));
         const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); const key = d.toLocaleDateString('sv-SE'); return { key, m: k.minutes[key] ?? 0, l: d.toLocaleDateString('pt-BR', { weekday: 'narrow' }) }; });
         const maxM = Math.max(20, ...days.map(d => d.m));
         return (

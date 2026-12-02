@@ -18,7 +18,7 @@ import { CastleRoom, CastleShelf, DEFAULT_CASTLE, drawGift, giftReady, GiftPop, 
 import { onKid } from './events';
 import { Victory } from './Result';
 import { Faisca } from './Faisca';
-import { BeltIcon, Bubble, K, KBtn, KCard, KF, KidPiece, speak, Star } from './ui';
+import { BeltIcon, Bubble, K, KBtn, KCard, KF, KidPiece, speak, Star, Lock } from './ui';
 
 type View_ = { k: 'map' } | { k: 'story' } | { k: 'castle' } | { k: 'party' } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string; prev: number; now: number; note?: string }
   | { k: 'album' } | { k: 'cert'; belt: string } | { k: 'rest' };
@@ -298,10 +298,10 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
             const prevOk = i === 0 || (kid.stars[w.levels[i - 1].id] ?? 0) > 0; const st = kid.stars[l.id] ?? 0;
             return (
               <Pressable key={l.id} disabled={!prevOk} onPress={() => { sfx('pop'); setV({ k: 'level', w: w.id, l: l.id, run: Date.now() }); say(l.say); }}
-                style={({ pressed }) => ({ borderRadius: 24, backgroundColor: K.ink, paddingBottom: pressed ? 1 : 6, marginTop: pressed ? 5 : 0, opacity: prevOk ? 1 : 0.6 })}>
+                style={({ pressed }) => ({ borderRadius: 24, backgroundColor: K.ink, paddingBottom: pressed ? 1 : 6, marginTop: pressed ? 5 : 0 })}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 22, borderWidth: 3, borderColor: K.ink, backgroundColor: prevOk ? K.card : '#e8eef5' }}>
-                <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: prevOk ? w.color : '#c9d6e3', borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink }}>{i + 1}</Text></View>
-                <View style={{ flex: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 19, color: K.ink }}>{l.name}{l.bonus ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.uva }}>  bônus</Text> : null}</Text><View style={{ flexDirection: 'row', gap: 3, marginTop: 4 }}>{[0, 1, 2].map(k => <Star key={k} size={20} on={k < st} />)}</View></View>
+                <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: prevOk ? w.color : '#dbe5ef', borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}>{prevOk ? <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink }}>{i + 1}</Text> : <Lock size={20} />}</View>
+                <View style={{ flex: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 19, color: prevOk ? K.ink : K.mute }}>{l.name}{l.bonus ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.uva }}>  bônus</Text> : null}</Text><View style={{ flexDirection: 'row', gap: 3, marginTop: 4 }}>{[0, 1, 2].map(k => <Star key={k} size={20} on={k < st} />)}</View></View>
                 </View>
               </Pressable>
             );
@@ -388,9 +388,10 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         {BELTS.map(b => {
           const got = kid.belts.find(x => x.name === b.name);
           return (
-            <Pressable key={b.name} disabled={!got} onPress={() => setV({ k: 'cert', belt: b.name })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: K.card, borderRadius: 18, borderWidth: 3, borderColor: K.ink, padding: 12, opacity: got ? 1 : 0.6 }}>
-              <BeltIcon color={b.color} tip={b.tip} size={50} />
-              <View style={{ flex: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>{b.name}</Text><Text style={{ fontFamily: KF.med, fontSize: 14, color: K.mute }}>{b.title}{got ? ' · toque para ver o certificado' : ''}</Text></View>
+            <Pressable key={b.name} disabled={!got} onPress={() => setV({ k: 'cert', belt: b.name })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: got ? K.card : '#eef3f8', borderRadius: 18, borderWidth: 3, borderColor: got ? K.ink : '#9fb0c4', padding: 12 }}>
+              <BeltIcon color={got ? b.color : '#c9d6e3'} tip={got ? b.tip : undefined} size={50} />
+              <View style={{ flex: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 18, color: got ? K.ink : K.mute }}>{b.name}</Text><Text style={{ fontFamily: KF.med, fontSize: 14, color: K.mute }}>{b.title}{got ? ' · toque para ver o certificado' : ''}</Text></View>
+              {got ? null : <Lock size={18} color="#9fb0c4" />}
             </Pressable>
           );
         })}
@@ -441,7 +442,8 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       <Scene tint={v.k === 'world' || v.k === 'level' || v.k === 'result' ? world(v.w).color : '#9fd4a6'}  />
       <View style={{ height: ins.top }} />
       {top}
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: ins.bottom + 32, width: '100%', maxWidth: 560, alignSelf: 'center' }}>{body}</ScrollView>
+      {/* Cada tela começa do topo (sem herdar a rolagem da tela anterior). */}
+      <ScrollView key={v.k === 'level' || v.k === 'world' ? `${v.k}-${v.w}` : v.k} contentContainerStyle={{ padding: 16, paddingBottom: ins.bottom + 32, width: '100%', maxWidth: 560, alignSelf: 'center' }}>{body}</ScrollView>
       {gift ? <GiftPop item={gift.item} onClose={() => setGift(null)} onPlace={() => { const it = gift.item; if (it) update(kid.id, k => ({ ...k, castle: { ...(k.castle ?? DEFAULT_CASTLE), [it.slot]: it.id } })); setGift(null); setV({ k: 'castle' }); }} /> : null}
       {v.k === 'result' && !calm ? <Confetti key={v.l + v.stars} /> : null}
       {gate ? <ParentGate onCancel={() => setGate(null)} onPass={() => { const g = gate; setGate(null); if (g === 'exit') onExit(); else setV({ k: 'map' }); }} /> : null}

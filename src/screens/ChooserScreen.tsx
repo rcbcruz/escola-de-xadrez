@@ -9,7 +9,7 @@ import { KIDS_ONLY } from '../kidsOnly';
 import { Scene } from '../kids/Scene';
 import { ParentGate } from '../kids/KidsApp';
 import { totalStars, useKids } from '../kids/profiles';
-import { K, KBtn, KF, KidPiece } from '../kids/ui';
+import { K, KBtn, KCard, KF, KidPiece } from '../kids/ui';
 import { useStore } from '../store';
 import { F, useTheme } from '../theme';
 
@@ -24,40 +24,61 @@ export default function ChooserScreen({ onAdult, onKid, onParents }: { onAdult: 
   const [creating, setCreating] = useState(false);
   const [gate, setGate] = useState(false);
   const [name, setName] = useState('');
+  const [missing, setMissing] = useState(false);
   const [avatar, setAvatar] = useState(AVATARS[0].kind);
   const [age, setAge] = useState<'pequeno' | 'medio' | 'grande'>('medio');
 
+  const pill = { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.9)', borderWidth: 2, borderColor: K.ink };
   const card = { borderRadius: 22, padding: 16, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 14 };
   if (creating) {
+    const AGES = [['pequeno', '4 a 6'], ['medio', '7 a 9'], ['grande', '10 a 12']] as const;
+    const ageNote = age === 'pequeno' ? 'O app lê tudo em voz alta.' : 'A voz pode ser ligada na área dos pais.';
+    const create = () => {
+      if (!name.trim()) { setMissing(true); return; }
+      const k = add({ name: name.trim().slice(0, 20), avatar, age, voice: age === 'pequeno' });
+      setCreating(false); setName(''); setMissing(false); onKid(k.id);
+    };
+    const label = { fontFamily: KF.title, fontSize: 18, color: K.ink } as const;
     return (
       <View style={{ flex: 1, backgroundColor: K.bg }}>
         <Scene />
-        <ScrollView contentContainerStyle={{ padding: 22, paddingTop: ins.top + 22, paddingBottom: ins.bottom + 30, gap: 16, width: '100%', maxWidth: 480, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
-          <XLogo height={44} />
-          <Text style={{ fontFamily: KF.title, fontSize: 30, color: K.ink }}>Novo jogador</Text>
-          <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink }}>Só o primeiro nome ou um apelido. Não pedimos e-mail nem outros dados da criança.</Text>
-          <TextInput value={name} onChangeText={setName} placeholder="Nome da criança" placeholderTextColor="#8aa597" autoCapitalize="words"
-            style={{ fontFamily: KF.semi, fontSize: 20, color: K.ink, backgroundColor: K.card, borderRadius: 18, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 16, paddingVertical: 14 }} />
-          <Text style={{ fontFamily: KF.semi, fontSize: 17, color: K.ink }}>Escolha um amigo</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {AVATARS.map(a => (
-              <Pressable key={a.kind} onPress={() => setAvatar(a.kind)} style={{ alignItems: 'center', gap: 4, padding: 8, borderRadius: 18, backgroundColor: avatar === a.kind ? K.card : 'rgba(255,255,255,0.5)', borderWidth: 3, borderColor: avatar === a.kind ? K.ink : 'transparent' }}>
-                <View style={{ width: 66, height: 66, borderRadius: 33, backgroundColor: a.color, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={a.kind} size={56} mood={avatar === a.kind ? 'animado' : 'feliz'} /></View>
-                <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{a.name}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <Text style={{ fontFamily: KF.semi, fontSize: 17, color: K.ink }}>Idade</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {([['pequeno', '4 a 6'], ['medio', '7 a 9'], ['grande', '10 a 12']] as const).map(([k, l]) => (
-              <Pressable key={k} onPress={() => setAge(k)} style={{ flex: 1, paddingVertical: 12, borderRadius: 16, alignItems: 'center', backgroundColor: age === k ? K.yellow : K.card, borderWidth: 3, borderColor: K.ink }}>
-                <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink }}>{l} anos</Text>
-              </Pressable>
-            ))}
-          </View>
-          <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>Para 4 a 6 anos, o app lê tudo em voz alta.</Text>
-          <KBtn title="Criar e começar" onPress={() => { if (!name.trim()) return; const k = add({ name: name.trim().slice(0, 20), avatar, age, voice: age === 'pequeno' }); setCreating(false); setName(''); onKid(k.id); }} />
-          <KBtn kind="white" title="Cancelar" onPress={() => setCreating(false)} />
+        <ScrollView contentContainerStyle={{ padding: 18, paddingTop: ins.top + 18, paddingBottom: ins.bottom + 30, gap: 14, width: '100%', maxWidth: 480, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+          <View style={{ alignItems: 'center' }}><XLogo height={46} /></View>
+          <KCard style={{ gap: 14, padding: 18 }}>
+            <View style={{ gap: 4 }}>
+              <Text style={{ fontFamily: KF.title, fontSize: 28, color: K.ink }}>Novo jogador</Text>
+              <Text style={{ fontFamily: KF.med, fontSize: 15, lineHeight: 21, color: K.mute }}>Só o primeiro nome ou um apelido. Não pedimos e-mail nem outros dados da criança.</Text>
+            </View>
+            <TextInput value={name} onChangeText={n => { setName(n); if (n.trim()) setMissing(false); }} placeholder="Nome da criança" placeholderTextColor="#8aa0b8" autoCapitalize="words" maxLength={20} returnKeyType="done"
+              accessibilityLabel="Nome da criança"
+              style={{ fontFamily: KF.semi, fontSize: 20, color: K.ink, backgroundColor: '#f3f9ff', borderRadius: 16, borderWidth: 3, borderColor: missing ? '#d9473f' : K.ink, paddingHorizontal: 16, paddingVertical: 12 }} />
+            {missing ? <Text style={{ fontFamily: KF.semi, fontSize: 15, color: '#d9473f', marginTop: -6 }}>Escreva o nome para começar.</Text> : null}
+            <Text style={label}>Escolha um amigo</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
+              {AVATARS.map(a => {
+                const on = avatar === a.kind;
+                return (
+                  <Pressable key={a.kind} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={a.name} onPress={() => setAvatar(a.kind)}
+                    style={{ width: '31.5%', alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 18, backgroundColor: on ? '#fff7d6' : '#f3f9ff', borderWidth: 3, borderColor: on ? K.ink : '#d6e6f5' }}>
+                    <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: a.color, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={a.kind} size={54} mood={on ? 'animado' : 'feliz'} /></View>
+                    <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>{a.name}</Text>
+                    {on ? <View style={{ position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: '#5cb86a', borderWidth: 2.5, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: KF.title, fontSize: 13, color: '#fff', marginTop: -1 }}>✓</Text></View> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={label}>Idade</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {AGES.map(([k, l]) => (
+                <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: age === k }} onPress={() => setAge(k)} style={{ flex: 1, paddingVertical: 11, borderRadius: 16, alignItems: 'center', backgroundColor: age === k ? K.yellow : '#f3f9ff', borderWidth: 3, borderColor: age === k ? K.ink : '#d6e6f5' }}>
+                  <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>{l} anos</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.mute, marginTop: -6 }}>{ageNote}</Text>
+          </KCard>
+          <KBtn title="Criar e começar" onPress={create} />
+          <KBtn kind="white" title="Cancelar" onPress={() => { setCreating(false); setMissing(false); }} />
         </ScrollView>
       </View>
     );
@@ -118,10 +139,10 @@ export default function ChooserScreen({ onAdult, onKid, onParents }: { onAdult: 
         {edit ? <Text style={{ fontFamily: F.body, fontSize: 14, color: KIDS_ONLY ? K.ink : t.mute }}>Toque no nome para mudar. Apagar remove o perfil e o progresso da criança deste aparelho.</Text> : null}
         {kids.length ? (
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
-            <Pressable onPress={() => { if (edit) { setEdit(false); setDel(null); } else { setGateFor('edit'); setGate(true); } }} style={{ padding: 12 }}>
+            <Pressable onPress={() => { if (edit) { setEdit(false); setDel(null); } else { setGateFor('edit'); setGate(true); } }} style={KIDS_ONLY ? pill : { padding: 12 }}>
               <Text style={{ fontFamily: F.semi, fontSize: 15, color: KIDS_ONLY ? K.ink : edit ? t.accent : t.mute }}>{edit ? 'Pronto' : 'Editar perfis'}</Text>
             </Pressable>
-            <Pressable onPress={() => { setGateFor('parents'); setGate(true); }} style={{ padding: 12 }}>
+            <Pressable onPress={() => { setGateFor('parents'); setGate(true); }} style={KIDS_ONLY ? pill : { padding: 12 }}>
               <Text style={{ fontFamily: F.semi, fontSize: 15, color: KIDS_ONLY ? K.ink : t.mute }}>Área dos pais</Text>
             </Pressable>
           </View>

@@ -61,14 +61,14 @@ export function Chevron({ color }: { color?: string }) {
   return <Svg width={8} height={14} viewBox="0 0 8 14"><Path d="M1 1l6 6-6 6" stroke={color ?? t.mute} strokeWidth={2} fill="none" strokeLinecap="round" /></Svg>;
 }
 
-export function Header({ title, onBack, right }: { title: string; onBack?: () => void; right?: React.ReactNode }) {
+export function Header({ title, onBack, right, backText }: { title: string; onBack?: () => void; right?: React.ReactNode; backText?: string }) {
   const t = useTheme(); const nav = useNav();
   return (
     <View style={{ gap: 2, marginBottom: 2 }}>
       {onBack ? (
         <Pressable onPress={onBack} accessibilityLabel="Voltar" hitSlop={10} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 40, paddingRight: 12, opacity: pressed ? 0.6 : 1 })}>
           <Svg width={10} height={17} viewBox="0 0 12 20"><Path d="M10 2L2 10l8 8" stroke={t.accent} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
-          <Text style={{ fontFamily: F.semi, fontSize: 15, color: t.accent }}>{backLabel(nav)}</Text>
+          <Text style={{ fontFamily: F.semi, fontSize: 15, color: t.accent }}>{backText ?? backLabel(nav)}</Text>
         </Pressable>
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 }}>

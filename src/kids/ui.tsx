@@ -240,6 +240,11 @@ export function Bubble({ kind, color, text, onSpeak }: { kind: Kind; color: stri
 }
 
 /** Cartão de brinquedo (fundo branco, contorno de tinta). */
+/** Cadeado para o que ainda não abriu (no lugar de deixar o cartão transparente). */
+export const Lock = ({ size = 22, color = '#55627e' }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size * 1.15} viewBox="0 0 20 23"><Path d="M5 10 V7 a5 5 0 0 1 10 0 V10" stroke={color} strokeWidth={2.6} fill="none" strokeLinecap="round" /><Rect x={2} y={10} width={16} height={12} rx={3} fill={color} /><Circle cx={10} cy={15.5} r={1.8} fill="#fff" /></Svg>
+);
+
 export const KCard = ({ children, style }: { children: React.ReactNode; style?: any }) => (
   <View style={[{ backgroundColor: K.card, borderRadius: 22, borderWidth: 3, borderColor: K.ink, padding: 14 }, style]}>{children}</View>
 );

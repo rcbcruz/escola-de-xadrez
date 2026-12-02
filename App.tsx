@@ -38,7 +38,7 @@ import SummaryScreen from './src/screens/SummaryScreen';
 import TestScreen from './src/screens/TestScreen';
 import TrainScreen from './src/screens/TrainScreen';
 import { StoreProvider, useStore } from './src/store';
-import { DARK, F, LIGHT, ThemeCtx } from './src/theme';
+import { DARK, F, LIGHT, Theme, ThemeCtx } from './src/theme';
 
 const TABS: { key: TabKey; label: string; icon: (c: string) => React.ReactNode }[] = [
   { key: 'plan', label: 'Plano', icon: c => <Svg width={24} height={24} viewBox="0 0 24 24" fill="none"><Rect x={4} y={4.5} width={16} height={16} rx={3} stroke={c} strokeWidth={1.8} /><Path d="M8 3v3M16 3v3M8 12l2.5 2.5L16 9" stroke={c} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg> },
@@ -113,7 +113,7 @@ function Shell() {
             {mode === 'choose'
               ? <ChooserScreen onAdult={() => { setStack([]); setMode('adult'); }} onKid={id => setMode({ kid: id })} onParents={() => { if (KIDS_ONLY) setMode('parents'); else { setStack([{ name: 'parents' }]); setMode('adult'); } }} />
               : mode === 'parents'
-                ? <NavCtx.Provider value={{ ...nav, pop: () => setMode('choose') }}><ParentsScreen /></NavCtx.Provider>
+                ? <ThemeCtx.Provider value={XEQ_THEME}><NavCtx.Provider value={{ ...nav, pop: () => setMode('choose') }}><View style={{ flex: 1, backgroundColor: XEQ_THEME.bg }}><ParentsScreen /></View></NavCtx.Provider></ThemeCtx.Provider>
                 : <KidsApp kidId={mode.kid} onExit={() => setMode('choose')} />}
           </View>
           <EngineHost />
@@ -174,6 +174,9 @@ function Enter({ children, from }: { children: React.ReactNode; from: number }) 
     </Animated.View>
   );
 }
+
+/** Cores do Xequinho para a área dos pais no link só das crianças (mesmo layout, sem o verde do app adulto). */
+const XEQ_THEME: Theme = { ...LIGHT, bg: '#e9f5ff', surf: '#ffffff', surf2: '#d9eaf7', line: '#c9dcec', ink: '#26324d', mute: '#55627e', accent: '#2f6fb0', primary: '#ffc93c', primaryInk: '#26324d', primaryEdge: '#d9a21f' };
 
 export default function App() {
   const [loaded] = useFonts({

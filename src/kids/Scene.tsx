@@ -73,11 +73,12 @@ export function Scene({ tint = '#9fd4a6', hills = true }: { tint?: string; hills
         </Defs>
         <Rect x={0} y={0} width="100%" height="100%" fill="url(#ceu)" />
       </Svg>
-      <Animated.View style={{ position: 'absolute', right: -44, top: 54, transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
+      {/* O sol espia do canto, longe dos títulos e dos textos. */}
+      <Animated.View style={{ position: 'absolute', right: -58, top: -52, transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
         <Svg width={150} height={150} viewBox="-75 -75 150 150">
           {Array.from({ length: 12 }, (_, i) => <Path key={i} d="M-6 -46 L0 -66 L6 -46 Z" fill="#ffe08a" transform={`rotate(${i * 30})`} />)}
           <Circle r={38} fill="#ffc93c" stroke={INK} strokeWidth={4} />
-          <Circle cx={-12} cy={-12} r={8} fill="#ffe08a" />
+          <Circle cx={-14} cy={10} r={8} fill="#ffe08a" />
         </Svg>
       </Animated.View>
       <Drift top={height * 0.08} w={110} dur={70000} delay={0.15} width={width} />
