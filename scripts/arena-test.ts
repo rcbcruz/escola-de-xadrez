@@ -2,6 +2,7 @@
 // percebe peça sem proteção, xeque-mate perdido e captura boa.  npx tsx scripts/arena-test.ts
 import { Chess } from 'chess.js';
 import { afterKidMove, botById, botMove, BotId, BOTS, freeCapture, points, PREP } from '../src/kids/arena';
+import { MENTORS } from '../src/kids/mentors';
 
 let seed = 7;
 const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -29,6 +30,15 @@ for (let i = 1; i < BOTS.length; i++) {
   for (let g = 0; g < N; g++) s += g % 2 ? 1 - play(weak, strong) : play(strong, weak);
   console.log(`${strong} x ${weak}: ${s}/${N} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   check(s / N >= 0.6, `${strong} deveria ganhar de ${weak}`);
+}
+
+// 1b) Mentores (duelo do Caminho do Mestre): ganham do Bop, como o Capitão Ferrugem.
+if (N > 0)
+for (const m of MENTORS) {
+  let s = 0; const t0 = Date.now(); const id = m.id as BotId;
+  for (let g = 0; g < N; g++) s += g % 2 ? 1 - play('bop', id) : play(id, 'bop');
+  console.log(`${m.id} x bop: ${s}/${N} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  check(s / N >= 0.6, `${m.id} deveria ganhar do bop`);
 }
 
 // 2) Treinador.
@@ -77,6 +87,14 @@ for (const [id, p] of Object.entries(PREP)) p!.level.items.forEach((q, i) => {
   const ok = q.accept.filter(x => all.includes(x));
   console.log(`treino ${id}.${i}: ${ok.length}/${all.length} (${ok.join(' ')})`);
   check(ok.length > 0 && ok.length < all.length, `treino ${id}.${i} sem jogada certa ou com todas certas`);
+});
+// 4) Caminho do Mestre: cada pergunta tem jogada certa e legal, e nem toda jogada serve.
+for (const m of MENTORS) for (const st of m.path) if (st.kind === 'move') st.level.items.forEach((q, i) => {
+  const all = new Chess(q.fen).moves();
+  const ok = q.accept.filter(x => all.includes(x));
+  if (ok.length !== q.accept.length) console.log(`  ${st.id}.${i}: jogadas aceitas que não são legais: ${q.accept.filter(x => !all.includes(x)).join(' ')}`);
+  console.log(`caminho ${st.id}.${i}: ${ok.length}/${all.length} (${ok.join(' ')})`);
+  check(ok.length > 0 && ok.length < all.length && ok.length === q.accept.length, `caminho ${st.id}.${i} com problema`);
 });
 console.log(fails ? `${fails} problema(s)` : 'tudo certo');
 process.exit(fails ? 1 : 0);

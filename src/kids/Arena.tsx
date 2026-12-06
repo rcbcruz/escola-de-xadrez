@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Board from '../components/Board';
-import { afterBotMove, afterKidMove, bestMove, Bot, botMove, BotId, BOTS, Comment, pieceName, points, PREP, VALUE } from './arena';
+import { afterBotMove, afterKidMove, bestMove, Bot, botMove, BotId, BOTS, Comment, de, O, o, pieceName, points, PREP, VALUE } from './arena';
 import { Faisca } from './Faisca';
 import { KidChess } from './Levels';
 import type { Kid } from './profiles';
@@ -151,7 +151,8 @@ export function BossIntro({ bot, onAccept, onLeave, onSay, onPrep }: { bot: Bot;
 }
 
 /** Uma partida contra um robô. A criança joga com as brancas. */
-export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep }: { bot: Bot; kid: Kid; px: number; onWin: (stars: number, note?: string) => void; onEnd: (r: 'win' | 'loss' | 'draw', stars: number) => void; onExit: () => void; onSay: (t: string) => void; onPrep?: () => void }) {
+export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, avatar, exitLabel = 'Voltar para a Liga' }: { bot: Bot; kid: Kid; px: number; onWin: (stars: number, note?: string) => void; onEnd: (r: 'win' | 'loss' | 'draw', stars: number) => void; onExit: () => void; onSay: (t: string) => void; onPrep?: () => void;
+  /** Desenho no lugar do robô (o mentor, no duelo do Caminho do Mestre). */ avatar?: (mood: RobotMood, size: number) => React.ReactNode; exitLabel?: string }) {
   const base: RobotMood = bot.look === 'robo' ? 'feliz' : 'bravo';
   const [intro, setIntro] = useState(bot.boss > 0);
   const [taunt, setTaunt] = useState(bot.taunts.start);
@@ -175,11 +176,11 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep }:
     const h = helps.current.hints + helps.current.undos; const stars = h === 0 ? 3 : h <= 3 ? 2 : 1;
     onEnd(r, r === 'win' ? stars : 0);
     if (r === 'win') {
-      setMood('tonto'); setTaunt(bot.taunts.defeated); setSay({ text: `XEQUE-MATE! Você ganhou do ${bot.name}!`, tone: 'ok' }); sfx('win');
+      setMood('tonto'); setTaunt(bot.taunts.defeated); setSay({ text: `XEQUE-MATE! Você ganhou ${de(bot)}!`, tone: 'ok' }); sfx('win');
       setTimeout(() => alive.current && onWin(stars, h ? 'ganhar sem dicas e sem voltar jogadas.' : undefined), 1800);
     } else {
       setMood(r === 'loss' ? 'vitoria' : 'pensando'); setTaunt(r === 'loss' ? bot.taunts.win : 'Empatamos! Quero revanche!'); if (r === 'loss') onSay(bot.taunts.win);
-      setSay({ text: r === 'loss' ? `O ${bot.name} deu xeque-mate.` : 'Empate! Ninguém ganhou.', tone: 'bad' });
+      setSay({ text: r === 'loss' ? `${O(bot)} deu xeque-mate.` : 'Empate! Ninguém ganhou.', tone: 'bad' });
       setTimeout(() => alive.current && setOops(true), 900);
     }
   };
@@ -223,7 +224,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep }:
     helps.current.undos++; setLast(null); setArrow(null); setMood(base); sfx('whoosh');
     setSay({ text: 'Jogada desfeita. Olhe com calma: o que o adversário pode capturar?' });
   };
-  const goOn = () => { if (!ask) return; const p = ask.post; setAsk(null); setArrow(null); setSay({ text: `O ${bot.name} está pensando…` }); robotTurn(p); };
+  const goOn = () => { if (!ask) return; const p = ask.post; setAsk(null); setArrow(null); setSay({ text: `${O(bot)} está pensando…` }); robotTurn(p); };
 
   const hint = () => {
     if (think || over || ask) return;
@@ -250,7 +251,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep }:
   return (
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: bot.boss ? '#2b2547' : bot.color + '33', alignItems: 'center', justifyContent: 'center' }}><Robot color={bot.color} size={70} look={bot.look} mood={mood} /></View>
+        <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: bot.boss ? '#2b2547' : bot.color + '33', alignItems: 'center', justifyContent: 'center' }}>{avatar ? avatar(mood, 70) : <Robot color={bot.color} size={70} look={bot.look} mood={mood} />}</View>
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }} numberOfLines={1}>{bot.name}</Text>
           <View style={{ alignSelf: 'flex-start', backgroundColor: K.card, borderRadius: 12, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 3 }}>
@@ -283,8 +284,8 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep }:
           <KBtn small tight kind={over ? 'yellow' : 'white'} title={over ? 'Jogar de novo' : 'Recomeçar'} onPress={restart} style={{ flex: 1.1 }} />
         </View>
       )}
-      {over && over !== 'win' ? <KBtn small kind="white" title="Voltar para a Liga" onPress={onExit} /> : null}
-      {oops ? <TryAgain who={kid.avatar} draw={over === 'draw'} title={over === 'draw' ? 'Empatou: ninguém ganhou.' : `O ${bot.name} ganhou dessa vez.`} tip={over === 'draw' ? 'quando estiver ganhando, procure o xeque-mate e não deixe o rei do robô sem lances.' : bot.tip} onRetry={restart} onLook={() => setOops(false)} /> : null}
+      {over && over !== 'win' ? <KBtn small kind="white" title={exitLabel} onPress={onExit} /> : null}
+      {oops ? <TryAgain who={kid.avatar} draw={over === 'draw'} title={over === 'draw' ? 'Empatou: ninguém ganhou.' : `${O(bot)} ganhou dessa vez.`} tip={over === 'draw' ? 'quando estiver ganhando, procure o xeque-mate e não deixe o rei do adversário sem lances.' : bot.tip} onRetry={restart} onLook={() => setOops(false)} /> : null}
     </View>
   );
 }

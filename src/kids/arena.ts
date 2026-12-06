@@ -3,7 +3,9 @@
 import { Chess, Move, Square } from 'chess.js';
 import type { MoveL } from './data';
 
-export type BotId = 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca';
+export type BotId = 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca' | MentorBotId;
+/** Os mentores também jogam (duelo do Caminho do Mestre), cada um com o seu estilo. */
+export type MentorBotId = 'brasa' | 'onda' | 'casco' | 'zape';
 /** Desenho do adversário: robozinho, pirata, dragão ou o Lorde Bagunça. */
 export type BotLook = 'robo' | 'pirata' | 'dragao' | 'lorde';
 /** Falas do adversário durante a partida. */
@@ -23,7 +25,13 @@ export type Bot = {
   /** Dica da tela de derrota. */
   tip: string;
   taunts: Taunts;
+  /** Artigo do nome ("a Brasa"); o padrão é "o". */
+  art?: 'a' | 'o';
 };
+/** "o Bip", "a Brasa"; "O Bip"; "do Bip", "da Brasa". */
+export const o = (b: Bot) => `${b.art ?? 'o'} ${b.name}`;
+export const O = (b: Bot) => `${(b.art ?? 'o').toUpperCase()} ${b.name}`;
+export const de = (b: Bot) => `d${b.art ?? 'o'} ${b.name}`;
 
 // Começa com robozinhos fofos e vai ficando "assustador" (de brincadeira): pirata, dragão e o Lorde Bagunça,
 // que mandou o Vento Bagunça embaralhar o reino. Chefão vencido vira amigo.
@@ -109,6 +117,26 @@ function deepScores(c: Chess, depth: number, ms: number) {
   return scoreMoves(new Chess(c.fen()), depth, Date.now() + ms, top) ?? two;
 }
 
+/** Distância (em casas de rei) entre duas casas. */
+const dist = (a: string, b: string) => Math.max(Math.abs(a.charCodeAt(0) - b.charCodeAt(0)), Math.abs(+a[1] - +b[1]));
+const kingSq = (c: Chess, color: 'w' | 'b') => { for (const row of c.board()) for (const p of row) if (p && p.type === 'k' && p.color === color) return p.square; return 'e1'; };
+const centrality = (s: string) => 7 - (Math.abs(s.charCodeAt(0) - 100.5) + Math.abs(+s[1] - 4.5));
+/** O jeito de cada mentor: um bônus na escolha do lance, por cima da busca. */
+const STYLE: Record<MentorBotId, (c: Chess, m: Move) => number> = {
+  // Fogo: adora xeque, captura e chegar perto do rei inimigo.
+  brasa: (c, m) => (m.san.includes('+') ? 45 : 0) + (m.captured ? 20 : 0) + (m.piece !== 'k' && m.piece !== 'p' ? (dist(m.from, kingSq(c, m.color === 'w' ? 'b' : 'w')) - dist(m.to, kingSq(c, m.color === 'w' ? 'b' : 'w'))) * 12 : 0),
+  // Água: peças no centro, com calma.
+  onda: (_c, m) => (m.piece !== 'k' ? (centrality(m.to) - centrality(m.from)) * 9 : 0),
+  // Pedra: roque, peças protegidas e nada de peça solta.
+  casco: (c, m) => {
+    if (m.isKingsideCastle() || m.isQueensideCastle()) return 70;
+    c.move(m); const foe = c.turn(); const hit = c.isAttacked(m.to, foe); const guard = c.isAttacked(m.to, m.color); c.undo();
+    return hit && !guard ? -CP[m.piece] * 0.6 : guard ? 15 : 0;
+  },
+  // Raio: tira as peças de casa rápido, faz o roque e não sai cedo com a rainha.
+  zape: (c, m) => (m.isKingsideCastle() || m.isQueensideCastle() ? 55 : 0) + ((m.piece === 'n' || m.piece === 'b') && (m.from[1] === '1' || m.from[1] === '8') ? 35 : 0) + (m.piece === 'q' && c.moveNumber() < 8 ? -50 : 0),
+};
+
 const pickRandom = <T,>(xs: T[], rnd: () => number) => xs[Math.floor(rnd() * xs.length)];
 const mateIn1 = (c: Chess) => c.moves({ verbose: true }).find(m => { c.move(m); const ok = c.isCheckmate(); c.undo(); return ok; }) ?? null;
 
@@ -130,10 +158,12 @@ export function botMove(fen: string, id: BotId, rnd: () => number = Math.random)
     const checks = ms.filter(m => m.san.includes('+'));
     return checks.length && rnd() < 0.3 ? pickRandom(checks, rnd) : pickRandom(ms, rnd);
   }
-  const cfg = { ferrugem: { depth: 2, noise: 140, blunder: 0.15 }, dragao: { depth: 2, noise: 60, blunder: 0.08 }, bagunca: { depth: 3, noise: 30, blunder: 0.04 } }[id];
+  const cfg = { ferrugem: { depth: 2, noise: 140, blunder: 0.15 }, dragao: { depth: 2, noise: 60, blunder: 0.08 }, bagunca: { depth: 3, noise: 30, blunder: 0.04 },
+    brasa: { depth: 2, noise: 110, blunder: 0.14 }, onda: { depth: 2, noise: 70, blunder: 0.10 }, casco: { depth: 2, noise: 90, blunder: 0.12 }, zape: { depth: 2, noise: 90, blunder: 0.12 } }[id];
   const mate = mateIn1(c); if (mate) return mate;
   if (rnd() < cfg.blunder) return pickRandom(ms, rnd);
-  const scored = deepScores(c, cfg.depth, SEARCH.ms).map(x => ({ ...x, v: x.v + (rnd() - 0.5) * 2 * cfg.noise }));
+  const style = STYLE[id as MentorBotId];
+  const scored = deepScores(c, cfg.depth, SEARCH.ms).map(x => ({ ...x, v: x.v + (style ? style(c, x.m) : 0) + (rnd() - 0.5) * 2 * cfg.noise }));
   scored.sort((a, b) => b.v - a.v);
   return scored[0].m;
 }
@@ -188,28 +218,28 @@ export function afterKidMove(preFen: string, mv: Move, bot: Bot): Comment {
   if (danger) {
     const victim = pieceName(danger.captured!);
     return bot.coach
-      ? { text: `Cuidado! Assim o ${bot.name} pode capturar ${victim} em ${danger.to} (vale ${VALUE[danger.captured!]}). Quer voltar a jogada?`, undo: true, tone: 'bad', arrow: { from: danger.from, to: danger.to } }
+      ? { text: `Cuidado! Assim ${o(bot)} pode capturar ${victim} em ${danger.to} (vale ${VALUE[danger.captured!]}). Quer voltar a jogada?`, undo: true, tone: 'bad', arrow: { from: danger.from, to: danger.to } }
       : { text: 'O robô está pensando…' };
   }
   if (mv.captured) {
     const gain = captureGain(pre, mv);
     return gain > 0
       ? { text: `Boa captura! Você ganhou ${pieceName(mv.captured)} (${VALUE[mv.captured]} ${VALUE[mv.captured] === 1 ? 'ponto' : 'pontos'}).`, tone: 'ok' }
-      : { text: `Troca! Você capturou ${pieceName(mv.captured)}, e o ${bot.name} pode capturar de volta.` };
+      : { text: `Troca! Você capturou ${pieceName(mv.captured)}, e ${o(bot)} pode capturar de volta.` };
   }
-  if (post.inCheck()) return { text: `Xeque! O rei do ${bot.name} precisa fugir.`, tone: 'ok' };
+  if (post.inCheck()) return { text: `Xeque! O rei ${de(bot)} precisa fugir.`, tone: 'ok' };
   const free = bot.coach ? freeCapture(pre) : null;
-  if (free && free.gain >= 2) return { text: `Você viu? ${cap(pieceName(free.captured!))} do ${bot.name} em ${free.to} estava sem proteção.`, arrow: { from: free.from, to: free.to } };
-  return { text: `O ${bot.name} está pensando…` };
+  if (free && free.gain >= 2) return { text: `Você viu? ${cap(pieceName(free.captured!))} ${de(bot)} em ${free.to} estava sem proteção.`, arrow: { from: free.from, to: free.to } };
+  return { text: `${O(bot)} está pensando…` };
 }
 
 /** Comentário depois do lance do robô (a criança vai jogar agora). */
 export function afterBotMove(c: Chess, mv: Move, bot: Bot): Comment {
   if (c.inCheck()) return { text: 'Seu rei está em xeque! Fuja com o rei, coloque uma peça na frente ou capture quem deu o xeque.', tone: 'bad' };
-  if (mv.captured) return { text: `O ${bot.name} capturou ${pieceName(mv.captured)}. ${bot.coach ? 'Será que dá para capturar de volta?' : 'Sua vez!'}`, tone: 'bad' };
+  if (mv.captured) return { text: `${O(bot)} capturou ${pieceName(mv.captured)}. ${bot.coach ? 'Será que dá para capturar de volta?' : 'Sua vez!'}`, tone: 'bad' };
   if (bot.coach && mateIn1(c)) return { text: 'Tem um xeque-mate escondido! Procure os xeques.', tone: 'ok' };
   const free = bot.coach ? freeCapture(c) : null;
-  if (free && free.gain >= 2) return { text: `Olhe bem: tem uma peça do ${bot.name} sem proteção!`, tone: 'ok' };
+  if (free && free.gain >= 2) return { text: `Olhe bem: tem uma peça ${de(bot)} sem proteção!`, tone: 'ok' };
   return { text: TIPS[Math.floor(Math.random() * TIPS.length)] };
 }
 
@@ -237,12 +267,12 @@ export const sq = (s: string) => s as Square;
 
 // ---------- Treino antes de cada chefão ----------
 /** Jogadas que não deixam nenhuma peça para o adversário capturar de graça. */
-function safeMoves(fen: string) {
+export function safeMoves(fen: string) {
   const c = new Chess(fen);
   return c.moves({ verbose: true }).filter(m => { c.move(m); const t = freeCapture(c); c.undo(); return !t || t.gain < 2; }).map(m => m.san);
 }
 /** Capturas que ganham pontos (ou xeque-mate). */
-function winningMoves(fen: string) {
+export function winningMoves(fen: string) {
   const c = new Chess(fen);
   return c.moves({ verbose: true }).filter(m => { if (m.captured && captureGain(c, m) > 0) return true; c.move(m); const mate = c.isCheckmate(); c.undo(); return mate; }).map(m => m.san);
 }
@@ -266,3 +296,26 @@ export const PREP: Partial<Record<BotId, { name: string; say: string; level: Mov
     item('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', ['Qxf7#'], 'Rainha e bispo juntos: dê xeque-mate!', 'Um ataque em dupla: o bispo protege a rainha no f7.', 'Procure uma jogada em que a rainha e o bispo atacam juntos o rei.'),
   ] } },
 };
+
+// ---------- Ajudantes para montar exercícios (jogadas certas calculadas, nunca escritas à mão) ----------
+/** Jogadas que dão xeque-mate. */
+export function mateMoves(fen: string) { const c = new Chess(fen); return c.moves().filter(m => { c.move(m); const ok = c.isCheckmate(); c.undo(); return ok; }); }
+/** Jogadas que dão xeque. */
+export function checkMoves(fen: string) { const c = new Chess(fen); return c.moves().filter(m => { c.move(m); const ok = c.inCheck(); c.undo(); return ok; }); }
+/** Jogadas que tiram um cavalo ou bispo da casa inicial, ou fazem o roque. */
+export function devMoves(fen: string) {
+  const c = new Chess(fen); const home = c.turn() === 'w' ? '1' : '8';
+  return c.moves({ verbose: true }).filter(m => m.san.startsWith('O-O') || ((m.piece === 'n' || m.piece === 'b') && m.from[1] === home)).map(m => m.san);
+}
+/** Jogadas depois das quais o adversário não tem xeque-mate em uma. */
+export function stopMateMoves(fen: string) {
+  const c = new Chess(fen);
+  return c.moves().filter(m => { c.move(m); const ok = mateMoves(c.fen()).length === 0; c.undo(); return ok; });
+}
+/** Promoções em que a peça nova não fica para o adversário capturar de graça. */
+export function safePromotions(fen: string) {
+  const c = new Chess(fen);
+  return c.moves({ verbose: true }).filter(m => m.promotion === 'q').filter(m => { c.move(m); const t = freeCapture(c); c.undo(); return !t || t.gain < 2; }).map(m => m.san);
+}
+/** Posição depois de uma sequência de jogadas a partir do início. */
+export function fenAfter(moves: string) { const c = new Chess(); if (moves) for (const m of moves.split(' ')) c.move(m); return c.fen(); }
