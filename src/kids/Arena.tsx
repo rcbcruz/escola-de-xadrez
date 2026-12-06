@@ -5,10 +5,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Board from '../components/Board';
-import { ThemeCtx } from '../theme';
-import { afterBotMove, afterKidMove, bestMove, Bot, botMove, BotId, BOTS, Comment, pieceName, points, VALUE } from './arena';
+import { afterBotMove, afterKidMove, bestMove, Bot, botMove, BotId, BOTS, Comment, pieceName, points, PREP, VALUE } from './arena';
 import { Faisca } from './Faisca';
-import { kidTheme } from './Levels';
+import { KidChess } from './Levels';
 import type { Kid } from './profiles';
 import { TryAgain } from './Result';
 import { Robot, RobotArt, RobotMood } from './Robot';
@@ -43,7 +42,7 @@ export function PieceValues() {
 const won = (kid: Kid, id: BotId) => (kid.arena?.[id]?.wins ?? 0) > 0;
 
 /** Lista da Liga: começa com robozinhos e sobe até os chefões. Chefão vencido aparece como amigo. */
-export function ArenaList({ kid, onPlay }: { kid: Kid; onPlay: (id: BotId) => void }) {
+export function ArenaList({ kid, onPlay, onPrep }: { kid: Kid; onPlay: (id: BotId) => void; onPrep: (id: BotId) => void }) {
   const final = BOTS[BOTS.length - 1];
   return (
     <View style={{ gap: 12 }}>
@@ -60,8 +59,10 @@ export function ArenaList({ kid, onPlay }: { kid: Kid; onPlay: (id: BotId) => vo
         const open = botOpen(kid, i); const rec = kid.arena?.[b.id]; const beat = won(kid, b.id);
         const dark = b.boss > 0 && open && !beat;
         const ink = dark ? '#ffffff' : open ? K.ink : K.mute;
+        const prep = PREP[b.id]; const prepStars = kid.prep?.[b.id] ?? 0;
         return (
-          <Pressable key={b.id} accessibilityLabel={`${b.name}, nível ${b.rating}`} disabled={!open} onPress={() => { sfx('pop'); onPlay(b.id); }}
+          <View key={b.id} style={{ gap: 6 }}>
+          <Pressable accessibilityLabel={`${b.name}, nível ${b.rating}`} disabled={!open} onPress={() => { sfx('pop'); onPlay(b.id); }}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: dark ? '#2b2547' : open ? K.card : '#eef3f8', borderRadius: 20, borderWidth: b.boss === 2 && open ? 4 : 3, borderColor: b.boss === 2 && open ? '#ffc93c' : open ? K.ink : '#9fb0c4', padding: 10, transform: [{ translateY: pressed ? 2 : 0 }] })}>
             <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: dark ? '#40366a' : open ? b.color + '33' : '#dbe5ef', alignItems: 'center', justifyContent: 'center' }}>
               <RobotArt color={b.color} size={74} look={b.look} shadow={!open} mood={beat ? (b.boss ? 'amigo' : 'tonto') : b.boss ? 'bravo' : 'feliz'} />
@@ -79,6 +80,15 @@ export function ArenaList({ kid, onPlay }: { kid: Kid; onPlay: (id: BotId) => vo
               {rec?.wins ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ flexDirection: 'row' }}>{[0, 1, 2].map(x => <Star key={x} size={16} on={x < rec.stars} />)}</View><Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.mute }}>{rec.wins} {rec.wins === 1 ? 'vitória' : 'vitórias'}</Text></View> : null}
             </View>
           </Pressable>
+          {prep && open ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={prep.name} onPress={() => { sfx('pop'); onPrep(b.id); }}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: 26, backgroundColor: '#fffbea', borderRadius: 16, borderWidth: 2.5, borderColor: K.ink, paddingVertical: 8, paddingHorizontal: 12, transform: [{ translateY: pressed ? 2 : 0 }] })}>
+              <Faisca size={30} />
+              <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{prep.name}</Text>
+              {prepStars ? <View style={{ flexDirection: 'row' }}>{[0, 1, 2].map(x => <Star key={x} size={14} on={x < prepStars} />)}</View> : <Text style={{ fontFamily: KF.title, fontSize: 13, color: K.ink }}>Treinar</Text>}
+            </Pressable>
+          ) : null}
+          </View>
         );
       })}
       <PieceValues />
@@ -87,7 +97,7 @@ export function ArenaList({ kid, onPlay }: { kid: Kid; onPlay: (id: BotId) => vo
 }
 
 /** Entrada do chefão: palco escuro, raios, ele cresce e treme, e solta a provocação. */
-export function BossIntro({ bot, onAccept, onLeave, onSay }: { bot: Bot; onAccept: () => void; onLeave: () => void; onSay: (t: string) => void }) {
+export function BossIntro({ bot, onAccept, onLeave, onSay, onPrep }: { bot: Bot; onAccept: () => void; onLeave: () => void; onSay: (t: string) => void; onPrep?: () => void }) {
   const calm = useCalm();
   const grow = useRef(new Animated.Value(calm ? 1 : 0)).current;
   const flash = useRef(new Animated.Value(0)).current;
@@ -133,6 +143,7 @@ export function BossIntro({ bot, onAccept, onLeave, onSay }: { bot: Bot; onAccep
         <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: '#e6dcff' }}>Não tenha medo! {bot.lesson}</Text>
       </View>
       <KBtn title="Aceitar o desafio!" onPress={onAccept} style={{ alignSelf: 'stretch' }} />
+      {onPrep ? <KBtn small kind="white" title="Treinar antes com a Faísca" onPress={onPrep} style={{ alignSelf: 'stretch' }} /> : null}
       <KBtn small kind="white" title="Agora não" onPress={onLeave} style={{ alignSelf: 'stretch' }} />
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#ffffff', opacity: flash }} />
     </View>
@@ -140,7 +151,7 @@ export function BossIntro({ bot, onAccept, onLeave, onSay }: { bot: Bot; onAccep
 }
 
 /** Uma partida contra um robô. A criança joga com as brancas. */
-export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay }: { bot: Bot; kid: Kid; px: number; onWin: (stars: number, note?: string) => void; onEnd: (r: 'win' | 'loss' | 'draw', stars: number) => void; onExit: () => void; onSay: (t: string) => void }) {
+export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep }: { bot: Bot; kid: Kid; px: number; onWin: (stars: number, note?: string) => void; onEnd: (r: 'win' | 'loss' | 'draw', stars: number) => void; onExit: () => void; onSay: (t: string) => void; onPrep?: () => void }) {
   const base: RobotMood = bot.look === 'robo' ? 'feliz' : 'bravo';
   const [intro, setIntro] = useState(bot.boss > 0);
   const [taunt, setTaunt] = useState(bot.taunts.start);
@@ -235,7 +246,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay }: { bot: 
   };
 
   const pts = points(fen);
-  if (intro) return <BossIntro bot={bot} onSay={onSay} onLeave={onExit} onAccept={() => { sfx('pop'); setIntro(false); }} />;
+  if (intro) return <BossIntro bot={bot} onSay={onSay} onLeave={onExit} onPrep={PREP[bot.id] && !(kid.prep?.[bot.id]) ? onPrep : undefined} onAccept={() => { sfx('pop'); setIntro(false); }} />;
   return (
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -251,11 +262,11 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay }: { bot: 
           <Score label={bot.short} n={pts.bot} />
         </View>
       </View>
-      <ThemeCtx.Provider value={kidTheme}>
+      <KidChess>
         <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: over === 'win' ? K.ok : bot.color }}>
           <Board fx fen={fen} size={px} coords last={last} movable={think || over || ask ? null : 'w'} onMove={onMove} arrows={arrow ? [{ ...arrow, color: say.tone === 'bad' ? 'rgba(255,90,90,0.85)' : 'rgba(47,174,108,0.9)' }] : []} />
         </View>
-      </ThemeCtx.Provider>
+      </KidChess>
       <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, backgroundColor: say.tone === 'bad' ? '#fff1ef' : say.tone === 'ok' ? '#effbf1' : K.card }}>
         <Faisca size={44} />
         <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink }}>{say.text}</Text>
@@ -267,9 +278,9 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay }: { bot: 
         </View>
       ) : (
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          {!over ? <KBtn small kind="white" title="Dica" onPress={hint} style={{ flex: 1 }} /> : null}
-          {!over && bot.coach ? <KBtn small kind="white" title="Voltar jogada" onPress={undo} style={{ flex: 1 }} /> : null}
-          <KBtn small kind={over ? 'yellow' : 'white'} title={over ? 'Jogar de novo' : 'Recomeçar'} onPress={restart} style={{ flex: 1 }} />
+          {!over ? <KBtn small tight kind="white" title="Dica" onPress={hint} style={{ flex: 0.8 }} /> : null}
+          {!over && bot.coach ? <KBtn small tight kind="white" title="Voltar jogada" onPress={undo} style={{ flex: 1.4 }} /> : null}
+          <KBtn small tight kind={over ? 'yellow' : 'white'} title={over ? 'Jogar de novo' : 'Recomeçar'} onPress={restart} style={{ flex: 1.1 }} />
         </View>
       )}
       {over && over !== 'win' ? <KBtn small kind="white" title="Voltar para a Liga" onPress={onExit} /> : null}

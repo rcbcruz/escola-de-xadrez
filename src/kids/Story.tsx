@@ -7,7 +7,7 @@ import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Re
 import type { Kind } from './engine';
 import { Faisca, Twinkle } from './Faisca';
 import { sfx } from './sfx';
-import { K, KBtn, KF, KidPiece, speak } from './ui';
+import { DialogBar, K, KF, KidPiece, speak } from './ui';
 
 const ND = Platform.OS !== 'web';
 const INK = '#26324d';
@@ -200,22 +200,18 @@ export default function Story({ name, voice, onDone }: { name: string; voice: bo
               </View>
             </View>
           ) : null}
-          <Pressable accessibilityLabel="Pular a história" onPress={onDone} style={{ position: 'absolute', right: 12, top: 10, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.18)' }}>
-            <Text style={{ fontFamily: KF.semi, fontSize: 14, color: '#fff4dc' }}>Pular</Text>
-          </Pressable>
         </View>
         {/* Legenda e botão */}
         <View style={{ flex: 1, padding: 18, gap: 14, justifyContent: 'center', paddingBottom: ins.bottom + 18 }}>
+          <Pressable onPress={next} accessibilityHint="Toque para continuar a história">
           <Animated.View style={{ opacity: cap, transform: [{ translateY: cap.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }], backgroundColor: '#fff4dc', borderRadius: 22, borderWidth: 3, borderColor: INK, padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
             {st.who === 'faisca' ? <Faisca size={52} /> : st.who === 'pepe' ? <KidPiece kind="p" size={52} mood="animado" /> : (
               <Svg width={44} height={44} viewBox="0 0 24 24"><Path d="M3 5.5C6 4 9 4 12 6c3-2 6-2 9-.5V19c-3-1.5-6-1.5-9 .5-3-2-6-2-9-.5z" fill="#ffc93c" stroke={INK} strokeWidth={1.6} strokeLinejoin="round" /><Path d="M12 6v13.5" stroke={INK} strokeWidth={1.6} /></Svg>
             )}
             <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 19, lineHeight: 25, color: INK }}>{st.text}</Text>
           </Animated.View>
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
-            {steps.map((_, n) => <View key={n} style={{ width: n === i ? 22 : 10, height: 10, borderRadius: 5, backgroundColor: n === i ? K.yellow : 'rgba(255,255,255,0.35)', borderWidth: n === i ? 2 : 0, borderColor: INK }} />)}
-          </View>
-          <KBtn title={st.cta} onPress={next} />
+          </Pressable>
+          <DialogBar dark i={i} n={steps.length} cta={st.cta} onNext={next} onSkip={onDone} />
         </View>
       </View>
     </View>

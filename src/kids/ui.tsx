@@ -1,7 +1,7 @@
 // Peças com carinha, tabuleiro pequeno animado, voz e cores do setor Kids.
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { Captured, Slide, StarPop } from '../components/Fx';
-import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, Easing, PanResponder, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { Character, Mood } from './Character';
 import { Faisca } from './Faisca';
@@ -43,9 +43,11 @@ export type Cell = { kind?: Kind; color?: 'w' | 'b'; star?: boolean; rock?: bool
 type Trap = { kind: 'hole' | 'portal' | 'ice'; at: string; to: string } | null | undefined;
 
 /** Tabuleiro pequeno (n×n) de toque. As casas entram em onda, o herói desliza e reage, e as armadilhas se mexem. */
-export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTap, flash, last, trap, heroMood, hint, gaze, say, moods }: {
+export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTap, onDrop, flash, last, trap, heroMood, hint, gaze, say, moods }: {
   n: number; px: number; cells: Record<string, Cell>; hero?: { kind: Kind; at: string; color?: 'w' | 'b' } | null;
   dots?: string[]; danger?: string[]; sel?: string | null; onTap: (s: string) => void; flash?: 'ok' | 'bad' | null;
+  /** Peça arrastada de `from` até `to`. Sem isso, soltar numa casa vale como tocar nela (o herói já está escolhido). */
+  onDrop?: (from: string, to: string) => void;
   /** Último lance de uma peça das casas (Guerra dos Peões): ela desliza de `from` até `to`. */
   last?: { from: string; to: string; n: number } | null;
   /** Armadilha do último lance: portal e buraco fazem o herói sumir e reaparecer em vez de deslizar. */
@@ -123,6 +125,41 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
     }
     heroWas.current = hero.at;
   }, [hero?.at, px]);
+  // Tocar ou arrastar: um só gesto sobre o tabuleiro. Toque = escolher a casa; arrastar uma peça branca = levar até a casa.
+  const at = (lx: number, ly: number) => { const x = Math.floor(lx / s), yy = n - 1 - Math.floor(ly / s); return x >= 0 && x < n && yy >= 0 && yy < n ? 'abcdefgh'[x] + (yy + 1) : null; };
+  const live = useRef({ hero, cells, onTap, onDrop, s, pos });
+  live.current = { hero, cells, onTap, onDrop, s, pos };
+  const [drag, setDrag] = useState<{ from: string; kind: Kind; color: 'w' | 'b'; over: string | null } | null>(null);
+  const dragXY = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const g = useRef<{ from: string | null; x0: number; y0: number; on: boolean }>({ from: null, x0: 0, y0: 0, on: false });
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponderCapture: () => true,
+    onMoveShouldSetPanResponderCapture: () => true,
+    onPanResponderGrant: e => { const { locationX: lx, locationY: ly } = e.nativeEvent; g.current = { from: at(lx, ly), x0: lx, y0: ly, on: false }; },
+    onPanResponderMove: (_e, gs) => {
+      const L = live.current; const st = g.current; if (!st.from) return;
+      const piece = L.hero?.at === st.from ? { kind: L.hero.kind, color: L.hero.color ?? 'w' } : L.cells[st.from]?.kind && L.cells[st.from].color === 'w' ? { kind: L.cells[st.from].kind!, color: 'w' as const } : null;
+      if (!piece) return;
+      if (!st.on && Math.hypot(gs.dx, gs.dy) > L.s * 0.22) { st.on = true; setDrag({ from: st.from, kind: piece.kind, color: piece.color, over: null }); }
+      if (st.on) {
+        const x = st.x0 + gs.dx, y = st.y0 + gs.dy;
+        dragXY.setValue({ x: x - L.s * 0.6, y: y - L.s * 0.85 });
+        if (L.hero?.at === st.from) anim.setValue({ x: x - L.s / 2, y: y - L.s * 0.75 });
+        const o = at(x, y); setDrag(d => (d && d.over !== o ? { ...d, over: o } : d));
+      }
+    },
+    onPanResponderRelease: (_e, gs) => {
+      const L = live.current; const st = g.current; g.current = { ...st, on: false };
+      if (!st.from) return;
+      if (!st.on) { L.onTap(st.from); return; }
+      const to = at(st.x0 + gs.dx, st.y0 + gs.dy);
+      setDrag(null);
+      if (to && to !== st.from) { if (L.onDrop) L.onDrop(st.from, to); else L.onTap(to); }
+      // Se a jogada não valeu, o herói volta para a casa dele.
+      setTimeout(() => { const h = live.current.hero; if (h) { const p = live.current.pos(h.at); Animated.spring(anim, { toValue: { x: p.left, y: p.top }, speed: 16, bounciness: 6, useNativeDriver: false }).start(); } }, 30);
+    },
+    onPanResponderTerminate: () => { g.current.on = false; setDrag(null); const h = live.current.hero; if (h) anim.setValue({ x: live.current.pos(h.at).left, y: live.current.pos(h.at).top }); },
+  })).current;
   const squares: React.ReactNode[] = [];
   for (let y = n - 1; y >= 0; y--) for (let x = 0; x < n; x++) {
     const a = 'abcdefgh'[x] + (y + 1); const c = cells[a];
@@ -132,28 +169,29 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
     const capturable = !!c?.kind && c.color !== 'w' && dots.includes(a);
     squares.push(
       <Animated.View key={a} style={{ position: 'absolute', left: x * s, top: (n - 1 - y) * s, width: s, height: s, opacity: sc, transform: [{ scale: sc }] }}>
-        <Pressable accessibilityLabel={a} onPress={() => onTap(a)} style={{ width: s, height: s, backgroundColor: light ? K.light : K.dark, alignItems: 'center', justifyContent: 'center' }}>
+        <View accessibilityLabel={a} style={{ width: s, height: s, backgroundColor: light ? K.light : K.dark, alignItems: 'center', justifyContent: 'center' }}>
           {c?.ice ? <View style={{ position: 'absolute', left: 0, top: 0 }}><Ice size={s} /></View> : null}
           {danger.includes(a) ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: K.danger }} /> : null}
-          {sel === a ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(124,200,255,0.45)' }} /> : null}
+          {sel === a || drag?.from === a ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(124,200,255,0.45)' }} /> : null}
+          {drag?.over === a && drag.from !== a ? <View style={{ position: 'absolute', left: 2, top: 2, right: 2, bottom: 2, borderRadius: 10, borderWidth: 4, borderColor: dots.includes(a) ? K.ok : '#ffffff' }} /> : null}
           {c?.hole ? <Hole size={s * 0.86} /> : null}
           {c?.portal ? <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}><Portal size={s * 0.86} /></Animated.View> : null}
           {c?.rock ? <Rock size={s * 0.8} /> : null}
           {c?.star ? <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-8deg', '8deg', '-8deg'] }) }] }}><Star size={s * 0.62} /></Animated.View> : null}
           {c?.kind ? (last && last.to === a
             ? <Slide key={`${last.from}${last.to}${last.n}`} dx={(xy(last.from)[0] - x) * s} dy={(y - xy(last.from)[1]) * s} ms={260}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} /></Slide>
-            : <View style={{ opacity: c.shield ? 0.95 : 1 }}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} mood={moods?.[c.color ?? 'b'] ?? (capturable ? 'perigo' : 'feliz')} /></View>) : null}
+            : <View style={{ opacity: drag?.from === a ? 0.25 : c.shield ? 0.95 : 1 }}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} mood={moods?.[c.color ?? 'b'] ?? (capturable ? 'perigo' : 'feliz')} /></View>) : null}
           {dots.includes(a) ? (c?.kind || c?.star
             ? <View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, right: 3, bottom: 3, borderRadius: s, borderWidth: 4, borderColor: K.yellow }} />
             : <View pointerEvents="none" style={{ width: s * 0.3, height: s * 0.3, borderRadius: s, backgroundColor: K.yellow, borderWidth: 3, borderColor: K.ink }} />) : null}
-        </Pressable>
+        </View>
       </Animated.View>,
     );
   }
   const mood: Mood = flash === 'bad' ? 'ops' : flash === 'ok' ? 'vitoria' : heroMood ?? 'feliz';
   return (
     <View style={{ width: px + 14, height: px + 14, padding: 7, borderRadius: 24, backgroundColor: flash === 'ok' ? K.ok : flash === 'bad' ? K.bad : K.frame, alignSelf: 'center' }}>
-      <View style={{ width: px, height: px, borderRadius: 17, overflow: 'hidden', backgroundColor: K.frame }}>
+      <View {...pan.panHandlers} accessibilityLabel="Tabuleiro" style={{ width: px, height: px, borderRadius: 17, overflow: 'hidden', backgroundColor: K.frame }}>
         {squares}
         {ripple ? (() => { const p = pos(ripple.sq); return (
           <Animated.View key={ripple.id} pointerEvents="none" style={{ position: 'absolute', left: p.left, top: p.top, width: s, height: s, borderRadius: s, borderWidth: 4, borderColor: '#ffffff', opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.5] }) }] }} />
@@ -166,8 +204,13 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
         {hero ? (
           <Animated.View pointerEvents="none" style={{ position: 'absolute', width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 4, transform: [...anim.getTranslateTransform(), { scale: hop.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1.22, 1] }) }] }}>
             <Animated.View style={{ opacity: warp, transform: [{ scale: warp }, { rotate: warp.interpolate({ inputRange: [0, 1], outputRange: [trap?.kind === 'hole' ? '540deg' : '-200deg', '0deg'] }) }] }}>
-              <KidPiece kind={hero.kind} color={hero.color ?? 'w'} size={s * 0.95} mood={mood} gaze={gz} />
+              <View style={{ transform: [{ scale: drag && drag.from === hero.at ? 1.25 : 1 }] }}><KidPiece kind={hero.kind} color={hero.color ?? 'w'} size={s * 0.95} mood={drag && drag.from === hero.at ? 'animado' : mood} gaze={gz} /></View>
             </Animated.View>
+          </Animated.View>
+        ) : null}
+        {drag && drag.from !== hero?.at ? (
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', zIndex: 8, transform: dragXY.getTranslateTransform() }}>
+            <KidPiece kind={drag.kind} color={drag.color} size={s * 1.2} mood="animado" still />
           </Animated.View>
         ) : null}
       </View>
@@ -205,29 +248,51 @@ export function speak(text: string) {
   synth.speak(u);
 }
 export const canSpeak = () => Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window;
+/** Para a voz (ao pular uma conversa ou sair da tela). */
+export function stopSpeak() { try { if (canSpeak()) window.speechSynthesis.cancel(); } catch {} }
+
+/** Navegação de toda conversa: bolinhas de progresso, "Pular" sempre à esquerda e o botão principal à direita.
+ *  Pular some na última fala (aí só falta o botão principal). `dark` é para fundos escuros (história, coroação). */
+export function DialogBar({ i, n, cta, onNext, onSkip, dark }: { i: number; n: number; cta: string; onNext: () => void; onSkip: () => void; dark?: boolean }) {
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }} accessibilityLabel={`Fala ${i + 1} de ${n}`}>
+        {Array.from({ length: n }, (_, k) => <View key={k} style={{ width: k === i ? 22 : 10, height: 10, borderRadius: 5, backgroundColor: k === i ? K.yellow : k < i ? (dark ? 'rgba(255,255,255,0.7)' : K.ink) : dark ? 'rgba(255,255,255,0.3)' : '#c9d6e3', borderWidth: k === i ? 2 : 0, borderColor: K.ink }} />)}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {i + 1 < n ? <KBtn kind="white" title="Pular" onPress={() => { stopSpeak(); onSkip(); }} style={{ flex: 1 }} /> : null}
+        <KBtn title={cta} onPress={onNext} style={{ flex: 2 }} />
+      </View>
+    </View>
+  );
+}
 
 /** Botão de brinquedo: cor viva, contorno de tinta e "degrau" embaixo que afunda ao tocar. */
-export function KBtn({ title, onPress, kind = 'yellow', small, style }: { title: string; onPress: () => void; kind?: 'yellow' | 'white' | 'green'; small?: boolean; style?: any }) {
+export function KBtn({ title, onPress, kind = 'yellow', small, tight, style }: { title: string; onPress: () => void; kind?: 'yellow' | 'white' | 'green'; small?: boolean; tight?: boolean; style?: any }) {
   const bg = kind === 'yellow' ? K.yellow : kind === 'green' ? K.ok : K.card;
   const fg = kind === 'green' ? '#fff' : K.ink;
   return (
     <Pressable onPress={() => { sfx('pop'); onPress(); }} accessibilityRole="button" style={({ pressed }) => [{ borderRadius: 20, backgroundColor: K.ink, paddingBottom: pressed ? 1 : 5, marginTop: pressed ? 4 : 0 }, style]}>
-      <View style={{ backgroundColor: bg, borderRadius: 18, borderWidth: 3, borderColor: K.ink, paddingVertical: small ? 9 : 14, paddingHorizontal: 20, alignItems: 'center' }}>
-        <Text style={{ fontFamily: KF.title, fontSize: small ? 17 : 20, color: fg }}>{title}</Text>
+      <View style={{ backgroundColor: bg, borderRadius: 18, borderWidth: 3, borderColor: K.ink, paddingVertical: small ? 9 : 14, paddingHorizontal: tight ? 6 : 20, alignItems: 'center' }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: KF.title, fontSize: tight ? 15 : small ? 17 : 20, color: fg }}>{title}</Text>
       </View>
     </Pressable>
   );
 }
 
 /** Balão de fala do personagem, com botão de ouvir. Tocar no personagem faz cócegas. */
-export function Bubble({ kind, color, text, onSpeak }: { kind: Kind; color: string; text: string; onSpeak?: () => void }) {
+export function Bubble({ kind, color, text, onSpeak, onPress, faceless }: { kind: Kind; color: string; text: string; onSpeak?: () => void; onPress?: () => void; faceless?: boolean }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => { v.setValue(0); Animated.timing(v, { toValue: 1, duration: 300, easing: Easing.out(Easing.back(1.8)), useNativeDriver: false }).start(); }, [text]);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-      <View style={{ width: 70, height: 70, borderRadius: 35, backgroundColor: color, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={kind} size={58} mood="animado" tickle /></View>
-      <Animated.View style={{ flex: 1, backgroundColor: K.card, borderRadius: 20, borderBottomLeftRadius: 6, borderWidth: 3, borderColor: K.ink, padding: 13, gap: 6, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }}>
-        <Text style={{ fontFamily: KF.semi, fontSize: 18, lineHeight: 24, color: K.ink }}>{text}</Text>
+    <View style={{ flexDirection: faceless ? 'column' : 'row', alignItems: faceless ? 'stretch' : 'flex-end', gap: faceless ? 0 : 8 }}>
+      {/* Sem rosto: o personagem grande já está em cima, então o balão aponta para ele. */}
+      {faceless ? <View style={{ alignSelf: 'center', width: 0, height: 0, borderLeftWidth: 13, borderRightWidth: 13, borderBottomWidth: 15, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: K.ink }} />
+        : <View style={{ width: 70, height: 70, borderRadius: 35, backgroundColor: color, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={kind} size={58} mood="animado" tickle /></View>}
+      <Animated.View style={{ flex: faceless ? undefined : 1, backgroundColor: K.card, borderRadius: 20, borderBottomLeftRadius: faceless ? 20 : 6, borderWidth: 3, borderColor: K.ink, padding: 13, gap: 6, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }}>
+        <Pressable disabled={!onPress} onPress={onPress} accessibilityHint={onPress ? 'Toque para a próxima fala' : undefined}>
+          <Text style={{ fontFamily: KF.semi, fontSize: 18, lineHeight: 24, color: K.ink }}>{text}</Text>
+        </Pressable>
         {onSpeak && canSpeak() ? (
           <Pressable onPress={onSpeak} hitSlop={8} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#e3f4ff', borderRadius: 12, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 10, paddingVertical: 4 }}>
             <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M4 9v6h4l5 4V5L8 9z" fill={K.ink} /><Path d="M16 8.5c1.5 1.8 1.5 5.2 0 7M18.5 6c3 3.3 3 8.7 0 12" stroke={K.ink} strokeWidth={1.8} fill="none" strokeLinecap="round" /></Svg>

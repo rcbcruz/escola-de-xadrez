@@ -6,7 +6,7 @@ export type Escape = { type: 'escape'; size: number; rounds: { hero: Piece; enem
 export type RaceL = { type: 'race'; size: number; files: string };
 export type Quiz = { type: 'quiz'; items: { fen: string; check: boolean }[] };
 export type Mate = { type: 'mate'; fens: string[] };
-export type MoveL = { type: 'move'; items: { fen: string; accept: string[]; ask: string; why: string }[] };
+export type MoveL = { type: 'move'; items: { fen: string; accept: string[]; ask: string; why: string; wrong?: string }[] };
 export type Game = { type: 'game' };
 export type Level = { id: string; name: string; say: string; tip: string; bonus?: boolean } & (Collect | Escape | RaceL | Quiz | Mate | MoveL | Game);
 export type World = { id: string; name: string; hero: Kind; char: string; color: string; intro: string[]; levels: Level[]; belt?: Belt; sticker: string };
@@ -103,7 +103,7 @@ export const WORLDS: World[] = [
     levels: [
       { id: 'm1', name: 'Primeiros mates', say: 'Dê xeque-mate em uma jogada!', tip: 'Ataque o rei de um jeito que ele não tenha casa para fugir.', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', '7k/8/6K1/8/8/8/8/Q7 w - - 0 1', 'k7/1R6/2K5/8/8/8/8/7R w - - 0 1'] },
       { id: 'm2', name: 'Mates famosos', say: 'Mais três mates! Esses são clássicos.', tip: 'Olhe as casas em volta do rei preto: quais estão livres?', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', '6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1'] },
-      { id: 'm3', name: 'Prova da faixa verde', say: 'A prova final! Três mates para ganhar a faixa verde.', tip: 'O seu rei também ajuda a prender o rei preto.', type: 'mate', fens: ['3k4/8/3K4/8/8/8/8/7R w - - 0 1', '4k3/8/4K3/8/8/8/8/7Q w - - 0 1', 'k7/pp6/8/8/8/8/8/K6R w - - 0 1'] },
+      { id: 'm3', name: 'Prova da faixa vermelha', say: 'A prova final! Três mates para ganhar a faixa vermelha.', tip: 'O seu rei também ajuda a prender o rei preto.', type: 'mate', fens: ['3k4/8/3K4/8/8/8/8/7R w - - 0 1', '4k3/8/4K3/8/8/8/8/7Q w - - 0 1', 'k7/pp6/8/8/8/8/8/K6R w - - 0 1'] },
     ],
   },
 ];
@@ -131,8 +131,6 @@ WORLDS.push(
   },
 );
 
-export const ALL_LEVELS = WORLDS.flatMap(w => w.levels.map(l => ({ ...l, world: w.id })));
-export const MAX_STARS = ALL_LEVELS.length * 3;
 
 /** Personagens que a criança pode escolher como avatar. */
 export const AVATARS: { kind: Kind; name: string; color: string }[] = [
@@ -156,6 +154,100 @@ world('torre').levels.push({ id: 'r4', bonus: true, name: 'Cuidado, buraco!', sa
 world('bispo').levels.push({ id: 'b4', bonus: true, name: 'Escorregador', say: 'O gelo faz a Bia escorregar mais uma casa. Pegue as estrelas!', tip: 'Antes de pisar no gelo, olhe para onde ela vai escorregar.', type: 'collect', size: 5, hero: e('b', 'c1'), stars: ['b4', 'a1', 'b2'], ice: ['d5', 'd1', 'c5'], holes: ['c3', 'a5'], par: 5 });
 world('cavalo').levels.push({ id: 'n4', bonus: true, name: 'Portal mágico', say: 'Entrou num portal, sai no outro! Use isso para chegar mais rápido.', tip: 'Os dois portais roxos são ligados. Pare em um e o Caco aparece no outro.', type: 'collect', size: 5, hero: e('n', 'a1'), stars: ['c3', 'b3', 'a5'], portals: [['a4', 'c4']], par: 4 });
 
+// Fases novas (dezembro de 2026): cada mundo passou de 3 para 6 fases, com revisão e variações.
+const NEW_LEVELS: Record<string, Level[]> = {
+  peao: [
+    { id: 'p4', name: 'Dois passinhos', say: 'No primeiro passo, o peão pode andar duas casas. Economize uma jogada!', tip: 'Na primeira vez que o peão anda, ele pode pular duas casas para frente.', type: 'collect', size: 6, hero: e('p', 'c1'), stars: ['c3', 'c6'], par: 4 },
+    { id: 'p5', name: 'Zigue-zague', say: 'Capture para um lado e para o outro até a estrela!', tip: 'O peão captura na diagonal, para a esquerda ou para a direita.', type: 'collect', size: 5, hero: e('p', 'b1'), stars: ['c5'], enemies: [e('p', 'c2'), e('p', 'b3'), e('p', 'c4')], par: 4 },
+    { id: 'p6', name: 'Caminho bloqueado', say: 'Uma pedra bloqueia o caminho! Capture para trocar de coluna.', tip: 'O peão não anda por cima de pedras. Capturar na diagonal muda o peão de coluna.', type: 'collect', size: 5, hero: e('p', 'd1'), stars: ['e5'], enemies: [e('p', 'e3')], rocks: ['d3'], par: 4 },
+  ],
+  torre: [
+    { id: 'r5', name: 'Labirinto', say: 'Encontre o caminho entre as pedras!', tip: 'Ande até o fim de uma linha livre e depois vire.', type: 'collect', size: 6, hero: e('r', 'a1'), stars: ['c6', 'c1', 'f1'], rocks: ['b1', 'b2', 'b3', 'b4', 'd6', 'd5', 'd4', 'd3'], par: 4 },
+    { id: 'r6', name: 'Estrelas e peões', say: 'Capture os peões e pegue as estrelas!', tip: 'A torre para na estrela e na peça que captura.', type: 'collect', size: 6, hero: e('r', 'a1'), stars: ['f4', 'a6'], enemies: [e('p', 'd1'), e('p', 'd4')], par: 5 },
+    { id: 'r7', name: 'Fuja, Teca!', say: 'A Teca está sendo atacada! Leve-a para uma casa segura.', tip: 'Veja todas as casas que a peça preta ataca antes de mexer.', type: 'escape', size: 6, rounds: [
+      { hero: e('r', 'c3'), enemies: [e('b', 'e5')] },
+      { hero: e('r', 'd4'), enemies: [e('n', 'c6')] },
+      { hero: e('r', 'b2'), enemies: [e('q', 'e5')] },
+    ] },
+  ],
+  bispo: [
+    { id: 'b5', name: 'Sempre a mesma cor', say: 'As estrelas estão nas casas da cor da Bia. Pegue todas!', tip: 'O bispo nunca muda a cor da casa: ele só vai às casas da mesma cor.', type: 'collect', size: 5, hero: e('b', 'c1'), stars: ['e3', 'b4', 'e5'], par: 5 },
+    { id: 'b6', name: 'Árvores no caminho', say: 'As pedras bloqueiam algumas diagonais. Dê a volta!', tip: 'O bispo não passa por cima das pedras. Procure outra diagonal.', type: 'collect', size: 6, hero: e('b', 'd1'), stars: ['a4', 'f5', 'c6'], rocks: ['e2', 'c4'], par: 4 },
+    { id: 'b7', name: 'Caça na floresta', say: 'Capture os peões e pegue a estrela!', tip: 'Antes de mexer, olhe as duas diagonais de cada peão.', type: 'collect', size: 6, hero: e('b', 'c1'), stars: ['a5'], enemies: [e('p', 'e3'), e('p', 'b4'), e('p', 'f6')], par: 6 },
+  ],
+  cavalo: [
+    { id: 'n5', name: 'Pertinho, mas longe', say: 'A estrela está do lado do Caco, mas ele precisa de várias jogadas!', tip: 'O cavalo não anda para a casa vizinha. Faça um caminho de L em L.', type: 'collect', size: 5, hero: e('n', 'a1'), stars: ['b1'], par: 3 },
+    { id: 'n6', name: 'Grande salto', say: 'Capture os peões e pegue a estrela!', tip: 'Conte duas casas e uma para o lado a partir de cada peão.', type: 'collect', size: 6, hero: e('n', 'b1'), stars: ['f5'], enemies: [e('p', 'c3'), e('p', 'e4'), e('p', 'd6')], par: 4 },
+    { id: 'n7', name: 'Fuja, Caco!', say: 'O Caco está sendo atacado! Pule para uma casa segura.', tip: 'O cavalo pula: ele não fica preso atrás das outras peças.', type: 'escape', size: 6, rounds: [
+      { hero: e('n', 'c3'), enemies: [e('r', 'c6')] },
+      { hero: e('n', 'd4'), enemies: [e('b', 'b6')] },
+      { hero: e('n', 'e2'), enemies: [e('p', 'd3')] },
+    ] },
+  ],
+  rainha: [
+    { id: 'q4', name: 'Rainha no labirinto', say: 'Pedras por todo lado! Pegue as estrelas com poucas jogadas.', tip: 'A rainha anda reto e na diagonal: procure a linha livre.', type: 'collect', size: 6, hero: e('q', 'a1'), stars: ['f1', 'a6', 'f6'], rocks: ['c1', 'c2', 'c3', 'd4'], par: 3 },
+    { id: 'q5', name: 'Rainha caçadora', say: 'Capture os quatro peões!', tip: 'A pedra no meio atrapalha: comece pelo lado livre.', type: 'collect', size: 6, hero: e('q', 'd1'), enemies: [e('p', 'd5'), e('p', 'b3'), e('p', 'f3'), e('p', 'a6')], rocks: ['d3'], par: 5 },
+    { id: 'q6', name: 'Rainha esperta', say: 'Mais perigo! Leve a rainha para uma casa segura.', tip: 'Peões pretos capturam na diagonal, para baixo.', type: 'escape', size: 6, rounds: [
+      { hero: e('q', 'b3'), enemies: [e('n', 'c5')] },
+      { hero: e('q', 'e4'), enemies: [e('p', 'd5'), e('p', 'f5')] },
+      { hero: e('q', 'c2'), enemies: [e('r', 'c6')] },
+    ] },
+  ],
+  rei: [
+    { id: 'k4', name: 'Rei capturador', say: 'O rei também captura! Mas só peças que ninguém protege.', tip: 'Um peão protegido por outro não pode ser capturado pelo rei.', type: 'collect', size: 5, hero: e('k', 'c1'), stars: ['c5'], enemies: [e('p', 'd3'), e('p', 'b4')], par: 5 },
+    { id: 'k5', name: 'Saia do xeque!', say: 'O rei está em xeque! Leve-o para uma casa segura.', tip: 'Fugir na mesma linha da torre não adianta: ela continua atacando.', type: 'escape', size: 5, rounds: [
+      { hero: e('k', 'c2'), enemies: [e('r', 'c5')] },
+      { hero: e('k', 'd4'), enemies: [e('n', 'e6')] },
+      { hero: e('k', 'b2'), enemies: [e('q', 'd4')] },
+    ] },
+    { id: 'k6', name: 'Xeque ou não? Parte 2', say: 'Mais desafios! O rei branco está sendo atacado?', tip: 'Uma peça no meio do caminho protege o rei.', type: 'quiz', items: [
+      { fen: '4k3/8/8/8/8/8/3q4/4K3 w - - 0 1', check: true },
+      { fen: '4k3/8/8/8/8/2b5/3P4/4K3 w - - 0 1', check: false },
+      { fen: '4k3/8/8/8/7b/8/8/4K3 w - - 0 1', check: true },
+      { fen: '4k3/8/8/8/8/8/5n2/4K3 w - - 0 1', check: false },
+      { fen: '4k3/4r3/8/8/8/8/8/4K3 w - - 0 1', check: true },
+      { fen: '4k3/8/8/8/8/5p2/8/4K3 w - - 0 1', check: false },
+    ] },
+  ],
+  mate: [
+    { id: 'm4', name: 'Rei e torre', say: 'O seu rei ajuda a torre. Dê xeque-mate!', tip: 'O rei branco prende o rei preto e a torre dá o xeque.', type: 'mate', fens: ['7k/8/6K1/8/8/8/8/R7 w - - 0 1', 'k7/8/1K6/8/8/8/8/7R w - - 0 1', '8/8/8/8/8/1K6/7R/k7 w - - 0 1'] },
+    { id: 'm5', name: 'Mate do corredor', say: 'O rei preto está preso atrás dos próprios peões!', tip: 'Ataque a última fileira: os peões não deixam o rei fugir.', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/8/4R1K1 w - - 0 1', '1k6/ppp5/8/8/8/8/8/3Q2K1 w - - 0 1', '6k1/5ppp/8/8/8/8/5PPP/1R4K1 w - - 0 1'] },
+    { id: 'm6', name: 'Mates especiais', say: 'Cavalo, rainha e bispo também dão mates lindos!', tip: 'Procure xeques: às vezes a rainha precisa de uma peça que a proteja.', type: 'mate', fens: ['6rk/6pp/7N/8/8/8/8/6K1 w - - 0 1', 'k7/8/K7/8/8/8/8/1Q6 w - - 0 1', 'r1bqkbnr/ppp2ppp/2np4/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 4'] },
+  ],
+  especiais: [
+    { id: 'e4', name: 'Promoção com mate', say: 'Promova o peão e dê xeque-mate com a nova rainha!', tip: 'Escolha a rainha e veja se o rei preto ainda tem para onde fugir.', type: 'move', items: [
+      { fen: '6k1/4P3/6K1/8/8/8/8/8 w - - 0 1', accept: ['e8=Q#', 'e8=R#'], ask: 'Promova o peão dando xeque-mate!', why: 'A rainha nova ataca toda a última fileira, e o seu rei vigia as outras casas.' },
+      { fen: 'k7/2P5/1K6/8/8/8/8/8 w - - 0 1', accept: ['c8=Q#', 'c8=R#'], ask: 'De novo! Promova e dê xeque-mate.', why: 'O rei preto ficou sem casa: o seu rei e a nova rainha fecharam tudo.' },
+    ] },
+    { id: 'e5', name: 'Revisão mágica', say: 'As três jogadas mágicas juntas: roque, en passant e promoção!', tip: 'Leia a pergunta: ela diz qual jogada mágica fazer.', type: 'move', items: [
+      { fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', accept: ['O-O'], ask: 'Proteja o rei com o roque!', why: 'O rei foi para o canto e a torre saiu para o meio.' },
+      { fen: 'rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2', accept: ['exd6'], ask: 'O peão preto andou duas casas. Capture en passant!', why: 'O en passant só vale logo depois do peão andar duas casas.' },
+      { fen: '8/1P6/8/8/8/k7/8/K7 w - - 0 1', accept: ['b8=Q'], ask: 'Leve o peão até o fim e transforme em rainha!', why: 'Peão que chega do outro lado vira a peça mais forte.' },
+    ] },
+  ],
+};
+// Ordem das fases em cada mundo (as novas entram no meio, para a dificuldade subir aos poucos).
+const ORDER: Record<string, string[]> = {
+  peao: ['p1', 'p4', 'p2', 'p5', 'p6', 'p3'],
+  torre: ['r1', 'r2', 'r5', 'r3', 'r6', 'r7', 'r4'],
+  bispo: ['b1', 'b5', 'b2', 'b6', 'b7', 'b3', 'b4'],
+  cavalo: ['n1', 'n3', 'n5', 'n2', 'n6', 'n7', 'n4'],
+  rainha: ['q1', 'q4', 'q2', 'q5', 'q3', 'q6'],
+  rei: ['k1', 'k4', 'k2', 'k5', 'k3', 'k6'],
+  mate: ['m1', 'm4', 'm2', 'm5', 'm6', 'm3'],
+  especiais: ['e1', 'e2', 'e3', 'e4', 'e5'],
+};
+for (const w of WORLDS) {
+  w.levels.push(...(NEW_LEVELS[w.id] ?? []));
+  const o = ORDER[w.id]; if (o) w.levels.sort((a, b) => o.indexOf(a.id) - o.indexOf(b.id));
+}
+/** As fases que cada mundo tinha antes das novas: quem já tinha terminado continua com o mundo feito. */
+export const LEGACY_CORE: Record<string, string[]> = { peao: ['p1', 'p2', 'p3'], torre: ['r1', 'r2', 'r3'], bispo: ['b1', 'b2', 'b3'], cavalo: ['n1', 'n2', 'n3'], rainha: ['q1', 'q2', 'q3'], rei: ['k1', 'k2', 'k3'], mate: ['m1', 'm2', 'm3'], especiais: ['e1', 'e2', 'e3'], amigo: ['g1'] };
+export const LEGACY_BEFORE = Date.UTC(2026, 11, 7);
+
 // Uma faixa por mundo, na ordem da trilha.
 const BELT_OF: Record<string, number> = { peao: 0, torre: 1, bispo: 2, cavalo: 3, rainha: 4, rei: 5, mate: 6, especiais: 7, amigo: 8 };
 WORLDS.forEach(w => { const i = BELT_OF[w.id]; if (i !== undefined) w.belt = BELTS[i]; });
+
+export const ALL_LEVELS = WORLDS.flatMap(w => w.levels.map(l => ({ ...l, world: w.id })));
+export const MAX_STARS = ALL_LEVELS.length * 3;

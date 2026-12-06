@@ -8,7 +8,7 @@ import type { Kind } from './engine';
 import { Faisca, Twinkle } from './Faisca';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
-import { K, KBtn, KF, KidPiece, speak } from './ui';
+import { DialogBar, K, KF, KidPiece, speak } from './ui';
 
 const ND = Platform.OS !== 'web';
 const I = '#26324d';
@@ -105,7 +105,7 @@ export default function Coronation({ name, voice, onDone }: { name: string; voic
             {i === 3 ? <Faisca size={50} /> : <Svg width={46} height={34} viewBox="0 0 64 44"><Path d={CROWN} fill="#ffc93c" stroke={I} strokeWidth={4} strokeLinejoin="round" /></Svg>}
             <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 19, lineHeight: 25, color: I }}>{st.text}</Text>
           </Animated.View>
-          <KBtn title={st.cta} onPress={() => (i + 1 >= steps.length ? onDone() : setI(i + 1))} />
+          <DialogBar dark i={i} n={steps.length} cta={st.cta} onNext={() => (i + 1 >= steps.length ? onDone() : setI(i + 1))} onSkip={onDone} />
         </View>
       </View>
     </View>

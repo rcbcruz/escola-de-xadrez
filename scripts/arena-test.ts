@@ -1,7 +1,7 @@
 // Confere a Arena dos Robôs: cada robô ganha do anterior na maioria das partidas, e o treinador
 // percebe peça sem proteção, xeque-mate perdido e captura boa.  npx tsx scripts/arena-test.ts
 import { Chess } from 'chess.js';
-import { afterKidMove, botById, botMove, BotId, BOTS, freeCapture, points } from '../src/kids/arena';
+import { afterKidMove, botById, botMove, BotId, BOTS, freeCapture, points, PREP } from '../src/kids/arena';
 
 let seed = 7;
 const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -22,6 +22,7 @@ function play(white: BotId, black: BotId) {
 
 // 1) Força: o robô de cima ganha do de baixo (metade das partidas com cada cor).
 const N = Number(process.env.N ?? 10);
+if (N > 0)
 for (let i = 1; i < BOTS.length; i++) {
   const strong = BOTS[i].id, weak = BOTS[i - 1].id; let s = 0;
   const t0 = Date.now();
@@ -70,5 +71,12 @@ const bip = botById('bip'), tico = botById('dragao');
   const p = points('4k3/8/8/8/8/8/8/Q3K3 w - - 0 1');
   check(p.kid === 39 && p.bot === 30, `placar errado ${p.kid} x ${p.bot}`);
 }
+// 3) Treinos dos chefões: toda pergunta tem jogada certa, e nem toda jogada serve.
+for (const [id, p] of Object.entries(PREP)) p!.level.items.forEach((q, i) => {
+  const all = new Chess(q.fen).moves();
+  const ok = q.accept.filter(x => all.includes(x));
+  console.log(`treino ${id}.${i}: ${ok.length}/${all.length} (${ok.join(' ')})`);
+  check(ok.length > 0 && ok.length < all.length, `treino ${id}.${i} sem jogada certa ou com todas certas`);
+});
 console.log(fails ? `${fails} problema(s)` : 'tudo certo');
 process.exit(fails ? 1 : 0);

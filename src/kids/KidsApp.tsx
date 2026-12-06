@@ -17,13 +17,13 @@ import Coronation from './Coronation';
 import { CastleRoom, CastleShelf, DEFAULT_CASTLE, drawGift, giftReady, GiftPop, Item, ItemArt, itemsUnlocked, nextItem, prevNeed } from './Castle';
 import { onKid } from './events';
 import { ArenaGame, ArenaList } from './Arena';
-import { botById, BotId, BOTS, OLD_IDS } from './arena';
+import { botById, BotId, BOTS, OLD_IDS, PREP } from './arena';
 import { Robot, RobotArt } from './Robot';
 import { Victory } from './Result';
 import { Faisca } from './Faisca';
-import { BeltIcon, Bubble, K, KBtn, KCard, KF, KidPiece, speak, Star, Lock } from './ui';
+import { BeltIcon, Bubble, K, KBtn, KCard, KF, KidPiece, speak, Star, Lock, DialogBar, stopSpeak } from './ui';
 
-type View_ = { k: 'map' } | { k: 'story' } | { k: 'castle' } | { k: 'party' } | { k: 'league' } | { k: 'leagueGame'; bot: BotId; run: number } | { k: 'leagueWin'; bot: BotId; stars: number; note?: string; first: boolean } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string; prev: number; now: number; note?: string }
+type View_ = { k: 'map' } | { k: 'story' } | { k: 'castle' } | { k: 'party' } | { k: 'league' } | { k: 'leagueGame'; bot: BotId; run: number } | { k: 'leagueWin'; bot: BotId; stars: number; note?: string; first: boolean } | { k: 'leaguePrep'; bot: BotId; run: number } | { k: 'leaguePrepDone'; bot: BotId; stars: number; note?: string } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string; prev: number; now: number; note?: string }
   | { k: 'album' } | { k: 'cert'; belt: string } | { k: 'rest' };
 
 const REST_AFTER = 20; // minutos
@@ -185,6 +185,8 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   const [gift, setGift] = useState<{ item: Item | null } | null>(null);
   const session = useRef({ min: 0, rested: false });
   const firstWin = useRef(false);
+  // A voz não continua falando depois de sair do Xequinho.
+  useEffect(() => () => stopSpeak(), []);
   const W = Math.min(width, 560);
   const px = Math.min(W - 40, 440);
 
@@ -238,7 +240,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   const top = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 }}>
       {v.k !== 'map' ? (
-        <Pressable accessibilityLabel="Voltar" onPress={() => { sfx('pop'); setV(v.k === 'level' ? { k: 'world', w: v.w, step: 99 } : v.k === 'cert' ? { k: 'album' } : v.k === 'leagueGame' || v.k === 'leagueWin' ? { k: 'league' } : { k: 'map' }); }} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: K.card, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityLabel="Voltar" onPress={() => { sfx('pop'); stopSpeak(); setV(v.k === 'level' ? { k: 'world', w: v.w, step: 99 } : v.k === 'cert' ? { k: 'album' } : v.k === 'leagueGame' || v.k === 'leagueWin' || v.k === 'leaguePrep' || v.k === 'leaguePrepDone' ? { k: 'league' } : { k: 'map' }); }} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: K.card, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}>
           <Svg width={14} height={22} viewBox="0 0 12 20"><Path d="M10 2L2 10l8 8" stroke={K.ink} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
         </Pressable>
       ) : (
@@ -299,10 +301,33 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       </View>
     );
   } else if (v.k === 'league') {
-    body = <ArenaList kid={kid} onPlay={id => setV({ k: 'leagueGame', bot: id, run: Date.now() })} />;
+    body = <ArenaList kid={kid} onPlay={id => setV({ k: 'leagueGame', bot: id, run: Date.now() })} onPrep={id => setV({ k: 'leaguePrep', bot: id, run: Date.now() })} />;
+  } else if (v.k === 'leaguePrep') {
+    const bot = botById(v.bot); const prep = PREP[v.bot]!;
+    body = (
+      <View style={{ gap: 12 }}>
+        <View style={{ alignItems: 'center', gap: 4 }}>
+          <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, textAlign: 'center' }}>{prep.name}</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink, textAlign: 'center' }}>{prep.say}</Text>
+        </View>
+        <MoveGame key={v.run} level={prep.level} px={Math.min(px, 420)} onDone={(stars, note) => {
+          update(kid.id, k => ({ ...k, prep: { ...(k.prep ?? {}), [bot.id]: Math.max(k.prep?.[bot.id] ?? 0, stars) } }));
+          sfx('win'); setV({ k: 'leaguePrepDone', bot: bot.id, stars, note });
+        }} />
+      </View>
+    );
+  } else if (v.k === 'leaguePrepDone') {
+    const bot = botById(v.bot);
+    body = (
+      <View style={{ gap: 14 }}>
+        <Victory key={`prep-${v.bot}-${v.stars}`} hero={kid.avatar} avatar={kid.avatar} color={bot.color} stars={v.stars} note={v.note} onSay={say} />
+        <KBtn title={`Enfrentar o ${bot.name}`} onPress={() => setV({ k: 'leagueGame', bot: bot.id, run: Date.now() })} />
+        <KBtn kind="white" title="Voltar para a Liga" onPress={() => setV({ k: 'league' })} />
+      </View>
+    );
   } else if (v.k === 'leagueGame') {
     const bot = botById(v.bot);
-    body = <ArenaGame key={v.run} bot={bot} kid={kid} px={Math.min(px, 420)} onSay={say}
+    body = <ArenaGame key={v.run} bot={bot} kid={kid} px={Math.min(px, 420)} onSay={say} onPrep={() => setV({ k: 'leaguePrep', bot: bot.id, run: Date.now() })}
       onEnd={(r, stars) => update(kid.id, k => {
         const rec = k.arena?.[bot.id] ?? { wins: 0, games: 0, stars: 0 };
         if (r === 'win') firstWin.current = rec.wins === 0;
@@ -360,13 +385,17 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         <View style={{ gap: 20, paddingTop: 10 }}>
           <Text style={{ fontFamily: KF.title, fontSize: 32, color: K.ink, textAlign: 'center' }}>{w.name}</Text>
           <Pop><View style={{ alignSelf: 'center', width: 176, height: 176, borderRadius: 88, backgroundColor: w.color, borderWidth: 5, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={w.hero} size={150} mood={v.step === 0 ? INTRO_MOOD[w.id] ?? 'animado' : 'animado'} tickle /></View></Pop>
-          {w.char.includes(',') ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink, textAlign: 'center', marginTop: -10 }}>Toque {/, a /.test(w.char) ? 'na' : 'no'} {w.char.split(',')[0]} para fazer cócegas!</Text> : null}
-          <Bubble kind={w.hero} color={w.color} text={w.intro[v.step]} onSpeak={() => speak(w.intro[v.step])} />
-          <KBtn title={v.step + 1 < w.intro.length ? 'Próximo' : 'Vamos jogar!'} onPress={() => {
-            const n = v.step + 1;
-            if (n >= w.intro.length) update(kid.id, k => ({ ...k, seen: k.seen.includes(w.id) ? k.seen : [...k.seen, w.id] })); else say(w.intro[n]);
-            setV({ k: 'world', w: w.id, step: n });
-          }} />
+          {w.char.includes(',') ? <View style={{ alignSelf: 'center', marginTop: -8, backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 14, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 12, paddingVertical: 3 }}><Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>Toque {/, a /.test(w.char) ? 'na' : 'no'} {w.char.split(',')[0]} para fazer cócegas!</Text></View> : null}
+          {(() => {
+            const markSeen = () => update(kid.id, k => ({ ...k, seen: k.seen.includes(w.id) ? k.seen : [...k.seen, w.id] }));
+            const next = () => { const n = v.step + 1; if (n >= w.intro.length) markSeen(); else say(w.intro[n]); setV({ k: 'world', w: w.id, step: n }); };
+            return (
+              <>
+                <Bubble faceless kind={w.hero} color={w.color} text={w.intro[v.step]} onSpeak={() => speak(w.intro[v.step])} onPress={next} />
+                <DialogBar i={v.step} n={w.intro.length} cta={v.step + 1 < w.intro.length ? 'Próximo' : 'Vamos jogar!'} onNext={next} onSkip={() => { markSeen(); setV({ k: 'world', w: w.id, step: w.intro.length }); }} />
+              </>
+            );
+          })()}
         </View>
       );
     } else {
@@ -377,7 +406,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
             <View style={{ flex: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 27, color: K.ink }}>{w.name}</Text><Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>{w.char}</Text></View>
           </View>
           {w.levels.map((l, i) => {
-            const prevOk = i === 0 || (kid.stars[w.levels[i - 1].id] ?? 0) > 0; const st = kid.stars[l.id] ?? 0;
+            const st = kid.stars[l.id] ?? 0; const prevOk = i === 0 || st > 0 || (kid.stars[w.levels[i - 1].id] ?? 0) > 0;
             return (
               <Pressable key={l.id} disabled={!prevOk} onPress={() => { sfx('pop'); setV({ k: 'level', w: w.id, l: l.id, run: Date.now() }); say(l.say); }}
                 style={({ pressed }) => ({ borderRadius: 24, backgroundColor: K.ink, paddingBottom: pressed ? 1 : 6, marginTop: pressed ? 5 : 0 })}>
@@ -404,7 +433,12 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       : <MateGame level={l} px={Math.min(px, 380)} onDone={done} />;
     body = (
       <View style={{ gap: 14 }}>
-        <Text style={{ fontFamily: KF.title, fontSize: 26, color: K.ink, textAlign: 'center' }}>{l.name}</Text>
+        <View style={{ alignItems: 'center', gap: 4 }}>
+          <View style={{ backgroundColor: w.color, borderRadius: 12, borderWidth: 2.5, borderColor: K.ink, paddingHorizontal: 10, paddingVertical: 2 }}>
+            <Text style={{ fontFamily: KF.title, fontSize: 13, color: K.ink }}>{l.bonus ? 'Fase bônus' : `Fase ${w.levels.filter(x => !x.bonus).findIndex(x => x.id === l.id) + 1} de ${w.levels.filter(x => !x.bonus).length}`}</Text>
+          </View>
+          <Text style={{ fontFamily: KF.title, fontSize: 26, color: K.ink, textAlign: 'center' }}>{l.name}</Text>
+        </View>
         <Bubble kind={w.hero} color={w.color} text={l.say} onSpeak={() => speak(`${l.say} ${l.tip}`)} />
         <View key={v.run}>{game}</View>
         <KCard style={{ paddingVertical: 10, backgroundColor: '#fffbea' }}><Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink, textAlign: 'center' }}>Dica: {l.tip}</Text></KCard>

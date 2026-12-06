@@ -1,12 +1,13 @@
 // Perfis infantis: só o primeiro nome e um personagem como avatar (nada de e-mail ou dado pessoal).
 import { useStore } from '../store';
-import { ALL_LEVELS, BELTS, WORLDS } from './data';
+import { ALL_LEVELS, BELTS, WORLDS, LEGACY_BEFORE, LEGACY_CORE } from './data';
 import { Kind } from './engine';
 
 export type Kid = {
   id: string; name: string; avatar: Kind; age: 'pequeno' | 'medio' | 'grande'; voice: boolean; sound?: boolean; calm?: boolean;
   /** Meu Castelo: item escolhido em cada cantinho e itens ganhos de presente. */ castle?: Record<string, string>; gifts?: string[]; giftDay?: string;
   /** Missões do dia: o que já fez hoje e se o baú foi aberto. */ daily?: Daily;
+  /** Treinos antes dos chefões: melhores estrelas de cada um. */ prep?: Record<string, number>;
   /** Liga dos Robôs: vitórias, partidas e melhores estrelas contra cada robô. */ arena?: Partial<Record<string, { wins: number; games: number; stars: number }>>;
   stars: Record<string, number>; seen: string[]; minutes: Record<string, number>; belts: { name: string; at: number }[]; created: number;
 };
@@ -39,11 +40,19 @@ export function useKids() {
 }
 
 export const totalStars = (k: Kid) => Object.values(k.stars).reduce((a, b) => a + b, 0);
-export const worldDone = (k: Kid, wid: string) => WORLDS.find(w => w.id === wid)!.levels.every(l => l.bonus || (k.stars[l.id] ?? 0) > 0);
+/** Mundo feito: todas as fases (menos as bônus). Quem criou o perfil antes das fases novas e já tinha feito as antigas continua com o mundo feito. */
+export const worldDone = (k: Kid, wid: string) =>
+  WORLDS.find(w => w.id === wid)!.levels.every(l => l.bonus || (k.stars[l.id] ?? 0) > 0) ||
+  (k.created < LEGACY_BEFORE && (LEGACY_CORE[wid] ?? []).length > 0 && LEGACY_CORE[wid].every(id => (k.stars[id] ?? 0) > 0));
 export const worldStars = (k: Kid, wid: string) => WORLDS.find(w => w.id === wid)!.levels.reduce((a, l) => a + (k.stars[l.id] ?? 0), 0);
 export const unlocked = (k: Kid, i: number) => i === 0 || worldDone(k, WORLDS[i - 1].id);
 export const currentBelt = (k: Kid) => [...BELTS].reverse().find(b => k.belts.some(x => x.name === b.name)) ?? null;
-export const nextLevel = (k: Kid) => ALL_LEVELS.find(l => !(k.stars[l.id] > 0)) ?? null;
+/** Próxima fase: a primeira sem estrela no primeiro mundo ainda não feito (depois, qualquer uma que falte). */
+export const nextLevel = (k: Kid) => {
+  const w = WORLDS.find(x => !worldDone(k, x.id));
+  const pool = w ? ALL_LEVELS.filter(l => l.world === w.id) : ALL_LEVELS;
+  return pool.find(l => !l.bonus && !(k.stars[l.id] > 0)) ?? ALL_LEVELS.find(l => !(k.stars[l.id] > 0)) ?? null;
+};
 export const weekMinutes = (k: Kid) => {
   let m = 0; const d = new Date();
   for (let i = 0; i < 7; i++) { const x = new Date(d); x.setDate(d.getDate() - i); m += k.minutes[x.toLocaleDateString('sv-SE')] ?? 0; }

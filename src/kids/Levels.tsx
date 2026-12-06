@@ -5,23 +5,35 @@ import { Text, View } from 'react-native';
 import Board from '../components/Board';
 import { evaluate, within } from '../chess/engine';
 import { DARK, ThemeCtx } from '../theme';
+import { PieceSkinCtx } from '../components/PieceSkin';
 import { Collect, Escape, Mate, MoveL, Quiz, RaceL } from './data';
 import { afterMove, bestStep, Board as KB, danger, heroMoves, Kind, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner } from './engine';
 import { jingle, sfx } from './sfx';
 import { TryAgain } from './Result';
 import { OOPS } from './talk';
-import { Cell, K, KBtn, KF, KidBoard, KidPiece } from './ui';
+import { Cell, K, KBtn, KF, KidBoard, KidPiece, Star } from './ui';
 
 type Done = (stars: number, note?: string) => void;
+/** Desenho das peças do tabuleiro grande no Xequinho: os próprios personagens (parados, para não pesar). */
+const kidSkin = (code: string, size: number) => <KidPiece kind={code[1].toLowerCase() as Kind} color={code[0] as 'w' | 'b'} size={size * 0.94} still />;
+/** Tabuleiro grande com as cores e os personagens do Xequinho. */
+export function KidChess({ children }: { children: React.ReactNode }) {
+  return <ThemeCtx.Provider value={kidTheme}><PieceSkinCtx.Provider value={kidSkin}>{children}</PieceSkinCtx.Provider></ThemeCtx.Provider>;
+}
 export const kidTheme = { ...DARK, boardLight: K.light, boardDark: K.dark, lastMove: 'rgba(255,200,60,0.55)', selected: 'rgba(79,179,255,0.5)', check: 'rgba(255,90,90,0.75)' };
 
 /** Mensagem do jogo dita por um personagem, que mostra no rosto o que aconteceu: fica triste no erro e comemora no acerto. */
 function Line({ text, tone, who = 'p' }: { text: string; tone?: 'ok' | 'bad' | null; who?: Kind }) {
   const mood = tone === 'bad' ? 'triste' : tone === 'ok' ? 'animado' : /\?|pensando/.test(text) ? 'pensando' : 'feliz';
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 58 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 62 }}>
       {text ? <KidPiece kind={who} size={54} mood={mood} /> : null}
-      <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 18, lineHeight: 24, color: tone === 'ok' ? K.ok : tone === 'bad' ? '#d9473f' : K.ink }}>{tone === 'bad' && text && !/^(Ops|Eita|Hmm|Opa|Oh|Minha|Cuidado|Empate|O adversário|O Robô)/.test(text) ? <Text style={{ fontFamily: KF.title }}>{OOPS[who]} </Text> : null}{text}</Text>
+      {/* Sempre num cartão: texto solto ficava por cima dos morros do cenário. */}
+      {text ? (
+        <View style={{ flex: 1, backgroundColor: tone === 'ok' ? '#e9f9ee' : tone === 'bad' ? '#fff0ee' : K.card, borderRadius: 18, borderBottomLeftRadius: 6, borderWidth: 3, borderColor: tone === 'ok' ? '#3f9d5f' : tone === 'bad' ? '#d9473f' : K.ink, paddingHorizontal: 12, paddingVertical: 8 }}>
+          <Text style={{ fontFamily: KF.semi, fontSize: 17, lineHeight: 23, color: K.ink }}>{tone === 'bad' && !/^(Ops|Eita|Hmm|Opa|Oh|Minha|Cuidado|Empate|O adversário|O Robô)/.test(text) ? <Text style={{ fontFamily: KF.title, color: '#d9473f' }}>{OOPS[who]} </Text> : null}{text}</Text>
+        </View>
+      ) : <View style={{ flex: 1 }} />}
     </View>
   );
 }
@@ -119,7 +131,16 @@ export function CollectGame({ level, px, onDone }: { level: Collect; px: number;
   const dz = showDanger ? [...danger(b)] : [];
   return (
     <View style={{ gap: 14 }}>
-      <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Jogadas: {moves}   (meta: {level.par})</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 14, borderWidth: 2.5, borderColor: K.ink, paddingHorizontal: 12, paddingVertical: 4 }}>
+          <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>Jogadas</Text>
+          <Text style={{ fontFamily: KF.title, fontSize: 17, color: moves > level.par ? '#d97a2b' : K.ink }}>{moves}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff7d6', borderRadius: 14, borderWidth: 2.5, borderColor: K.ink, paddingHorizontal: 12, paddingVertical: 4 }}>
+          <Star size={16} />
+          <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>Meta: {level.par}</Text>
+        </View>
+      </View>
       <KidBoard n={level.size} px={px} cells={cells} hero={b.hero} dots={over || busy ? [] : legal} danger={dz} onTap={tap} flash={flash} trap={b.trap} heroMood={b.trap?.kind === 'hole' ? 'triste' : hint ? 'pensando' : msg?.tone === 'ok' ? 'animado' : 'feliz'} hint={hint} gaze={best} say={say} />
       <Line text={msg?.t ?? ''} tone={msg?.tone} who={b.hero.kind} />
       <Bench total={(level.enemies ?? []).length} out={(level.enemies ?? []).filter(e => !b.enemies.some(x => x.at === e.at)).map(e => e.kind)} />
@@ -188,6 +209,13 @@ export function RaceGame({ level, px, onDone }: { level: RaceL; px: number; onDo
     if (w) { setEnd(w); setMsg(w === 'w' ? { t: 'Você venceu a Guerra dos Peões!', tone: 'ok' } : { t: 'O adversário chegou primeiro. Vamos de novo?', tone: 'bad' }); if (w === 'b') sfx('bad'); if (w === 'w') setTimeout(() => onDone(tries === 1 ? 3 : tries === 2 ? 2 : 1, tries > 1 ? 'vencer logo na primeira tentativa.' : undefined), 1300); else setOops(true); return; }
     if (r.turn === 'b') { const id = setTimeout(() => { const m = raceBot(r); if (m) { sfx(r.w.includes(m.to) ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 })); setR(racePlay(r, m)); } }, 650); return () => clearTimeout(id); }
   }, [r]);
+  const play = (m: { from: string; to: string; cap: boolean }) => { sfx(m.cap ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 })); setR(racePlay(r, m)); setSel(null); setMsg(m.cap ? { t: 'Capturou na diagonal!', tone: 'ok' } : null); };
+  // Arrastar um peão: a jogada vale se for uma das dele.
+  const drop = (from: string, to: string) => {
+    if (end || r.turn !== 'w') return;
+    const m = raceMoves(r, 'w').find(x => x.from === from && x.to === to);
+    if (m) play(m); else { setSel(from); setMsg({ t: 'Esse peão não anda assim. Ele vai para frente ou captura na diagonal.', tone: 'bad' }); }
+  };
   const tap = (a: string) => {
     if (end || r.turn !== 'w') return;
     const m = mine.find(x => x.to === a);
@@ -200,7 +228,7 @@ export function RaceGame({ level, px, onDone }: { level: RaceL; px: number; onDo
   r.b.forEach(p => (cells[p] = { kind: 'p', color: 'b' }));
   return (
     <View style={{ gap: 14 }}>
-      <KidBoard n={level.size} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} sel={sel} onTap={tap} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} moods={end === 'w' ? { w: 'vitoria', b: 'triste' } : end === 'b' ? { w: 'triste', b: 'vitoria' } : undefined} />
+      <KidBoard n={level.size} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} sel={sel} onTap={tap} onDrop={drop} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} moods={end === 'w' ? { w: 'vitoria', b: 'triste' } : end === 'b' ? { w: 'triste', b: 'vitoria' } : undefined} />
       <Line text={msg?.t ?? (r.turn === 'b' ? 'O adversário está pensando…' : 'Sua vez!')} tone={msg?.tone} who="p" />
       {end === 'b' ? <KBtn title="Jogar de novo" onPress={again} /> : null}
       {oops ? <TryAgain who="p" title="Os Uvinhas chegaram primeiro." tip="avance o peão que tem o caminho livre e capture na diagonal quando puder." onRetry={again} onLook={() => setOops(false)} /> : null}
@@ -224,11 +252,11 @@ export function QuizGame({ level, px, onDone }: { level: Quiz; px: number; onDon
   return (
     <View style={{ gap: 14 }}>
       <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Pergunta {i + 1} de {level.items.length}</Text>
-      <ThemeCtx.Provider value={kidTheme}>
+      <KidChess>
         <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: ans === null ? '#5aa874' : right ? K.ok : K.bad }}>
           <Board fx fen={q.fen} size={px} coords={false} arrows={ans !== null ? att.map(a => ({ from: a, to: king, color: 'rgba(255,80,80,0.85)' })) : []} />
         </View>
-      </ThemeCtx.Provider>
+      </KidChess>
       <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center' }}>O rei branco está em xeque?</Text>
       {ans === null ? (
         <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -276,11 +304,11 @@ export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDon
   return (
     <View style={{ gap: 14 }}>
       <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Mate {i + 1} de {level.fens.length}</Text>
-      <ThemeCtx.Provider value={kidTheme}>
+      <KidChess>
         <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: '#5aa874' }}>
           <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} highlight={errs >= 2 && hint ? [hint] : []} />
         </View>
-      </ThemeCtx.Provider>
+      </KidChess>
       <Line who="q" text={msg?.t ?? (errs >= 2 ? 'Dica: a peça marcada dá o mate.' : 'Você joga com as brancas.')} tone={msg?.tone} />
     </View>
   );
@@ -304,18 +332,18 @@ export function MoveGame({ level, px, onDone }: { level: MoveL; px: number; onDo
       sfx('ok'); setMsg({ t: `Isso! ${q.why}`, tone: 'ok' });
       setTimeout(() => { setLock(false); if (i + 1 < level.items.length) setI(i + 1); else onDone(starsFor(mist), mistNote(mist)); }, 1800);
     } else {
-      sfx('bad'); setMist(x => x + 1); setMsg({ t: 'Essa jogada é permitida, mas não é a jogada especial. Tente de novo!', tone: 'bad' });
+      sfx('bad'); setMist(x => x + 1); setMsg({ t: q.wrong ?? 'Essa jogada é permitida, mas não é a jogada especial. Tente de novo!', tone: 'bad' });
       setTimeout(() => { setFen(q.fen); setLast(null); setLock(false); }, 1500);
     }
   };
   return (
     <View style={{ gap: 14 }}>
       <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>{i + 1} de {level.items.length}</Text>
-      <ThemeCtx.Provider value={kidTheme}>
+      <KidChess>
         <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: '#5aa874' }}>
           <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} />
         </View>
-      </ThemeCtx.Provider>
+      </KidChess>
       <Line who="p" text={msg?.t ?? q.ask} tone={msg?.tone} />
     </View>
   );
@@ -372,11 +400,11 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
   const restart = () => { setFen(new Chess().fen()); setLast(null); setHint(null); setOver(null); setOops(false); setMsg({ t: 'Nova partida! Você começa.' }); };
   return (
     <View style={{ gap: 14 }}>
-      <ThemeCtx.Provider value={kidTheme}>
+      <KidChess>
         <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: over === 'win' ? K.ok : '#5aa874' }}>
           <Board fx fen={fen} size={px} coords={false} last={last} movable={think || over ? null : 'w'} onMove={onMove} arrows={hint ? [{ ...hint, color: 'rgba(47,174,108,0.9)' }] : []} />
         </View>
-      </ThemeCtx.Provider>
+      </KidChess>
       <Line who="k" text={msg?.t ?? ''} tone={msg?.tone} />
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {!over ? <KBtn small kind="white" title="Dica" onPress={askHint} style={{ flex: 1 }} /> : null}

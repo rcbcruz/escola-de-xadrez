@@ -1,6 +1,7 @@
 // Liga dos Robôs: adversários fracos em JavaScript (sem o Stockfish, para a força ser previsível) e o treinador
 // que comenta cada lance da criança. Os níveis são aproximados, no estilo dos bots de 250 a 700 do chess.com.
 import { Chess, Move, Square } from 'chess.js';
+import type { MoveL } from './data';
 
 export type BotId = 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca';
 /** Desenho do adversário: robozinho, pirata, dragão ou o Lorde Bagunça. */
@@ -233,3 +234,35 @@ export function points(fen: string) {
 }
 
 export const sq = (s: string) => s as Square;
+
+// ---------- Treino antes de cada chefão ----------
+/** Jogadas que não deixam nenhuma peça para o adversário capturar de graça. */
+function safeMoves(fen: string) {
+  const c = new Chess(fen);
+  return c.moves({ verbose: true }).filter(m => { c.move(m); const t = freeCapture(c); c.undo(); return !t || t.gain < 2; }).map(m => m.san);
+}
+/** Capturas que ganham pontos (ou xeque-mate). */
+function winningMoves(fen: string) {
+  const c = new Chess(fen);
+  return c.moves({ verbose: true }).filter(m => { if (m.captured && captureGain(c, m) > 0) return true; c.move(m); const mate = c.isCheckmate(); c.undo(); return mate; }).map(m => m.san);
+}
+const item = (fen: string, accept: string[], ask: string, why: string, wrong: string) => ({ fen, accept, ask, why, wrong });
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+/** Um treino curto para cada chefão, com o que ele cobra na partida. */
+export const PREP: Partial<Record<BotId, { name: string; say: string; level: MoveL }>> = {
+  ferrugem: { name: 'Treino: proteja as peças', say: 'O Capitão Ferrugem captura tudo o que fica sozinho. Salve as suas peças!', level: { type: 'move', items: [
+    item('4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1', safeMoves('4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1'), 'O peão preto ataca o seu cavalo! Leve-o para uma casa segura.', 'Peça segura é peça que o adversário não captura de graça.', 'Assim ainda dá para capturar uma peça sua de graça. Tente de novo!'),
+    item('4k3/8/2p5/1B6/8/8/8/4K3 w - - 0 1', safeMoves('4k3/8/2p5/1B6/8/8/8/4K3 w - - 0 1'), 'Agora é o bispo que está em perigo. Salve-o!', 'Muito bem! Olhar se a peça está atacada é o primeiro hábito de quem joga bem.', 'Assim ainda dá para capturar uma peça sua de graça. Tente de novo!'),
+    item('4k3/8/8/8/8/1n6/8/R3K3 w - - 0 1', safeMoves('4k3/8/8/8/8/1n6/8/R3K3 w - - 0 1'), 'O cavalo preto ataca a sua torre. Onde ela fica segura?', 'A torre vale 5 pontos: nunca a deixe sozinha!', 'Assim ainda dá para capturar uma peça sua de graça. Tente de novo!'),
+  ] } },
+  dragao: { name: 'Treino: ache a peça solta', say: 'O Dragão também esquece peças. Capture a que ficou sem proteção!', level: { type: 'move', items: [
+    item('4k3/8/8/6q1/8/8/8/2B1K3 w - - 0 1', winningMoves('4k3/8/8/6q1/8/8/8/2B1K3 w - - 0 1'), 'Tem uma peça preta sem proteção. Capture!', 'Você ganhou a rainha: 9 pontos!', 'Procure uma captura que ganhe pontos. Olhe as diagonais do bispo!'),
+    item('4k3/8/8/8/8/5r2/8/4K1N1 w - - 0 1', winningMoves('4k3/8/8/8/8/5r2/8/4K1N1 w - - 0 1'), 'E agora? Qual peça preta está sozinha?', 'O cavalo pulou e capturou a torre!', 'Procure uma captura que ganhe pontos. Lembre que o cavalo pula em L.'),
+    item('4k3/8/3n4/8/8/8/8/3RK3 w - - 0 1', winningMoves('4k3/8/3n4/8/8/8/8/3RK3 w - - 0 1'), 'Mais uma! Capture a peça solta.', 'A torre andou reto e capturou o cavalo.', 'Procure uma captura que ganhe pontos. Siga as linhas da torre.'),
+  ] } },
+  bagunca: { name: 'Treino: jogue como campeão', say: 'Para vencer o Lorde Bagunça: centro, rei protegido e ataque em dupla!', level: { type: 'move', items: [
+    item(START, ['e4', 'd4', 'Nf3', 'Nc3'], 'Comece pelo centro: mexa um peão do meio ou um cavalo.', 'Peças no centro alcançam mais casas.', 'Funciona, mas é melhor começar pelo centro: um peão do meio ou um cavalo.'),
+    item('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', ['O-O'], 'Proteja o rei antes de atacar: faça o roque!', 'Rei protegido no canto, torre pronta para jogar.', 'Antes de atacar, proteja o rei com o roque.'),
+    item('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', ['Qxf7#'], 'Rainha e bispo juntos: dê xeque-mate!', 'Um ataque em dupla: o bispo protege a rainha no f7.', 'Procure uma jogada em que a rainha e o bispo atacam juntos o rei.'),
+  ] } },
+};

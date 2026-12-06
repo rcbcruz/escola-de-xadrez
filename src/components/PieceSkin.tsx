@@ -1,0 +1,6 @@
+// Troca o desenho das peças do tabuleiro grande (o Xequinho usa os personagens no lugar das peças clássicas).
+import React, { createContext } from 'react';
+
+/** `code` é cor + peça em maiúscula, como 'wK' ou 'bN'. Sem provedor, o tabuleiro usa as peças clássicas. */
+export type PieceSkin = (code: string, size: number) => React.ReactNode;
+export const PieceSkinCtx = createContext<PieceSkin | null>(null);
