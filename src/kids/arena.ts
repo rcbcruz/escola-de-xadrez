@@ -25,10 +25,10 @@ export type Bot = {
   /** Dica da tela de derrota. */
   tip: string;
   taunts: Taunts;
-  /** Artigo do nome ("a Brasa"); o padrão é "o". */
+  /** Artigo do nome ("a Judit"); o padrão é "o". */
   art?: 'a' | 'o';
 };
-/** "o Bip", "a Brasa"; "O Bip"; "do Bip", "da Brasa". */
+/** "o Bip", "a Judit"; "O Bip"; "do Bip", "da Judit". */
 export const o = (b: Bot) => `${b.art ?? 'o'} ${b.name}`;
 export const O = (b: Bot) => `${(b.art ?? 'o').toUpperCase()} ${b.name}`;
 export const de = (b: Bot) => `d${b.art ?? 'o'} ${b.name}`;
