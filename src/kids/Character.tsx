@@ -7,7 +7,7 @@ import { sfx } from './sfx';
 import { emitKid } from './events';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path } from 'react-native-svg';
 import type { Kind } from './engine';
-import { Deco, KnightShape, Paint, Pattern, skinById, SkinId, TURMA_B, TURMA_W, useSkinSet } from './skins';
+import { Deco, KnightShape, Paint, Pattern, skinById, SkinId, SpecialShape, SPECIAL_KIND, TURMA_B, TURMA_W, useSkinSet } from './skins';
 import { SkinLayer } from './SkinFx';
 
 export type Mood = 'feliz' | 'animado' | 'ops' | 'tonto' | 'vitoria' | 'perigo' | 'dormindo' | 'triste' | 'surpreso' | 'pensando';
@@ -17,7 +17,7 @@ const ND = Platform.OS !== 'web';
 const circ = (cx: number, cy: number, r: number) => `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0`;
 type Shape = { d: string; fill: string; t?: string; sw?: number };
 
-function shapesOf(kind: Kind, P: Paint, white: boolean, knight?: KnightShape): { back: Shape[]; shapes: Shape[]; fx: number; fy: number; es: number; gap: number } {
+function shapesOf(kind: Kind, P: Paint, white: boolean, knight?: KnightShape, special?: SpecialShape): { back: Shape[]; shapes: Shape[]; fx: number; fy: number; es: number; gap: number } {
   const body = P.body, shade = P.shade, face = P.face;
   const acc = kind === 'p' ? P.scarf : P.acc;
   let back: Shape[] = [], shapes: Shape[] = [], fx = 50, fy = 50, es = 7, gap = 8.5;
@@ -63,7 +63,53 @@ function shapesOf(kind: Kind, P: Paint, white: boolean, knight?: KnightShape): {
     ];
     fy = 47; es = 6.6; gap = 9;
   }
+  if (special) { const sp = specialOf(kind, special, P, base, shapes, back); if (sp) { back = sp.back; shapes = sp.shapes; if (sp.fy) fy = sp.fy; } }
   return { back, shapes, fx, fy, es, gap };
+}
+
+/** Segunda peça temática dos mestres. Devolve as formas novas (e, se preciso, a altura dos olhos). */
+function specialOf(kind: Kind, sp: SpecialShape, P: Paint, base: Shape, shapes: Shape[], back: Shape[]): { back: Shape[]; shapes: Shape[]; fy?: number } | null {
+  if (SPECIAL_KIND[sp] !== kind) return null;
+  if (sp === 'vulcao') return {
+    // Torre-vulcão (Judit): montanha com cratera, lava escorrendo e erupção no topo.
+    back: [{ d: 'M34 28 Q20 12 34 10 Q32 -6 48 0 Q54 -10 64 2 Q80 2 68 28 Z', fill: P.acc, sw: 3 }, { d: 'M42 26 Q38 14 46 14 Q48 6 54 12 Q62 12 58 26 Z', fill: '#ffe38a', sw: 0 }],
+    shapes: [{ d: 'M20 83 L38 26 H62 L80 83 Z', fill: P.body },
+      { d: 'M38 26 H62 L58 34 Q54 30 50 36 Q46 30 42 34 Z', fill: P.acc, sw: 2.6 },
+      { d: 'M57 33 Q63 44 60 52 Q65 56 66 64 L69 64 Q68 54 64 50 Q66 42 60 31 Z', fill: P.acc, sw: 2.4 },
+      { d: 'M40 35 Q36 44 38 50 L35 50 Q34 42 38 33 Z', fill: P.acc, sw: 2.4 },
+      { d: 'M30 72 Q40 68 46 74 M56 70 Q64 68 70 72', fill: 'none', sw: 2.4 },
+      base],
+    fy: 52 };
+  if (sp === 'coroaraio') {
+    // Rei de coroa de raio (Kasparov): pontas da coroa em zigue-zague e um raio no lugar da cruz.
+    const s2 = shapes.map(x => x.d.startsWith('M27 34') ? { ...x, d: 'M27 34 L28 14 L35 24 L40 8 L46 20 L50 4 L54 20 L60 8 L65 24 L72 14 L73 34 Q50 40 27 34 Z' }
+      : x.d.startsWith('M50 -4') ? { d: 'M55 -8 L44 4 H50 L46 14 L58 1 H52 Z', fill: P.acc, sw: 2.4 } : x);
+    return { back, shapes: s2 };
+  }
+  if (sp === 'chuteira') return {
+    // Peão de chuteira (Mequinho), com a bola do lado.
+    back, shapes: [...shapes,
+      { d: 'M28 80 H46 Q48 87 44 88 H26 Q24 84 28 80 Z', fill: '#26324d', sw: 2.6 }, { d: 'M54 80 H72 Q76 84 74 88 H56 Q52 87 54 80 Z', fill: '#26324d', sw: 2.6 },
+      { d: 'M30 83 H42 M58 83 H70', fill: 'none', sw: 1.6, t: undefined },
+      { d: circ(84, 80, 9), fill: '#ffffff', sw: 2.6 }, { d: 'M84 76 L87.5 78.5 L86 82.5 H82 L80.5 78.5 Z', fill: '#26324d', sw: 1.2 }],
+  };
+  if (sp === 'viking') {
+    // Rainha viking (Magnus): capacete com chifres e tranças loiras no lugar da tiara e dos cachinhos.
+    const keep = shapes.filter(x => !x.d.startsWith('M34 26') && x.fill !== CHAR.rosa && !x.d.startsWith('M33 40') && !x.d.startsWith('M67 40'));
+    return { back: [...back,
+      { d: 'M33 36 Q24 50 28 66 Q32 70 34 64 Q30 50 38 40 Z', fill: '#ffd36b', sw: 3 }, { d: 'M67 36 Q76 50 72 66 Q68 70 66 64 Q70 50 62 40 Z', fill: '#ffd36b', sw: 3 }],
+      shapes: [...keep,
+        { d: 'M33 28 Q33 10 50 10 Q67 10 67 28 Q50 32 33 28 Z', fill: '#c7ced9' },
+        { d: 'M33 26 Q50 30 67 26 M50 10 V29', fill: 'none', sw: 2 },
+        { d: 'M34 20 Q20 18 18 2 Q26 10 36 14 Z', fill: '#fff3d6', sw: 3 }, { d: 'M66 20 Q80 18 82 2 Q74 10 64 14 Z', fill: '#fff3d6', sw: 3 }] };
+  }
+  // Bispo-foguete (Fischer): aletas, janelinha e ponta vermelha no lugar da bolinha.
+  // As aletas ficam atrás do corpo e bem abertas, para os bracinhos não esconderem; a ponta do foguete é vermelha.
+  return { back: [...back, { d: 'M38 52 L10 76 L16 86 L40 78 Z', fill: P.cape, sw: 3 }, { d: 'M62 52 L90 76 L84 86 L60 78 Z', fill: P.cape, sw: 3 }],
+    shapes: [...shapes.filter(x => !x.d.startsWith('M56 22') && x.d !== circ(50, 9, 6)),
+      { d: 'M50 12 C58 18 62 22 64 28 Q50 24 36 28 C38 22 42 18 50 12 Z', fill: P.cape, sw: 3 },
+      { d: circ(50, 66, 5.5), fill: '#9fd8ff', sw: 2.6 }],
+    fy: 40 };
 }
 
 /** Cavalos dos conjuntos dos mestres: dragão (Judit), corcel de raio (Kasparov), onça-pintada (Mequinho),
@@ -141,7 +187,7 @@ function PatternArt({ id, clip, pattern, P, kind }: { id: string; clip: string; 
 /** Desenho parado de um personagem (sem animação). */
 const ARMS: Record<Kind, [number, number, number, number]> = { p: [31, 70, 69, 70], r: [27, 62, 73, 62], b: [35, 66, 65, 66], n: [31, 68, 73, 66], q: [38, 62, 62, 62], k: [25, 66, 75, 66] };
 
-export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = 'feliz', blink = false, look = [0, 0], phase = 0, hands = 'auto', paint, deco = 'none', pattern = 'none', knight }: {
+export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = 'feliz', blink = false, look = [0, 0], phase = 0, hands = 'auto', paint, deco = 'none', pattern = 'none', knight, special }: {
   kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; blink?: boolean;
   /** Para onde as pupilas olham (-1 a 1). */ look?: [number, number];
   /** Fase do aceno (0 ou 1). */ phase?: number;
@@ -150,12 +196,13 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
   /** Enfeite no rosto (tapa-olho, máscara); os da cabeça ficam no `SkinLayer`. */ deco?: Deco;
   /** Desenho na roupa do conjunto. */ pattern?: Pattern;
   /** Formato do cavalo nos conjuntos dos mestres. */ knight?: KnightShape;
+  /** Segunda peça temática dos mestres. */ special?: SpecialShape;
 }) {
   const white = color === 'w';
   const P = paint ?? (white ? TURMA_W : TURMA_B);
   const body = P.body;
   const ink = CHAR.tinta, face = P.face, cheek = P.cheek;
-  const { back, shapes, fx, fy, es: es0, gap } = shapesOf(kind, P, white, knight);
+  const { back, shapes, fx, fy, es: es0, gap } = shapesOf(kind, P, white, knight, special);
   const big = mood === 'perigo' || mood === 'surpreso';
   const es = es0 * (big ? 1.2 : 1);
   const sad = mood === 'triste' || mood === 'ops';
@@ -319,7 +366,7 @@ export const Character = memo(function Character({ kind, color = 'w', size, mood
   const qy = squash.interpolate({ inputRange: [0, 0.3, 0.6, 1], outputRange: [1, 0.85, 1.07, 1] });
   const art = (
     <Animated.View style={{ width: size, height: size, transform: [...tf, { translateY: size * 0.42 }, { scaleX: Animated.multiply(sx, qx) }, { scaleY: Animated.multiply(sy, qy) }, { translateY: -size * 0.42 }] }}>
-      <CharArt kind={kind} color={color} size={size} mood={m} blink={blink && !tick} look={look} phase={phase} paint={sk[color]} deco={sk.deco} pattern={sk.pattern} knight={sk.knight} />
+      <CharArt kind={kind} color={color} size={size} mood={m} blink={blink && !tick} look={look} phase={phase} paint={sk[color]} deco={sk.deco} pattern={sk.pattern} knight={sk.knight} special={sk.special} />
     </Animated.View>
   );
   const dressed = sk.id === 'turma' && !shine ? art : <SkinLayer skin={sk} kind={kind} color={color} size={size} gold={shine}>{art}</SkinLayer>;

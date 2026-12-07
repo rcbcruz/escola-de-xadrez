@@ -22,61 +22,87 @@ function Icon({ kind }: { kind: StyleIcon }) {
   return <G><Circle r={10} {...p} /><Circle r={6} fill="none" stroke={I} strokeWidth={2} /><Circle r={2.2} fill={I} /></G>;
 }
 
-const SKIN = '#f6d2b0';
+const SKIN = '#f6d2b0', SKIN_D = '#e3b48c';
+const W = 3; // traço igual ao das peças do Xequinho
 
-/** Olhos e boca conforme o humor (cara de emoji). `smirk` = sorriso de lado. */
-function Expr({ mood, y = 54, smirk = false, brow, browY = 44 }: { mood: MentorMood; y?: number; smirk?: boolean; brow?: { color: string; w: number; tilt: number }; browY?: number }) {
+/** Olhos grandes com brilho, iguais aos das peças do Xequinho. `lid` = pálpebra caída (olhar tranquilo do Magnus).
+ *  `narrow` = olhar firme (pálpebra reta em cima, do Kasparov). */
+function Eyes({ mood, x1, x2, y, r = 5.2, lid = 0, narrow = false, skin = SKIN }: { mood: MentorMood; x1: number; x2: number; y: number; r?: number; lid?: number; narrow?: boolean; skin?: string }) {
   const happy = mood === 'vitoria' || mood === 'animado';
-  const eye = (x: number) => happy
-    ? <Path key={x} d={`M${x - 4} ${y + 1} q4 -6 8 0`} stroke={I} strokeWidth={2.6} fill="none" strokeLinecap="round" />
-    : mood === 'tonto' ? <Path key={x} d={`M${x - 3} ${y - 3} l6 6 M${x + 3} ${y - 3} l-6 6`} stroke={I} strokeWidth={2.4} strokeLinecap="round" />
-    : <G key={x}><Circle cx={x} cy={y} r={3.2} fill={I} /><Circle cx={x + 1.1} cy={y - 1.2} r={1.1} fill="#fff" /></G>;
-  const sad = mood === 'triste' || mood === 'tonto';
-  const mouth = sad ? <Path d={`M44 ${y + 14} q6 -5 12 0`} stroke={I} strokeWidth={2.4} fill="none" strokeLinecap="round" />
-    : happy ? <Path d={`M41 ${y + 9} q9 11 18 0 Z`} fill="#c94a4a" stroke={I} strokeWidth={2} strokeLinejoin="round" />
-    : mood === 'pensando' ? <Path d={`M46 ${y + 12} h8`} stroke={I} strokeWidth={2.4} strokeLinecap="round" />
-    : smirk ? <Path d={`M43 ${y + 11} q8 3 14 -3`} stroke={I} strokeWidth={2.4} fill="none" strokeLinecap="round" />
-    : <Path d={`M43 ${y + 10} q7 7 14 0`} stroke={I} strokeWidth={2.4} fill="none" strokeLinecap="round" />;
-  const t = (sad ? -1 : 1) * (brow?.tilt ?? 0);
-  return (
-    <>
-      {brow ? <G>
-        <Path d={`M36 ${browY - t} L46 ${browY + t}`} stroke={brow.color} strokeWidth={brow.w} strokeLinecap="round" />
-        <Path d={`M54 ${browY + t} L64 ${browY - t}`} stroke={brow.color} strokeWidth={brow.w} strokeLinecap="round" />
-      </G> : null}
-      {eye(41)}{eye(59)}
-      <Ellipse cx={35} cy={y + 7} rx={3.6} ry={2.2} fill="#ff8fa3" opacity={0.55} />
-      <Ellipse cx={65} cy={y + 7} rx={3.6} ry={2.2} fill="#ff8fa3" opacity={0.55} />
-      {mouth}
-    </>
-  );
+  const eye = (x: number, i: number) => {
+    if (happy) return <Path key={x} d={`M${x - r} ${y + 1.5} Q${x} ${y - r - 2} ${x + r} ${y + 1.5}`} stroke={I} strokeWidth={W} fill="none" strokeLinecap="round" />;
+    if (mood === 'tonto') return <Path key={x} d={`M${x - 3.5} ${y - 3.5} l7 7 M${x + 3.5} ${y - 3.5} l-7 7`} stroke={I} strokeWidth={W} strokeLinecap="round" />;
+    const look = mood === 'pensando' ? 1.4 : 0;
+    const sad = mood === 'triste';
+    const top = sad ? 0.55 : narrow ? 0.38 : lid;
+    return (
+      <G key={x}>
+        <Circle cx={x} cy={y} r={r} fill="#fff" stroke={I} strokeWidth={2.4} />
+        <Circle cx={x + 0.4 + look} cy={y + 0.8 - (mood === 'pensando' ? 1.6 : 0)} r={r * 0.6} fill={I} />
+        <Circle cx={x + 1.8 + look} cy={y - 1 - (mood === 'pensando' ? 1.6 : 0)} r={r * 0.24} fill="#fff" />
+        {top > 0 ? <Path d={sad
+          ? (i === 0 ? `M${x - r - 1} ${y - r * 0.2} L${x + r + 1} ${y - r - 1} L${x + r + 1} ${y - r - 3} L${x - r - 1} ${y - r - 3} Z` : `M${x - r - 1} ${y - r - 1} L${x + r + 1} ${y - r * 0.2} L${x + r + 1} ${y - r - 3} L${x - r - 1} ${y - r - 3} Z`)
+          : `M${x - r - 1} ${y - r + top * 2 * r} L${x + r + 1} ${y - r + top * 2 * r} L${x + r + 1} ${y - r - 2} L${x - r - 1} ${y - r - 2} Z`}
+          fill={skin} /> : null}
+        {top > 0 && !sad ? <Path d={`M${x - r * 0.92} ${y - r + top * 2 * r} Q${x} ${y - r + top * 2 * r + 1.2} ${x + r * 0.92} ${y - r + top * 2 * r}`} stroke={I} strokeWidth={2} fill="none" strokeLinecap="round" /> : null}
+        <Circle cx={x} cy={y} r={r} fill="none" stroke={I} strokeWidth={2.4} />
+      </G>
+    );
+  };
+  return <>{eye(x1, 0)}{eye(x2, 1)}</>;
 }
-const Head = ({ y = 56, rx = 20, ry = 22 }: { y?: number; rx?: number; ry?: number }) => (
-  <G>
-    <Ellipse cx={30} cy={y + 2} rx={4} ry={5.5} fill={SKIN} stroke={I} strokeWidth={2} />
-    <Ellipse cx={70} cy={y + 2} rx={4} ry={5.5} fill={SKIN} stroke={I} strokeWidth={2} />
-    <Ellipse cx={50} cy={y} rx={rx} ry={ry} fill={SKIN} stroke={I} strokeWidth={2.4} />
-  </G>
-);
-
-/** Caricaturas carinhosas, cara de emoji, com os traços mais conhecidos de cada um exagerados. */
-function Judit({ mood }: { mood: MentorMood }) {
-  const h = '#dd6a3d', hd = '#a8452a', hl = '#f4a073';
+/** Sobrancelhas: `tilt` > 0 = firme (pontas de dentro para baixo); tristeza inverte. */
+const Brows = ({ mood, x1, x2, y, color, w, tilt = 0, len = 6 }: { mood: MentorMood; x1: number; x2: number; y: number; color: string; w: number; tilt?: number; len?: number }) => {
+  const t = (mood === 'triste' || mood === 'tonto' ? -1.2 : 1) * tilt + (mood === 'animado' || mood === 'vitoria' ? -1.5 : 0);
   return (
     <G>
-      {/* cabelão ruivo e ondulado que desce até os ombros */}
-      <Path d="M50 24 Q24 22 22 50 Q20 64 16 74 Q22 78 20 86 Q30 90 34 84 L66 84 Q70 90 80 86 Q78 78 84 74 Q80 64 78 50 Q76 22 50 24 Z" fill={h} stroke={I} strokeWidth={2.2} strokeLinejoin="round" />
-      <Path d="M25 58 q5 7 -1 14 M75 58 q-5 7 1 14 M27 44 q4 6 0 11 M73 44 q-4 6 0 11" stroke={hd} strokeWidth={1.8} fill="none" strokeLinecap="round" />
-      <Path d="M30 36 q6 -8 14 -9 M70 36 q-6 -8 -14 -9" stroke={hl} strokeWidth={2.4} fill="none" strokeLinecap="round" />
-      {/* blusa */}
-      <Path d="M32 84 Q50 92 68 84 L70 96 L30 96 Z" fill="#2f6fb5" stroke={I} strokeWidth={2} />
-      <Ellipse cx={50} cy={58} rx={17} ry={20} fill={SKIN} stroke={I} strokeWidth={2.2} />
-      {/* repartido no meio, duas mechas grandes */}
-      <Path d="M50 32 Q37 31 33 42 Q31 50 33 57 Q37 45 44 41 Q48 38 50 35 Q52 38 56 41 Q63 45 67 57 Q69 50 67 42 Q63 31 50 32 Z" fill={h} stroke={I} strokeWidth={2} strokeLinejoin="round" />
-      <Path d="M38 38 q4 -3 8 -3" stroke={hl} strokeWidth={1.8} fill="none" strokeLinecap="round" />
-      {/* sardinhas */}
-      {[[38, 63], [41, 65], [59, 65], [62, 63]].map(([x, y], i) => <Circle key={i} cx={x} cy={y} r={0.9} fill="#c98a5e" />)}
-      <Expr mood={mood} y={56} brow={{ color: hd, w: 2.2, tilt: 0.6 }} browY={49} />
+      <Path d={`M${x1 - len} ${y - t} Q${x1} ${y - 2.5 - (mood === 'animado' || mood === 'vitoria' ? 2 : 0)} ${x1 + len} ${y + t}`} stroke={color} strokeWidth={w} fill="none" strokeLinecap="round" />
+      <Path d={`M${x2 - len} ${y + t} Q${x2} ${y - 2.5 - (mood === 'animado' || mood === 'vitoria' ? 2 : 0)} ${x2 + len} ${y - t}`} stroke={color} strokeWidth={w} fill="none" strokeLinecap="round" />
+    </G>
+  );
+};
+/** Boca: cada um tem a sua no humor normal; triste e tonto são iguais para todos. */
+type MouthKind = 'sorrisao' | 'firme' | 'leve' | 'ladinho' | 'reto';
+function Mouth({ mood, kind, x = 50, y }: { mood: MentorMood; kind: MouthKind; x?: number; y: number }) {
+  if (mood === 'triste' || mood === 'tonto') return <Path d={`M${x - 6} ${y + 3} Q${x} ${y - 3} ${x + 6} ${y + 3}`} stroke={I} strokeWidth={W} fill="none" strokeLinecap="round" />;
+  if (mood === 'pensando') return <Path d={`M${x - 4} ${y + 1} Q${x + 1} ${y - 1} ${x + 6} ${y}`} stroke={I} strokeWidth={W} fill="none" strokeLinecap="round" />;
+  const open = mood === 'vitoria' || mood === 'animado';
+  if (kind === 'sorrisao' || open) {
+    const w = kind === 'sorrisao' ? 10 : 8;
+    return <G><Path d={`M${x - w} ${y - 1} Q${x} ${y + 13} ${x + w} ${y - 1} Z`} fill="#c94a4a" stroke={I} strokeWidth={2.6} strokeLinejoin="round" /><Path d={`M${x - w + 2} ${y} H${x + w - 2} L${x + w - 3} ${y + 2.6} H${x - w + 3} Z`} fill="#fff" /></G>;
+  }
+  if (kind === 'firme') return <Path d={`M${x - 8} ${y} Q${x} ${y + 5} ${x + 8} ${y - 1}`} stroke={I} strokeWidth={W} fill="none" strokeLinecap="round" />;
+  if (kind === 'ladinho') return <Path d={`M${x - 6} ${y + 1} Q${x + 2} ${y + 4} ${x + 8} ${y - 3}`} stroke={I} strokeWidth={W} fill="none" strokeLinecap="round" />;
+  if (kind === 'reto') return <Path d={`M${x - 6} ${y + 1} Q${x} ${y + 3} ${x + 6} ${y}`} stroke={I} strokeWidth={W} fill="none" strokeLinecap="round" />;
+  return <Path d={`M${x - 7} ${y} Q${x} ${y + 7} ${x + 7} ${y}`} stroke={I} strokeWidth={W} fill="none" strokeLinecap="round" />;
+}
+const Cheeks = ({ x1, x2, y }: { x1: number; x2: number; y: number }) => (
+  <><Ellipse cx={x1} cy={y} rx={4} ry={2.4} fill="#ff8fa3" opacity={0.55} /><Ellipse cx={x2} cy={y} rx={4} ry={2.4} fill="#ff8fa3" opacity={0.55} /></>
+);
+const Shirt = ({ color }: { color: string }) => <Path d="M22 86 Q50 74 78 86 L80 100 L20 100 Z" fill={color} stroke={I} strokeWidth={W} strokeLinejoin="round" />;
+
+/** Caricaturas carinhosas no traço das peças do Xequinho. Cada um tem formato de rosto, nariz, boca e cabelo
+ *  próprios, para dar para reconhecer até pequeno (o que mais pesa é a silhueta do cabelo). */
+function Judit({ mood }: { mood: MentorMood }) {
+  const h = '#dd6a3d', hd = '#a8452a', hl = '#f6a877';
+  return (
+    <G>
+      {/* juba ruiva bem cheia: a silhueta que reconhece a Judit */}
+      <Path d="M50 16 Q20 14 16 42 Q12 60 8 74 Q14 80 12 90 Q26 96 34 88 L66 88 Q74 96 88 90 Q86 80 92 74 Q88 60 84 42 Q80 14 50 16 Z" fill={h} stroke={I} strokeWidth={W} strokeLinejoin="round" />
+      <Path d="M18 56 q6 8 -2 16 M82 56 q-6 8 2 16 M22 40 q5 6 0 12 M78 40 q-5 6 0 12 M14 80 q6 2 8 -4 M86 80 q-6 2 -8 -4" stroke={hd} strokeWidth={2} fill="none" strokeLinecap="round" />
+      <Shirt color="#2f6fb5" />
+      {/* rosto redondo e bochechudo */}
+      <Circle cx={50} cy={58} r={20} fill={SKIN} stroke={I} strokeWidth={W} />
+      {/* franja repartida no meio, em duas ondas */}
+      <Path d="M50 30 Q34 28 30 44 Q30 52 32 58 Q36 44 44 40 Q48 37 50 33 Q52 37 56 40 Q64 44 68 58 Q70 52 70 44 Q66 28 50 30 Z" fill={h} stroke={I} strokeWidth={2.6} strokeLinejoin="round" />
+      <Path d="M36 36 q5 -4 10 -4 M56 32 q6 0 9 4" stroke={hl} strokeWidth={2.2} fill="none" strokeLinecap="round" />
+      <Brows mood={mood} x1={42} x2={58} y={47} color={hd} w={2.4} tilt={0.4} len={5} />
+      <Eyes mood={mood} x1={42} x2={58} y={55} r={5.4} />
+      {/* narizinho e sardas */}
+      <Path d="M49 61 q1.5 2 3 0" stroke={I} strokeWidth={1.8} fill="none" strokeLinecap="round" />
+      {[[36, 63], [39, 65.5], [61, 65.5], [64, 63]].map(([x, y], i) => <Circle key={i} cx={x} cy={y} r={0.9} fill="#b06a3d" />)}
+      <Cheeks x1={35} x2={65} y={67} />
+      <Mouth mood={mood} kind="sorrisao" y={68} />
     </G>
   );
 }
@@ -84,15 +110,23 @@ function Kasparov({ mood }: { mood: MentorMood }) {
   const h = '#2b2420';
   return (
     <G>
-      <Path d="M26 84 Q50 95 74 84 L76 96 L24 96 Z" fill="#b52a40" stroke={I} strokeWidth={2} />
-      <Head y={59} rx={21} ry={22} />
-      {/* cabelo cheio e ondulado, com bico na testa */}
-      <Path d="M27 58 Q20 30 40 24 Q50 18 62 23 Q82 30 73 58 Q71 46 66 43 Q60 40 56 44 L50 49 L44 44 Q40 40 34 43 Q29 47 27 58 Z" fill={h} stroke={I} strokeWidth={2} strokeLinejoin="round" />
-      <Path d="M38 28 q4 -3 8 0 M54 26 q4 -3 8 0" stroke="#4a3f38" strokeWidth={1.4} fill="none" strokeLinecap="round" />
-      {/* nariz marcante */}
-      <Path d="M48 63 Q50 68 53 66" stroke={I} strokeWidth={1.8} fill="none" strokeLinecap="round" />
-      {/* sobrancelhas enormes, olhar de concentração */}
-      <Expr mood={mood} y={57} brow={{ color: h, w: 5.2, tilt: 2.6 }} browY={48} />
+      <Shirt color="#b52a40" />
+      <Path d="M44 80 L50 88 L56 80" stroke="#fff" strokeWidth={2.4} fill="none" />
+      {/* orelhas e rosto quadrado, queixo largo */}
+      <Ellipse cx={27} cy={58} rx={4.2} ry={6} fill={SKIN} stroke={I} strokeWidth={2.4} />
+      <Ellipse cx={73} cy={58} rx={4.2} ry={6} fill={SKIN} stroke={I} strokeWidth={2.4} />
+      <Path d="M28 46 Q28 32 50 32 Q72 32 72 46 L72 64 Q72 80 58 82 L42 82 Q28 80 28 64 Z" fill={SKIN} stroke={I} strokeWidth={W} strokeLinejoin="round" />
+      <Path d="M40 78 Q50 82 60 78" stroke={SKIN_D} strokeWidth={2} fill="none" />
+      {/* cabelão escuro, cheio e ondulado, com bico na testa */}
+      <Path d="M24 52 Q18 24 40 20 Q50 14 62 19 Q84 24 76 52 Q74 40 68 38 Q62 33 56 38 L50 45 L44 38 Q38 33 32 38 Q26 42 24 52 Z" fill={h} stroke={I} strokeWidth={W} strokeLinejoin="round" />
+      <Path d="M34 24 q5 -3 9 0 M52 21 q5 -3 9 0 M64 26 q4 0 6 3" stroke="#57493f" strokeWidth={1.6} fill="none" strokeLinecap="round" />
+      {/* sobrancelhas grossas e olhar firme */}
+      <Brows mood={mood} x1={41} x2={59} y={46} color={h} w={5} tilt={2.6} len={7} />
+      <Eyes mood={mood} x1={41} x2={59} y={53} r={5.2} lid={0.18} />
+      {/* nariz grande, a marca da caricatura */}
+      <Path d="M51 52 Q48 62 44 65 Q47 69 52 67 Q55 69 57 66" stroke={I} strokeWidth={2.4} fill={SKIN_D} strokeLinecap="round" strokeLinejoin="round" />
+      <Cheeks x1={33} x2={67} y={64} />
+      <Mouth mood={mood} kind="firme" y={73} />
     </G>
   );
 }
@@ -101,13 +135,19 @@ function Mequinho({ mood }: { mood: MentorMood }) {
   return (
     <G>
       {/* camisa verde de gola aberta, com detalhe amarelo */}
-      <Path d="M26 84 Q50 95 74 84 L76 96 L24 96 Z" fill="#2fa36b" stroke={I} strokeWidth={2} />
-      <Path d="M42 85 L50 94 L58 85" stroke="#ffd25e" strokeWidth={3.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <Head y={59} rx={18} ry={23} />
-      {/* cabelo anos 70: volumoso, ondulado, cobrindo as orelhas */}
-      <Path d="M25 70 Q16 44 30 30 Q42 20 58 24 Q80 28 76 52 Q78 62 75 70 L69 70 Q69 56 67 50 Q64 42 56 41 Q46 47 34 44 Q32 52 32 70 Z" fill={h} stroke={I} strokeWidth={2} strokeLinejoin="round" />
-      <Path d="M30 34 Q40 28 52 30 M58 28 Q66 30 70 36" stroke="#5c3b29" strokeWidth={1.6} fill="none" strokeLinecap="round" />
-      <Expr mood={mood} y={59} brow={{ color: h, w: 3.4, tilt: 0 }} browY={51} />
+      <Shirt color="#2fa36b" />
+      <Path d="M42 80 L50 90 L58 80" stroke="#ffd23c" strokeWidth={3.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      {/* rosto fino e comprido */}
+      <Path d="M32 48 Q32 30 50 30 Q68 30 68 48 L67 66 Q65 82 50 83 Q35 82 33 66 Z" fill={SKIN} stroke={I} strokeWidth={W} strokeLinejoin="round" />
+      {/* cabelo anos 70: "capacete" volumoso com franja reta e costeletas */}
+      <Path d="M22 74 Q14 40 28 26 Q40 14 56 16 Q80 18 80 44 Q82 60 78 74 L70 74 L69 54 Q68 48 66 46 L34 46 Q32 48 31 54 L30 74 Z" fill={h} stroke={I} strokeWidth={W} strokeLinejoin="round" />
+      <Path d="M34 46 L66 46" stroke={h} strokeWidth={2} />
+      <Path d="M28 28 Q40 20 54 22 M60 20 Q70 24 74 32" stroke="#62402c" strokeWidth={1.8} fill="none" strokeLinecap="round" />
+      <Brows mood={mood} x1={42} x2={58} y={50} color={h} w={3.4} tilt={0} len={5} />
+      <Eyes mood={mood} x1={42} x2={58} y={57} r={4.8} />
+      <Path d="M50 59 L48 67 Q50 69 53 67" stroke={I} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <Cheeks x1={37} x2={63} y={67} />
+      <Mouth mood={mood} kind="leve" y={73} />
     </G>
   );
 }
@@ -115,16 +155,23 @@ function Magnus({ mood }: { mood: MentorMood }) {
   const h = '#a8743e';
   return (
     <G>
-      {/* moletom com capuz */}
-      <Path d="M24 84 Q50 96 76 84 L78 96 L22 96 Z" fill="#26324d" stroke={I} strokeWidth={2} />
-      <Path d="M40 86 L42 94 M60 86 L58 94" stroke="#fff8e6" strokeWidth={1.6} strokeLinecap="round" />
-      {/* rosto comprido, queixo marcado */}
-      <Path d="M30 52 Q30 34 50 34 Q70 34 70 52 L69 66 Q66 80 50 81 Q34 80 31 66 Z" fill={SKIN} stroke={I} strokeWidth={2.2} strokeLinejoin="round" />
-      <Ellipse cx={30} cy={60} rx={3.6} ry={5.2} fill={SKIN} stroke={I} strokeWidth={2} />
-      <Ellipse cx={70} cy={60} rx={3.6} ry={5.2} fill={SKIN} stroke={I} strokeWidth={2} />
-      {/* franja bagunçada caindo na testa */}
-      <Path d="M28 54 Q24 28 50 26 Q76 28 72 54 Q70 46 66 44 L64 49 L60 42 L56 48 L52 41 L47 47 L43 41 L39 48 L36 43 Q31 46 28 54 Z" fill={h} stroke={I} strokeWidth={2} strokeLinejoin="round" />
-      <Expr mood={mood} y={58} smirk brow={{ color: '#7a5226', w: 2.6, tilt: 0.4 }} browY={51} />
+      {/* moletom com capuz e cordinhas */}
+      <Path d="M18 88 Q50 72 82 88 L84 100 L16 100 Z" fill="#26324d" stroke={I} strokeWidth={W} strokeLinejoin="round" />
+      <Path d="M24 86 Q34 76 40 86 M76 86 Q66 76 60 86" stroke="#3b4a6e" strokeWidth={3} fill="none" />
+      <Path d="M44 84 L43 96 M56 84 L57 96" stroke="#fff8e6" strokeWidth={2} strokeLinecap="round" />
+      {/* rosto comprido com queixo marcado */}
+      <Ellipse cx={29} cy={58} rx={3.8} ry={5.6} fill={SKIN} stroke={I} strokeWidth={2.4} />
+      <Ellipse cx={71} cy={58} rx={3.8} ry={5.6} fill={SKIN} stroke={I} strokeWidth={2.4} />
+      <Path d="M30 48 Q30 30 50 30 Q70 30 70 48 L69 64 Q66 80 54 84 L46 84 Q34 80 31 64 Z" fill={SKIN} stroke={I} strokeWidth={W} strokeLinejoin="round" />
+      {/* franja bagunçada caindo para o lado */}
+      <Path d="M27 52 Q22 26 48 22 Q76 22 73 50 Q70 42 66 40 L62 46 L58 38 L53 45 L49 37 L44 44 L40 38 L36 45 L33 41 Q29 44 27 52 Z" fill={h} stroke={I} strokeWidth={W} strokeLinejoin="round" />
+      <Path d="M36 28 Q46 24 56 26" stroke="#c9945a" strokeWidth={2} fill="none" strokeLinecap="round" />
+      <Brows mood={mood} x1={41} x2={59} y={47} color="#7a5226" w={2.6} tilt={0.3} len={5} />
+      {/* olhar tranquilo, meio fechado */}
+      <Eyes mood={mood} x1={41} x2={59} y={54} r={5.2} lid={0.28} />
+      <Path d="M50 56 L48 64 Q50 66 53 64" stroke={I} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <Cheeks x1={35} x2={65} y={64} />
+      <Mouth mood={mood} kind="ladinho" y={71} />
     </G>
   );
 }
@@ -133,17 +180,22 @@ function Fischer({ mood }: { mood: MentorMood }) {
   return (
     <G>
       {/* terno, camisa branca e gravata, anos 70 */}
-      <Path d="M24 84 Q50 96 76 84 L78 96 L22 96 Z" fill="#2b3550" stroke={I} strokeWidth={2} />
-      <Path d="M40 84 L50 96 L60 84 Z" fill="#fff" stroke={I} strokeWidth={1.6} />
-      <Path d="M47.5 85 L52.5 85 L51.5 96 L48.5 96 Z" fill="#c94a4a" stroke={I} strokeWidth={1} />
-      {/* rosto comprido e orelhas grandes */}
-      <Ellipse cx={29} cy={60} rx={5} ry={7} fill={SKIN} stroke={I} strokeWidth={2} />
-      <Ellipse cx={71} cy={60} rx={5} ry={7} fill={SKIN} stroke={I} strokeWidth={2} />
-      <Path d="M32 52 Q32 34 50 34 Q68 34 68 52 L67 68 Q64 82 50 82 Q36 82 33 68 Z" fill={SKIN} stroke={I} strokeWidth={2.2} strokeLinejoin="round" />
-      {/* topete penteado para trás com gel, risca de lado */}
-      <Path d="M31 50 Q27 22 52 20 Q74 22 70 48 Q68 38 60 34 Q50 31 42 33 Q34 38 31 50 Z" fill={h} stroke={I} strokeWidth={2} strokeLinejoin="round" />
-      <Path d="M40 24 L43 33 M48 22 Q60 22 66 30 M50 26 Q60 26 64 32" stroke="#5a524c" strokeWidth={1.3} fill="none" strokeLinecap="round" />
-      <Expr mood={mood} y={58} smirk brow={{ color: h, w: 2.6, tilt: 0.8 }} browY={50} />
+      <Path d="M18 88 Q50 74 82 88 L84 100 L16 100 Z" fill="#2b3550" stroke={I} strokeWidth={W} strokeLinejoin="round" />
+      <Path d="M40 84 L50 98 L60 84 Z" fill="#fff" stroke={I} strokeWidth={2} />
+      <Path d="M47.5 85 L52.5 85 L51.5 98 L48.5 98 Z" fill="#c94a4a" stroke={I} strokeWidth={1.4} />
+      {/* orelhas grandes e rosto bem comprido, testa alta */}
+      <Ellipse cx={29} cy={60} rx={5.2} ry={7.5} fill={SKIN} stroke={I} strokeWidth={2.4} />
+      <Ellipse cx={71} cy={60} rx={5.2} ry={7.5} fill={SKIN} stroke={I} strokeWidth={2.4} />
+      <Path d="M32 46 Q32 28 50 28 Q68 28 68 46 L67 68 Q64 86 50 86 Q36 86 33 68 Z" fill={SKIN} stroke={I} strokeWidth={W} strokeLinejoin="round" />
+      {/* topete alto penteado para trás, risca de lado */}
+      <Path d="M30 46 Q24 14 52 12 Q78 14 70 44 Q68 32 60 28 Q50 25 42 27 Q34 32 30 46 Z" fill={h} stroke={I} strokeWidth={W} strokeLinejoin="round" />
+      <Path d="M40 16 L44 27 M48 14 Q62 14 68 24 M50 19 Q60 19 65 27" stroke="#5a524c" strokeWidth={1.6} fill="none" strokeLinecap="round" />
+      <Brows mood={mood} x1={42} x2={58} y={47} color={h} w={2.8} tilt={1} len={5} />
+      <Eyes mood={mood} x1={42} x2={58} y={54} r={4.8} />
+      {/* nariz comprido e reto */}
+      <Path d="M50 55 L49 67 Q51 69 54 67" stroke={I} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <Cheeks x1={37} x2={63} y={66} />
+      <Mouth mood={mood} kind="reto" y={75} />
     </G>
   );
 }

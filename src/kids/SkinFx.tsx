@@ -6,7 +6,7 @@ import { Animated, Easing, Platform, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import type { Kind } from './engine';
 import { useCalm } from './motion';
-import type { Skin } from './skins';
+import { SPECIAL_KIND, type Skin } from './skins';
 
 const ND = Platform.OS !== 'web';
 const INK = '#26324d';
@@ -45,7 +45,9 @@ export function SkinLayer({ skin, kind, color, size, gold, children }: { skin: S
     : children;
 
   const parts: React.ReactNode[] = [];
-  if (skin.deco === 'antena') {
+  // A peça especial do mestre já tem o seu desenho: não recebe o enfeite da cabeça.
+  const ownShape = !!skin.special && SPECIAL_KIND[skin.special] === kind;
+  if (ownShape) { /* sem enfeite */ } else if (skin.deco === 'antena') {
     const g = 9 * u;
     parts.push(
       <Svg key="a" style={at(ax, ay - 13, 30 * u, 32 * u)} viewBox="-10 -11 20 22"><Path d="M0 11 V-3" stroke={INK} strokeWidth={3} strokeLinecap="round" /><Circle cx={0} cy={-5} r={4.5} fill={P.acc} stroke={INK} strokeWidth={2.4} /></Svg>,

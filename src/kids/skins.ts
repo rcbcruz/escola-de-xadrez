@@ -24,6 +24,10 @@ export type SkinAnim = 'none' | 'pisca' | 'gira' | 'balanca' | 'fumaca' | 'vento
 /** Formato do cavalo nos conjuntos dos mestres (os outros usam o Caco de sempre). */
 export type KnightShape = 'dragao' | 'corcel' | 'onca' | 'alce' | 'aguia';
 /** Efeito da captura: o padrão são as estrelinhas; os mestres têm o seu. */
+/** Segunda peça temática dos mestres: torre-vulcão, rei com coroa de raio, peão de chuteira, rainha viking, bispo-foguete. */
+export type SpecialShape = 'vulcao' | 'coroaraio' | 'chuteira' | 'viking' | 'foguete';
+/** Qual peça cada desenho especial troca. */
+export const SPECIAL_KIND: Record<SpecialShape, 'p' | 'r' | 'b' | 'q' | 'k'> = { vulcao: 'r', coroaraio: 'k', chuteira: 'p', viking: 'q', foguete: 'b' };
 export type CaptureFx = 'estrelas' | 'fogo' | 'raio' | 'folhas' | 'gelo' | 'alvo';
 export type SkinId = 'turma' | 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca' | MentorId;
 export type Skin = {
@@ -31,6 +35,7 @@ export type Skin = {
   /** Quem dá este conjunto ao perder (id do adversário); sem `from` nem `master`, a criança já começa com ele. */ from?: string;
   /** Conjunto de um mestre (estilo): só quem escolheu esse mestre e venceu o desafio final ganha. */ master?: MentorId;
   knight?: KnightShape; capture?: CaptureFx;
+  /** Outra peça com desenho próprio (além do cavalo). */ special?: SpecialShape;
   /** O que a criança vê no cartão. */ about: string;
   board: { light: string; dark: string; frame: string };
   w: Paint; b: Paint;
@@ -78,27 +83,27 @@ export const SKINS: Skin[] = [
     board: { light: '#ffd9a8', dark: '#c8462b', frame: '#5a1a10' },
     w: { body: '#fff0d6', shade: '#f2cfa0', acc: '#ff7a3d', face: INK, cheek: '#ffab8a', dress: '#ff7a3d', cape: '#d9382b', stache: '#a8452a', scarf: '#ff7a3d' },
     b: { body: '#5a1a10', shade: '#45120b', acc: '#ffc93c', face: '#200805', cheek: '#ff7a3d', dress: '#ff7a3d', cape: '#ffc93c', stache: '#200805', scarf: '#ffc93c' },
-    deco: 'chifres', anim: 'fumaca', pattern: 'escamas', fx: '#ffb347', burst: ['#ff7a3d', '#ffc93c', '#d9382b', '#ffe38a'], knight: 'dragao', capture: 'fogo' },
+    deco: 'chifres', anim: 'fumaca', pattern: 'escamas', fx: '#ffb347', burst: ['#ff7a3d', '#ffc93c', '#d9382b', '#ffe38a'], knight: 'dragao', capture: 'fogo', special: 'vulcao' },
   { id: 'kasparov', master: 'kasparov', name: 'Tempestade de Raios', about: 'O prêmio do Kasparov: o cavalo tem crina de raio, as peças soltam faíscas e a captura chama um raio!',
     board: { light: '#dfe6ff', dark: '#3c4a9e', frame: '#151a3d' },
     w: { body: '#f3f5ff', shade: '#d3daf5', acc: '#ffd23c', face: INK, cheek: '#ffb3c6', dress: '#e0445a', cape: '#e0445a', stache: '#3c4a9e', scarf: '#ffd23c' },
     b: { body: '#2a2f5e', shade: '#20244a', acc: '#ffd23c', face: '#0c0e24', cheek: '#e0445a', dress: '#ffd23c', cape: '#e0445a', stache: '#0c0e24', scarf: '#ffd23c' },
-    deco: 'none', anim: 'faisca', pattern: 'none', fx: '#ffe14d', burst: ['#ffe14d', '#ffffff', '#7c8cff', '#ffd23c'], knight: 'corcel', capture: 'raio' },
+    deco: 'none', anim: 'faisca', pattern: 'none', fx: '#ffe14d', burst: ['#ffe14d', '#ffffff', '#7c8cff', '#ffd23c'], knight: 'corcel', capture: 'raio', special: 'coroaraio' },
   { id: 'mequinho', master: 'mequinho', name: 'Floresta do Brasil', about: 'O prêmio do Mequinho: verde e amarelo, o cavalo vira onça-pintada e a captura solta folhas!',
     board: { light: '#fff1a8', dark: '#2fa36b', frame: '#1f4fa3' },
     w: { body: '#fff8dc', shade: '#efe3b0', acc: '#ffd23c', face: INK, cheek: '#ffb3a6', dress: '#2fa36b', cape: '#2fa36b', stache: '#7a5226', scarf: '#2fa36b' },
     b: { body: '#1f4fa3', shade: '#183f82', acc: '#ffd23c', face: '#0a1a38', cheek: '#7cc8ff', dress: '#ffd23c', cape: '#2fa36b', stache: '#0a1a38', scarf: '#ffd23c' },
-    deco: 'none', anim: 'none', pattern: 'listras', fx: '#ffd23c', burst: ['#2fa36b', '#ffd23c', '#1f4fa3', '#ffffff'], knight: 'onca', capture: 'folhas' },
+    deco: 'none', anim: 'none', pattern: 'listras', fx: '#ffd23c', burst: ['#2fa36b', '#ffd23c', '#1f4fa3', '#ffffff'], knight: 'onca', capture: 'folhas', special: 'chuteira' },
   { id: 'magnus', master: 'magnus', name: 'Fiorde de Gelo', about: 'O prêmio do Magnus: tabuleiro de gelo da Noruega, o cavalo vira alce e a captura congela!',
     board: { light: '#eef8ff', dark: '#8fc6e8', frame: '#1f5f8a' },
     w: { body: '#ffffff', shade: '#dcecf7', acc: '#7cc8ff', face: INK, cheek: '#ffc2cf', dress: '#3aa8e0', cape: '#c8323c', stache: '#a8743e', scarf: '#c8323c' },
     b: { body: '#1f5f8a', shade: '#184b6e', acc: '#dff3ff', face: '#08263b', cheek: '#9fd8ff', dress: '#dff3ff', cape: '#c8323c', stache: '#08263b', scarf: '#dff3ff' },
-    deco: 'none', anim: 'faisca', pattern: 'none', fx: '#dff3ff', burst: ['#dff3ff', '#7cc8ff', '#ffffff', '#3aa8e0'], knight: 'alce', capture: 'gelo' },
+    deco: 'none', anim: 'faisca', pattern: 'none', fx: '#dff3ff', burst: ['#dff3ff', '#7cc8ff', '#ffffff', '#3aa8e0'], knight: 'alce', capture: 'gelo', special: 'viking' },
   { id: 'fischer', master: 'fischer', name: 'Noite das Estrelas', about: 'O prêmio do Fischer: tabuleiro de noite estrelada, o cavalo vira águia e a captura acerta o alvo!',
     board: { light: '#e9e4ff', dark: '#4b3f8f', frame: '#1c1640' },
     w: { body: '#f7f4ff', shade: '#ddd5f7', acc: '#ffd23c', face: INK, cheek: '#ffb3d9', dress: '#a98bff', cape: '#c8323c', stache: '#1e1a18', scarf: '#c8323c' },
     b: { body: '#2d2560', shade: '#231d4c', acc: '#ffd23c', face: '#0e0a24', cheek: '#a98bff', dress: '#a98bff', cape: '#c8323c', stache: '#0e0a24', scarf: '#ffd23c' },
-    deco: 'none', anim: 'faisca', pattern: 'none', fx: '#ffe38a', burst: ['#ffd23c', '#ffffff', '#a98bff', '#ff6b6b'], knight: 'aguia', capture: 'alvo' },
+    deco: 'none', anim: 'faisca', pattern: 'none', fx: '#ffe38a', burst: ['#ffd23c', '#ffffff', '#a98bff', '#ff6b6b'], knight: 'aguia', capture: 'alvo', special: 'foguete' },
 ];
 /** Conjunto com que um adversário joga (e que dá ao perder). */
 export const skinOfBot = (id: string) => SKINS.find(s => s.from === id || s.master === id) ?? null;
