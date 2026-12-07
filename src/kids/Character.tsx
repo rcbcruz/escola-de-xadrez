@@ -1,6 +1,6 @@
 // Os personagens do Kids (Pepe, Teca, Bia, Caco, Rita, Beto e os Uvinhas), desenhados em SVG.
 // Cada um respira, pisca sozinho e muda de cara conforme o humor. Mesmo desenho do quadro de design.
-import React, { memo, useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable } from 'react-native';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
@@ -184,7 +184,7 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
       {mood === 'pensando' ? <><Circle cx={fx + gap + 14} cy={fy - 14} r={2} fill="#fff" stroke={ink} strokeWidth={1.6} /><Circle cx={fx + gap + 19} cy={fy - 21} r={3} fill="#fff" stroke={ink} strokeWidth={1.6} /></> : null}
       {mood === 'surpreso' ? <Path d={`M${fx + gap + 12} ${fy - 16} v7 M${fx + gap + 12} ${fy - 5} v0.5`} stroke={CHAR.morango} strokeWidth={3.2} strokeLinecap="round" /> : null}
       {mood === 'dormindo' ? <Path d={`M${fx + gap + 8} ${fy - 16} h7 l-7 8 h7 M${fx + gap + 18} ${fy - 26} h5 l-5 6 h5`} stroke={ink} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" /> : null}
-      {helmet ? <><Circle cx={fx} cy={fy + 4} r={gap + es + 11} fill="#cfeeff" fillOpacity={0.28} stroke={ink} strokeWidth={2.6} /><Path d={`M${fx - gap - es - 4} ${fy - 4} Q${fx - gap - es} ${fy - gap - es - 2} ${fx - 2} ${fy - gap - es - 5}`} stroke="#ffffff" strokeWidth={3} fill="none" strokeLinecap="round" /></> : null}
+      {helmet ? <><Circle cx={fx} cy={fy + 4} r={gap + es + 11} fill="#cfeeff" fillOpacity={0.14} stroke={ink} strokeWidth={2.6} /><Path d={`M${fx - gap - es - 4} ${fy - 4} Q${fx - gap - es} ${fy - gap - es - 2} ${fx - 2} ${fy - gap - es - 5}`} stroke="#ffffff" strokeWidth={3} fill="none" strokeLinecap="round" /></> : null}
       {hands !== 'none' ? ([[[ax, ay], hl], [[bx, by], hr]] as [number, number][][]).map(([a, h], i) => (
         <G key={'arm' + i}>
           <Path d={arm(a as any, h as any)} stroke={ink} strokeWidth={8.5} fill="none" strokeLinecap="round" />
@@ -274,6 +274,7 @@ export const Character = memo(function Character({ kind, color = 'w', size, mood
       <CharArt kind={kind} color={color} size={size} mood={m} blink={blink && !tick} look={look} phase={phase} paint={sk[color]} deco={sk.deco} pattern={sk.pattern} body={BODIES[sk.id]?.[kind]} wings={(kind === 'q' || kind === 'k') && WINGS[sk.id] ? WINGS[sk.id](sk[color]) : undefined} glow={sk.eyes === 'brilho'} fangs={sk.fangs} helmet={sk.deco === 'capacete'} />
     </Animated.View>
   );
-  const dressed = sk.id === 'turma' && !shine ? art : <SkinLayer skin={sk} kind={kind} color={color} size={size} gold={shine}>{art}</SkinLayer>;
+  const bd = useMemo(() => BODIES[sk.id]?.[kind]?.(sk[color], color === 'w'), [sk, kind, color]);
+  const dressed = sk.id === 'turma' && !shine ? art : <SkinLayer skin={sk} kind={kind} color={color} size={size} gold={shine} top={bd?.top} nodeco={bd?.deco === false}>{art}</SkinLayer>;
   return tickle ? <Pressable accessibilityLabel="Fazer cócegas" onPress={onTickle}>{dressed}</Pressable> : dressed;
 });

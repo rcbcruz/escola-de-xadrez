@@ -6,7 +6,7 @@ import { SvgXml } from 'react-native-svg';
 import { PIECES } from '../data/pieces';
 import { Cls, F, useTheme } from '../theme';
 import ClassIcon from './ClassIcon';
-import { BurstCtx, PieceSkinCtx } from './PieceSkin';
+import { BurstCtx, PieceFxCtx, PieceSkinCtx } from './PieceSkin';
 import { Captured, Slide } from './Fx';
 
 export type Arrow = { from: string; to: string; color?: string };
@@ -58,6 +58,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
   const t = useTheme();
   const skin = useContext(PieceSkinCtx);
   const burst = useContext(BurstCtx);
+  const pfx = useContext(PieceFxCtx);
   const s = size / 8;
   const [sel, setSel] = useState<string | null>(null);
   const [pre, setPre] = useState<Mv | null>(null);
@@ -197,7 +198,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
     if (p) {
       const sl = slideFor(sq);
       const inner = skin ? skin(p.color + p.type.toUpperCase(), s) : <Piece code={p.color + p.type.toUpperCase()} size={s} />;
-      pieces.push(<View key={sq + p.color + p.type + (sl ? animKey.current : '')} pointerEvents="none" style={{ position: 'absolute', left: x * s, top: y * s, width: s, height: s, opacity: drag?.from === sq ? 0.3 : 1, zIndex: sl ? 2 : 1 }}>{sl ? <Slide dx={sl.dx} dy={sl.dy}>{inner}</Slide> : inner}</View>);
+      pieces.push(<View key={sq + p.color + p.type + (sl ? animKey.current : '')} pointerEvents="none" style={{ position: 'absolute', left: x * s, top: y * s, width: s, height: s, opacity: drag?.from === sq ? 0.3 : 1, zIndex: sl ? 2 : 1 }}>{sl ? (pfx?.move ? pfx.move(p.color + p.type.toUpperCase(), s, sl.dx, sl.dy, inner) : <Slide dx={sl.dx} dy={sl.dy}>{inner}</Slide>) : inner}</View>);
     }
   }
   const labels: React.ReactNode[] = [];
@@ -231,7 +232,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox="0 0 8 8" style={{ position: 'absolute' }}>{squares}{labels}</Svg>
-      {capt.current && capt.current.key === animKey.current ? (() => { const q = pos(capt.current!.sq); return <View key={'cap' + capt.current!.key} pointerEvents="none" style={{ position: 'absolute', left: q.x * s, top: q.y * s, width: s, height: s, zIndex: 1 }}><Captured size={s} burst={fx} colors={burst}>{skin ? skin(capt.current!.code, s) : <Piece code={capt.current!.code} size={s} />}</Captured></View>; })() : null}
+      {capt.current && capt.current.key === animKey.current ? (() => { const q = pos(capt.current!.sq); return <View key={'cap' + capt.current!.key} pointerEvents="none" style={{ position: 'absolute', left: q.x * s, top: q.y * s, width: s, height: s, zIndex: 1 }}>{pfx?.capture ? pfx.capture(capt.current!.code, s, skin ? skin(capt.current!.code, s) : <Piece code={capt.current!.code} size={s} />) : <Captured size={s} burst={fx} colors={burst}>{skin ? skin(capt.current!.code, s) : <Piece code={capt.current!.code} size={s} />}</Captured>}</View>; })() : null}
       {pieces}
       <Svg width={size} height={size} viewBox="0 0 8 8" style={{ position: 'absolute' }} pointerEvents="none">{overlay}</Svg>
       {badge ? (() => { const { x, y } = pos(badge.square); const b = s * 0.42; return <View pointerEvents="none" style={{ position: 'absolute', left: Math.min(size - b, (x + 1) * s - b * 0.7), top: Math.max(0, y * s - b * 0.3) }}><ClassIcon cls={badge.cls} size={b} /></View>; })() : null}

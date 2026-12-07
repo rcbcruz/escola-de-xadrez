@@ -305,10 +305,13 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
           <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, textAlign: 'center' }}>{prep.name}</Text>
           <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink, textAlign: 'center' }}>{prep.say}</Text>
         </View>
+        {/* O treino já usa o tabuleiro e as peças do adversário. */}
+        <SkinCtx.Provider value={{ w: kidSkin(kid).id, b: skinOfBot(bot.id)?.id ?? 'turma', board: skinOfBot(bot.id)?.id ?? kidSkin(kid).id, gold: goldToday(kid) }}>
         <MoveGame key={v.run} level={prep.level} px={Math.min(px, 420)} onDone={(stars, note) => {
           update(kid.id, k => ({ ...k, prep: { ...(k.prep ?? {}), [bot.id]: Math.max(k.prep?.[bot.id] ?? 0, stars) } }));
           sfx('win'); setV({ k: 'leaguePrepDone', bot: bot.id, stars, note });
         }} />
+        </SkinCtx.Provider>
       </View>
     );
   } else if (v.k === 'leaguePrepDone') {

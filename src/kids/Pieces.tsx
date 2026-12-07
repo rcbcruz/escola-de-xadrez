@@ -6,6 +6,7 @@ import { botById, de, o } from './arena';
 import type { Kind } from './engine';
 import type { Kid } from './profiles';
 import { RobotArt } from './Robot';
+import { CaptureFx, MoveFx } from './SkinMoves';
 import { coinsOf, COINS, goldToday, hasSkin, kidSkin, Skin, SKINS, SkinId } from './skins';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
@@ -70,12 +71,38 @@ export function CollectionScreen({ kid, onPick, onLeague, onShop }: { kid: Kid; 
                 : open ? null : <Lock size={20} color="#9fb0c4" />}
             </View>
             {open ? <SkinRow skin={s} size={44} still={!on} /> : <LockedRow size={44} />}
+            {open ? <FxDemo skin={s} size={56} /> : null}
             {open && !on ? <KBtn small title="Usar estas peças" onPress={() => { sfx('magic'); onPick(s.id); }} /> : null}
             {!open && bot ? <KBtn small kind="white" title={`Desafiar ${o(bot)}`} onPress={onLeague} /> : null}
             {!open && s.price ? <KBtn small kind="white" title="Ver na Loja" onPress={onShop} /> : null}
           </View>
         );
       })}
+    </View>
+  );
+}
+
+/** Mostra a animação de movimento e de captura do conjunto: o cavalo anda e captura um peão do mesmo conjunto. */
+export function FxDemo({ skin, size = 64 }: { skin: Skin; size?: number }) {
+  const [run, setRun] = useState(0); const [busy, setBusy] = useState(false);
+  useEffect(() => { if (!busy) return; const t = setTimeout(() => setBusy(false), 2000); return () => clearTimeout(t); }, [busy, run]);
+  const sq = (i: number, child?: React.ReactNode) => (
+    <View key={i} style={{ width: size, height: size, backgroundColor: i % 2 ? skin.board.dark : skin.board.light, alignItems: 'center', justifyContent: 'center', zIndex: i === 2 ? 2 : 1 }}>{child}</View>
+  );
+  const knight = <KidPiece kind="n" color="w" size={size * 0.92} skin={skin.id} still />;
+  const pawn = <KidPiece kind="p" color="b" size={size * 0.92} skin={skin.id} mood={busy ? 'tonto' : 'perigo'} still />;
+  return (
+    <View style={{ alignItems: 'center', gap: 8 }}>
+      <View style={{ flexDirection: 'row', borderRadius: 12, borderWidth: 3, borderColor: skin.board.frame }}>
+        {sq(0, busy ? null : knight)}{sq(1)}
+        {sq(2, busy ? (
+          <View key={run} style={{ width: size, height: size }}>
+            <CaptureFx skin={skin} size={size}>{pawn}</CaptureFx>
+            <View style={{ position: 'absolute', left: 0, top: 0 }}><MoveFx skin={skin} size={size} dx={-2 * size} dy={0} ms={260}>{knight}</MoveFx></View>
+          </View>
+        ) : pawn)}
+      </View>
+      <KBtn small kind="white" title={busy ? 'Olha só!' : 'Ver as animações'} onPress={() => { if (busy) return; setRun(r => r + 1); setBusy(true); }} />
     </View>
   );
 }
@@ -128,6 +155,7 @@ export function ShopScreen({ kid, onBuy, onUse, onCollection }: { kid: Kid; onBu
             <Spotlight skin={s} />
             <SkinRow skin={s} size={40} still />
             <SkinRow skin={s} size={40} color="b" still />
+            <FxDemo skin={s} />
             {bought?.id === s.id ? <Prize skin={s} title={`${s.name} é seu!`} on={cur.id === s.id} onUse={() => onUse(s.id)} onSee={onCollection} />
               : ask?.id === s.id ? (
               <View style={{ gap: 8, backgroundColor: '#fffbea', borderRadius: 16, borderWidth: 2.5, borderColor: K.ink, padding: 10 }}>
@@ -194,6 +222,7 @@ function Prize({ skin, title, on, onUse, onSee, delay = 0 }: { skin: Skin; title
           ))}
         </View>
         <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink, textAlign: 'center' }}>{skin.name}: {skin.about}</Text>
+        <FxDemo skin={skin} size={56} />
         {on ? <Text style={{ fontFamily: KF.title, fontSize: 15, color: K.ok }}>Já estão nas suas peças!</Text>
           : <KBtn small title="Usar estas peças agora" onPress={onUse} style={{ alignSelf: 'stretch' }} />}
         <KBtn small kind="white" title="Ver minhas peças" onPress={onSee} style={{ alignSelf: 'stretch' }} />

@@ -5,8 +5,9 @@ import { Text, View } from 'react-native';
 import Board from '../components/Board';
 import { evaluate, within } from '../chess/engine';
 import { DARK, ThemeCtx } from '../theme';
-import { BurstCtx, PieceSkinCtx } from '../components/PieceSkin';
-import { useBoardSkin } from './skins';
+import { BurstCtx, PieceFxCtx, PieceSkinCtx } from '../components/PieceSkin';
+import { skinById, useBoardSkin, useSkinSet } from './skins';
+import { CaptureFx, MoveFx } from './SkinMoves';
 import { Collect, Escape, Mate, MoveL, Quiz, RaceL } from './data';
 import { afterMove, bestStep, Board as KB, danger, heroMoves, Kind, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner } from './engine';
 import { jingle, sfx } from './sfx';
@@ -20,9 +21,14 @@ const kidSkin = (code: string, size: number) => <KidPiece kind={code[1].toLowerC
 /** Tabuleiro grande com as cores e os personagens do Xequinho. */
 /** As cores do tabuleiro vêm do conjunto em uso (`SkinCtx`): o da criança, ou o do adversário na Liga. */
 export function KidChess({ children }: { children: React.ReactNode }) {
-  const bd = useBoardSkin();
+  const bd = useBoardSkin(); const set = useSkinSet();
   const theme = useMemo(() => ({ ...kidTheme, boardLight: bd.board.light, boardDark: bd.board.dark }), [bd]);
-  return <ThemeCtx.Provider value={theme}><PieceSkinCtx.Provider value={kidSkin}><BurstCtx.Provider value={bd.burst}>{children}</BurstCtx.Provider></PieceSkinCtx.Provider></ThemeCtx.Provider>;
+  // Cada peça captura e anda do jeito do conjunto dela (o da criança nas brancas, o do adversário nas pretas).
+  const pfx = useMemo(() => ({
+    capture: (code: string, size: number, piece: React.ReactNode) => <CaptureFx skin={skinById(set[code[0] as 'w' | 'b'])} size={size}>{piece}</CaptureFx>,
+    move: (code: string, size: number, dx: number, dy: number, piece: React.ReactNode) => <MoveFx skin={skinById(set[code[0] as 'w' | 'b'])} size={size} dx={dx} dy={dy}>{piece}</MoveFx>,
+  }), [set.w, set.b]);
+  return <ThemeCtx.Provider value={theme}><PieceSkinCtx.Provider value={kidSkin}><PieceFxCtx.Provider value={pfx}><BurstCtx.Provider value={bd.burst}>{children}</BurstCtx.Provider></PieceFxCtx.Provider></PieceSkinCtx.Provider></ThemeCtx.Provider>;
 }
 export const kidTheme = { ...DARK, boardLight: K.light, boardDark: K.dark, lastMove: 'rgba(255,200,60,0.55)', selected: 'rgba(79,179,255,0.5)', check: 'rgba(255,90,90,0.75)' };
 

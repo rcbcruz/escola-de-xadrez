@@ -8,7 +8,8 @@ import { Faisca } from './Faisca';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
 import { Kind, xy } from './engine';
-import { SkinId, useBoardSkin } from './skins';
+import { skinById, SkinId, useBoardSkin, useSkinSet } from './skins';
+import { CaptureFx, MoveFx } from './SkinMoves';
 
 export const K = {
   bg: '#e3f4ff', card: '#ffffff', ink: '#26324d', mute: '#55627e', line: '#c9dcec',
@@ -60,7 +61,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
   /** Fala do herói num balãozinho em cima dele. */ say?: { t: string; n: number } | null;
 }) {
   const s = px / n;
-  const bd = useBoardSkin();
+  const bd = useBoardSkin(); const skinSet = useSkinSet();
   // Efeitos: peça capturada fica tonta e some com estrelinhas; estrela pega sobe e some.
   const prev = useRef<{ cells: Record<string, Cell>; hero?: string }>({ cells, hero: hero?.at });
   const [fx, setFx] = useState<{ id: number; sq: string; cell: Cell; star?: boolean }[]>([]);
@@ -181,7 +182,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
           {c?.rock ? <Rock size={s * 0.8} /> : null}
           {c?.star ? <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-8deg', '8deg', '-8deg'] }) }] }}><Star size={s * 0.62} /></Animated.View> : null}
           {c?.kind ? (last && last.to === a
-            ? <Slide key={`${last.from}${last.to}${last.n}`} dx={(xy(last.from)[0] - x) * s} dy={(y - xy(last.from)[1]) * s} ms={260}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} /></Slide>
+            ? <MoveFx key={`${last.from}${last.to}${last.n}`} skin={skinById(skinSet[c.color ?? 'b'])} size={s} dx={(xy(last.from)[0] - x) * s} dy={(y - xy(last.from)[1]) * s} ms={260}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} /></MoveFx>
             : <View style={{ opacity: drag?.from === a ? 0.25 : c.shield ? 0.95 : 1 }}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} mood={moods?.[c.color ?? 'b'] ?? (capturable ? 'perigo' : 'feliz')} /></View>) : null}
           {dots.includes(a) ? (c?.kind || c?.star
             ? <View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, right: 3, bottom: 3, borderRadius: s, borderWidth: 4, borderColor: K.yellow }} />
@@ -200,7 +201,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
         ); })() : null}
         {fx.map(f => { const [fx_, fy] = xy(f.sq); return (
           <View key={f.id} pointerEvents="none" style={{ position: 'absolute', left: fx_ * s, top: (n - 1 - fy) * s, width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 3 }}>
-            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <Captured size={s} burst colors={bd.burst}><KidPiece kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></Captured>}
+            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <CaptureFx skin={skinById(skinSet[f.cell.color ?? 'b'])} size={s}><KidPiece kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></CaptureFx>}
           </View>
         ); })}
         {hero ? (

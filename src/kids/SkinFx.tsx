@@ -27,14 +27,15 @@ function useClock(on: boolean) {
 const phased = (offset: number) => Animated.modulo(Animated.add(clock, offset), 1);
 
 /** Desenho do conjunto em volta do personagem: enfeite da cabeça parado e as partes que se mexem. */
-export function SkinLayer({ skin, kind, color, size, gold, children }: { skin: Skin; kind: Kind; color: 'w' | 'b'; size: number; gold?: boolean; children: React.ReactNode }) {
+export function SkinLayer({ skin, kind, color, size, gold, top, nodeco, children }: { skin: Skin; kind: Kind; color: 'w' | 'b'; size: number; gold?: boolean;
+  /** Topo da cabeça do corpo próprio do conjunto (bodies.ts). */ top?: [number, number]; nodeco?: boolean; children: React.ReactNode }) {
   const calm = useCalm();
   const moving = !calm && (skin.anim !== 'none' || !!gold);
   useClock(moving);
   const [off] = useState(() => Math.random());
   const t = useMemo(() => phased(off), [off]);
   const u = size / 108; // 1 unidade do desenho em px
-  const [ax, ay] = TOP[kind];
+  const [ax, ay] = top ?? TOP[kind];
   const X = (x: number) => (x + 4) * u, Y = (y: number) => (y + 8) * u;
   const P = skin[color];
   const at = (x: number, y: number, w: number, h: number) => ({ position: 'absolute' as const, left: X(x) - w / 2, top: Y(y) - h / 2, width: w, height: h });
@@ -45,7 +46,7 @@ export function SkinLayer({ skin, kind, color, size, gold, children }: { skin: S
     : children;
 
   const parts: React.ReactNode[] = [];
-  if (skin.deco === 'antena') {
+  if (nodeco) { /* o corpo já tem o enfeite */ } else if (skin.deco === 'antena') {
     const g = 9 * u;
     parts.push(
       <Svg key="a" style={at(ax, ay - 13, 30 * u, 32 * u)} viewBox="-10 -11 20 22"><Path d="M0 11 V-3" stroke={INK} strokeWidth={3} strokeLinecap="round" /><Circle cx={0} cy={-5} r={4.5} fill={P.acc} stroke={INK} strokeWidth={2.4} /></Svg>,
