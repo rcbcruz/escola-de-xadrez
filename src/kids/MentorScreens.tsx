@@ -1,22 +1,22 @@
-// Telas dos mentores: escolha (como o "inicial" dos jogos), cartão no mapa, "Meu mentor" (evolução, jeito de
-// jogar e Lendas) e a lista do Caminho do Mestre.
+// Telas dos estilos: escolha do jogador que a criança quer imitar, cartão no mapa, "Meu estilo" (evolução da
+// criança, jeito de jogar e fatos do jogador) e a lista do Caminho do Mestre.
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { WORLDS } from './data';
 import { Mentor as MentorAnim, MentorArt, MentorMood } from './Mentor';
-import { Legend, Mentor, MentorId, MENTORS, mastered, mentorById, PATH_AFTER, STAGES, stageName, stageOf, stepOpen, withArt } from './mentors';
+import { daDo, Legend, masterTitle, Mentor, MentorId, MENTORS, mastered, mentorBot, mentorById, PATH_AFTER, STAGES, stageName, stageOf, stepOpen, withArt } from './mentors';
 import type { Kid } from './profiles';
 import { worldDone } from './profiles';
 import type { RobotMood } from './Robot';
 import { sfx } from './sfx';
 import { K, KBtn, KCard, KF, Lock, Star } from './ui';
 
-/** Estágio do mentor pelas faixas da criança. */
+/** Nível da criança no estilo, pelas faixas. */
 export const kidStage = (k: Kid) => stageOf(k.belts.length);
 export const pathOpen = (k: Kid) => worldDone(k, PATH_AFTER);
-/** Humor do robô (partida) → humor do mentor. */
+/** Humor do robô (partida) → humor do emblema. */
 export const mentorMood = (r: RobotMood): MentorMood => (r === 'bravo' ? 'animado' : r === 'amigo' || r === 'perigo' ? 'feliz' : r);
-const title = (m: Mentor) => (m.element === 'Fogo' ? 'Mestre do Fogo' : m.element === 'Água' ? 'Mestre da Água' : m.element === 'Pedra' ? 'Mestre da Pedra' : 'Mestre do Raio');
+const title = masterTitle;
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** Cor clarinha e sólida (nada transparente sobre o cenário). */
 export const soft = (hex: string, k = 0.75) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + 255 * k).toString(16).padStart(2, '0')).join('');
@@ -27,7 +27,7 @@ const Pill = ({ text, color, ink = K.ink }: { text: string; color: string; ink?:
   </View>
 );
 
-/** Escolha do mentor: quatro cartões, a prévia do escolhido e a comemoração. */
+/** Escolha do estilo: um cartão por jogador, a prévia do escolhido e a comemoração. */
 export function MentorPick({ kidName, current, onPick, say }: { kidName: string; current?: string; onPick: (id: MentorId) => void; say: (t: string) => void }) {
   const [sel, setSel] = useState<MentorId | null>((current as MentorId) ?? null);
   const [done, setDone] = useState(false);
@@ -37,8 +37,8 @@ export function MentorPick({ kidName, current, onPick, say }: { kidName: string;
       <View style={{ gap: 14 }}>
         <KCard style={{ alignItems: 'center', gap: 8, paddingVertical: 20, backgroundColor: soft(m.color, 0.82) }}>
           <MentorAnim id={m.id} size={170} mood="vitoria" />
-          <Text style={{ fontFamily: KF.title, fontSize: 26, color: K.ink, textAlign: 'center' }}>{cap(withArt(m))} vai com você, {kidName}!</Text>
-          <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink, textAlign: 'center' }}>A cada 3 faixas, {withArt(m)} evolui. Depois das Jogadas Especiais, abre o Caminho do Mestre: aberturas, táticas e Lendas do jeito {m.art === 'a' ? 'dela' : 'dele'}.</Text>
+          <Text style={{ fontFamily: KF.title, fontSize: 26, color: K.ink, textAlign: 'center' }}>Agora você joga no estilo {daDo(m)}, {kidName}!</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink, textAlign: 'center' }}>A cada 3 faixas você sobe de nível no estilo. Depois das Jogadas Especiais, abre o Caminho do Mestre: aberturas e táticas do jeito {m.art === 'a' ? 'dela' : 'dele'} e um desafio final.</Text>
         </KCard>
         <KBtn title="Vamos lá!" onPress={() => onPick(m.id)} />
       </View>
@@ -47,7 +47,7 @@ export function MentorPick({ kidName, current, onPick, say }: { kidName: string;
   return (
     <View style={{ gap: 12 }}>
       <KCard style={{ paddingVertical: 10 }}>
-        <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink, textAlign: 'center' }}>Cada mentor joga de um jeito. Toque em um para conhecer e escolha quem vai aprender com você!</Text>
+        <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink, textAlign: 'center' }}>Cada grande campeão joga de um jeito. Toque em um para conhecer e escolha como você quer jogar!</Text>
       </KCard>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {MENTORS.map(x => {
@@ -59,7 +59,8 @@ export function MentorPick({ kidName, current, onPick, say }: { kidName: string;
                 <MentorArt id={x.id} size={96} mood={on ? 'animado' : 'feliz'} />
               </View>
               <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>{x.name}</Text>
-              <Pill text={`${x.element}: ${x.style.toLowerCase()}`} color={x.color} />
+              <Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.mute }}>{x.country}</Text>
+              <Pill text={x.style} color={x.color} />
             </Pressable>
           );
         })}
@@ -69,30 +70,30 @@ export function MentorPick({ kidName, current, onPick, say }: { kidName: string;
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <MentorAnim id={m.id} size={88} mood="animado" onPress={() => say(m.intro)} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink }}>{m.name}, {m.art} {m.animal}</Text>
-              <Text style={{ fontFamily: KF.semi, fontSize: 15, color: m.dark }}>"{m.motto}"</Text>
+              <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink }}>{m.full}</Text>
+              <Text style={{ fontFamily: KF.semi, fontSize: 15, color: m.dark }}>Regra do estilo: {m.motto}</Text>
             </View>
           </View>
           <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink }}>{m.intro}</Text>
-          <Text style={{ fontFamily: KF.med, fontSize: 14, lineHeight: 19, color: K.mute }}>Inspirad{m.art} em {m.inspired}, grandes jogadores de verdade.</Text>
+          <Text style={{ fontFamily: KF.med, fontSize: 14, lineHeight: 19, color: K.mute }}>{m.legends[0].fact}</Text>
         </KCard>
       ) : null}
-      {m ? <KBtn title={`Escolher ${withArt(m)}!`} onPress={() => { sfx('magic'); setDone(true); say(`${cap(withArt(m))} vai com você!`); }} /> : null}
+      {m ? <KBtn title={`Jogar como ${withArt(m)}!`} onPress={() => { sfx('magic'); setDone(true); say(`Agora você joga no estilo ${daDo(m)}!`); }} /> : null}
     </View>
   );
 }
 
-/** Cartão do mentor no mapa (ou o convite para escolher). */
+/** Cartão do estilo no mapa (ou o convite para escolher). */
 export function MentorCard({ kid, onOpen }: { kid: Kid; onOpen: () => void }) {
   const m = mentorById(kid.mentor);
   if (!m) {
     return (
-      <Pressable accessibilityLabel="Escolha seu mentor" onPress={() => { sfx('pop'); onOpen(); }}
+      <Pressable accessibilityLabel="Escolha seu estilo" onPress={() => { sfx('pop'); onOpen(); }}
         style={({ pressed }) => ({ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.yellow, borderRadius: 20, borderWidth: 3, borderColor: K.ink, padding: 10, transform: [{ translateY: pressed ? 2 : 0 }] })}>
         <View style={{ flexDirection: 'row' }}>{MENTORS.map((x, i) => <View key={x.id} style={{ marginLeft: i ? -14 : 0 }}><MentorArt id={x.id} size={44} /></View>)}</View>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>Escolha seu mentor!</Text>
-          <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>Um amigo que joga do seu jeito.</Text>
+          <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>Escolha seu estilo!</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>Jogue como um grande campeão.</Text>
         </View>
       </Pressable>
     );
@@ -100,14 +101,14 @@ export function MentorCard({ kid, onOpen }: { kid: Kid; onOpen: () => void }) {
   const s = kidStage(kid); const next = STAGES[s + 1];
   const done = mastered(m, kid.path);
   const line = done ? `${title(m)}!` : pathOpen(kid) ? 'O Caminho do Mestre está aberto!'
-    : next ? `Falta${next.belts - kid.belts.length > 1 ? 'm' : ''} ${next.belts - kid.belts.length} faixa${next.belts - kid.belts.length > 1 ? 's' : ''} para evoluir.` : 'Mestre!';
+    : next ? `Falta${next.belts - kid.belts.length > 1 ? 'm' : ''} ${next.belts - kid.belts.length} faixa${next.belts - kid.belts.length > 1 ? 's' : ''} para subir de nível.` : 'Mestre!';
   return (
-    <Pressable accessibilityLabel={`Meu mentor: ${m.name}`} onPress={() => { sfx('pop'); onOpen(); }}
+    <Pressable accessibilityLabel={`Meu estilo: ${m.name}`} onPress={() => { sfx('pop'); onOpen(); }}
       style={({ pressed }) => ({ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, padding: 8, transform: [{ translateY: pressed ? 2 : 0 }] })}>
       <View style={{ width: 66, height: 66, borderRadius: 33, backgroundColor: soft(m.color, 0.72), alignItems: 'center', justifyContent: 'center' }}><MentorArt id={m.id} size={62} stage={s} /></View>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>{m.name}</Text>
+          <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>Estilo {m.name}</Text>
           <View style={{ backgroundColor: m.color, borderRadius: 10, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 6 }}><Text style={{ fontFamily: KF.title, fontSize: 12, color: K.ink }}>{stageName(m, s)}</Text></View>
         </View>
         <Text style={{ fontFamily: KF.semi, fontSize: 14, color: pathOpen(kid) && !done ? m.dark : K.mute }}>{line}</Text>
@@ -127,7 +128,7 @@ export const LegendCard = ({ l, color }: { l: Legend; color: string }) => (
   </KCard>
 );
 
-/** "Meu mentor": evolução, jeito de jogar, Caminho do Mestre e Lendas. */
+/** "Meu estilo": evolução da criança, jeito de jogar, Caminho do Mestre e fatos do jogador. */
 export function MentorHome({ kid, onPath, onChange, say }: { kid: Kid; onPath: () => void; onChange: () => void; say: (t: string) => void }) {
   const m = mentorById(kid.mentor)!;
   const s = kidStage(kid); const open = pathOpen(kid);
@@ -137,13 +138,13 @@ export function MentorHome({ kid, onPath, onChange, say }: { kid: Kid; onPath: (
     <View style={{ gap: 12 }}>
       <KCard style={{ alignItems: 'center', gap: 6, backgroundColor: soft(m.color, 0.85) }}>
         <MentorAnim id={m.id} size={150} stage={s} mood={mood} onPress={() => { setMood('animado'); say(m.motto); setTimeout(() => setMood('feliz'), 1600); }} />
-        <Text style={{ fontFamily: KF.title, fontSize: 26, color: K.ink }}>{m.name}</Text>
-        <Pill text={stageName(m, s)} color={m.color} />
-        <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.mute, textAlign: 'center' }}>{cap(m.animal)}. Elemento: {m.element.toLowerCase()}. Jeito de jogar: {m.style.toLowerCase()}.</Text>
+        <Text style={{ fontFamily: KF.title, fontSize: 26, color: K.ink, textAlign: 'center' }}>Estilo {m.name}</Text>
+        <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.mute, textAlign: 'center' }}>{m.full} ({m.country}). Jeito de jogar: {m.style.toLowerCase()}.</Text>
+        <Pill text={`Você: ${stageName(m, s)}`} color={m.color} />
         {mastered(m, kid.path) ? <Pill text={title(m)} color={K.yellow} /> : null}
       </KCard>
 
-      <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, marginTop: 4 }}>Evolução</Text>
+      <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, marginTop: 4 }}>Sua evolução no estilo</Text>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {STAGES.map((st, i) => {
           const got = s >= i;
@@ -162,7 +163,7 @@ export function MentorHome({ kid, onPath, onChange, say }: { kid: Kid; onPath: (
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: m.color, borderRadius: 20, borderWidth: 3, borderColor: K.ink, padding: 12, transform: [{ translateY: pressed ? 2 : 0 }] })}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>Caminho do Mestre</Text>
-            <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: K.ink }}>{m.path.filter(p => (kid.path?.[p.id] ?? 0) > 0).length} de {m.path.length} passos. Aberturas, táticas e duelo do jeito {m.art === 'a' ? 'dela' : 'dele'}.</Text>
+            <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: K.ink }}>{m.path.filter(p => (kid.path?.[p.id] ?? 0) > 0).length} de {m.path.length} passos. Aberturas, táticas e desafio do jeito {m.art === 'a' ? 'dela' : 'dele'}.</Text>
           </View>
           <Text style={{ fontFamily: KF.title, fontSize: 28, color: K.ink }}>›</Text>
         </Pressable>
@@ -173,11 +174,13 @@ export function MentorHome({ kid, onPath, onChange, say }: { kid: Kid; onPath: (
         </View>
       )}
 
-      <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, marginTop: 4 }}>Lendas que jogam assim</Text>
+      <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, marginTop: 4 }}>Quem joga assim</Text>
       {m.legends.map(l => <LegendCard key={l.name} l={l} color={m.color} />)}
 
-      <KBtn small kind="white" title="Trocar de mentor" onPress={onChange} />
-      <Text style={{ fontFamily: KF.med, fontSize: 13, color: K.mute, textAlign: 'center' }}>Trocar não apaga nada: o caminho de cada mentor fica guardado.</Text>
+      <KCard style={{ gap: 8, paddingVertical: 10 }}>
+        <KBtn small kind="white" title="Trocar de estilo" onPress={onChange} />
+        <Text style={{ fontFamily: KF.med, fontSize: 13, color: K.mute, textAlign: 'center' }}>Trocar não apaga nada: o caminho de cada estilo fica guardado.</Text>
+      </KCard>
     </View>
   );
 }
@@ -189,7 +192,7 @@ export function PathList({ kid, onStep }: { kid: Kid; onStep: (i: number) => voi
     <View style={{ gap: 10 }}>
       <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: soft(m.color, 0.85) }}>
         <MentorArt id={m.id} size={70} stage={kidStage(kid)} mood="animado" />
-        <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>Cinco passos do jeito {m.art === 'a' ? 'da' : 'do'} {m.name}. No fim, um duelo: vença e vire {title(m)}!</Text>
+        <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>Cinco passos para jogar como {withArt(m)}. No fim, um desafio contra o {mentorBot(m).name}: vença e vire {title(m)}!</Text>
       </KCard>
       {m.path.map((st, i) => {
         const open = stepOpen(m, kid.path, i); const stars = kid.path?.[st.id] ?? 0; const duel = st.kind === 'duel';
@@ -212,7 +215,7 @@ export function PathList({ kid, onStep }: { kid: Kid; onStep: (i: number) => voi
   );
 }
 
-/** Cartão "evoluiu!" da tela de resultado. */
+/** Cartão "subiu de nível!" da tela de resultado. */
 export function EvolveCard({ kid, stage }: { kid: Kid; stage: number }) {
   const m = mentorById(kid.mentor); if (!m) return null;
   return (
@@ -222,8 +225,8 @@ export function EvolveCard({ kid, stage }: { kid: Kid; stage: number }) {
         <Text style={{ fontFamily: KF.title, fontSize: 30, color: m.dark }}>›</Text>
         <MentorAnim id={m.id} size={104} stage={stage} mood="vitoria" />
       </View>
-      <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center' }}>{cap(withArt(m))} evoluiu!</Text>
-      <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink, textAlign: 'center' }}>Agora {m.art === 'a' ? 'ela' : 'ele'} é {stageName(m, stage)}.</Text>
+      <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center' }}>Você subiu de nível no estilo {daDo(m)}!</Text>
+      <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink, textAlign: 'center' }}>Agora você é {stageName(m, stage)}.</Text>
     </View>
   );
 }

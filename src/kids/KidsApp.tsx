@@ -19,8 +19,8 @@ import { onKid } from './events';
 import { ArenaGame, ArenaList } from './Arena';
 import { botById, BotId, BOTS, o, OLD_IDS, PREP } from './arena';
 import { Mentor as MentorAnim, MentorArt } from './Mentor';
-import { EvolveCard, kidStage, soft, LegendCard, MentorCard, MentorHome, mentorMood, MentorPick, PathList } from './MentorScreens';
-import { MENTORS, mentorBot, mentorById, stageOf, withArt } from './mentors';
+import { EvolveCard, kidStage, soft, LegendCard, MentorCard, MentorHome, MentorPick, PathList } from './MentorScreens';
+import { MENTORS, mentorBot, mentorById, migrateMentor, stageOf } from './mentors';
 import { Robot, RobotArt } from './Robot';
 import { Victory } from './Result';
 import { Faisca } from './Faisca';
@@ -207,6 +207,8 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   // Faixas sempre de acordo com os mundos terminados (as faixas mudaram de mundo na versão com faixa preta).
   useEffect(() => { update(kidId, k => { const b = syncBelts(k); return JSON.stringify(b) === JSON.stringify(k.belts) ? k : { ...k, belts: b }; }); }, [kidId]);
   // A Liga ganhou chefões: o progresso dos nomes antigos (zuca, tico, mega) passa para os novos.
+  // Mentores bichinhos antigos viram estilos de jogadores (brasa → judit...), sem perder as estrelas.
+  useEffect(() => { update(kidId, migrateMentor); }, [kidId]);
   useEffect(() => { update(kidId, k => { const a = k.arena; if (!a || !Object.keys(a).some(x => OLD_IDS[x])) return k; const n: typeof a = {}; Object.entries(a).forEach(([id, r]) => { n[OLD_IDS[id] ?? id] = r; }); return { ...k, arena: n }; }); }, [kidId]);
   // Missão do dia "faça cócegas": basta um toque em qualquer personagem.
   const tickled = useRef('');
@@ -237,7 +239,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     // `earned` é calculado de novo aqui para a tela (a gravação acima é assíncrona).
     const after = { ...kid.stars, [l.id]: best };
     if (w.belt && w.levels.every(x => x.bonus || (after[x.id] ?? 0) > 0) && !kid.belts.some(b => b.name === w.belt!.name)) earned = w.belt.name;
-    // A faixa nova pode fazer o mentor evoluir (a cada 3 faixas).
+    // A faixa nova pode subir o nível da criança no estilo (a cada 3 faixas).
     const evolve = earned && kid.mentor && stageOf(kid.belts.length + 1) > stageOf(kid.belts.length) ? stageOf(kid.belts.length + 1) : undefined;
     const prev = totalStars(kid);
     setV({ k: 'result', w: w.id, l: l.id, stars, best, belt: earned, prev, now: prev - before + best, note, evolve });
@@ -254,7 +256,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         <View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: K.yellow, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={kid.avatar} size={40} tickle /></View>
       )}
       <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }} numberOfLines={1}>{v.k === 'map' ? `Oi, ${kid.name}!` : v.k === 'castle' ? 'Meu Castelo' : v.k === 'album' ? 'Meu álbum' : v.k === 'cert' ? 'Certificado' : v.k === 'mentorPick' ? 'Escolha seu mentor' : v.k === 'mentor' ? 'Meu mentor' : v.k === 'path' ? 'Caminho do Mestre' : ''}</Text>
+        <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }} numberOfLines={1}>{v.k === 'map' ? `Oi, ${kid.name}!` : v.k === 'castle' ? 'Meu Castelo' : v.k === 'album' ? 'Meu álbum' : v.k === 'cert' ? 'Certificado' : v.k === 'mentorPick' ? 'Escolha seu estilo' : v.k === 'mentor' ? 'Meu estilo' : v.k === 'path' ? 'Caminho do Mestre' : ''}</Text>
         {v.k === 'map' && belt ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{belt.name}</Text> : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 11, paddingVertical: 6 }}>
@@ -451,7 +453,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         <View key={v.run}>{game}</View>
         <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, backgroundColor: '#fffbea' }}>
           {mentor ? <MentorArt id={mentor.id} size={46} stage={kidStage(kid)} mood="pensando" /> : null}
-          <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink, textAlign: mentor ? 'left' : 'center' }}>{mentor ? `Dica ${mentor.art === 'a' ? 'da' : 'do'} ${mentor.name}: ` : 'Dica: '}{l.tip}</Text>
+          <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink, textAlign: mentor ? 'left' : 'center' }}>{mentor ? `Dica no estilo ${mentor.name}: ` : 'Dica: '}{l.tip}</Text>
         </KCard>
       </View>
     );
@@ -516,15 +518,14 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     body = (
       <View style={{ gap: 14 }}>
         <Victory key={`path-${v.i}-${v.stars}`} hero={kid.avatar} avatar={kid.avatar} color={mentor.color} stars={v.stars} note={v.note} onSay={say} partner={<MentorAnim id={mentor.id} size={92} stage={kidStage(kid)} mood="vitoria" />} />
-        {nx ? <KBtn title={nx.kind === 'duel' ? `Duelo com ${withArt(mentor)}!` : `Próximo: ${nx.name}`} onPress={() => { say(nx.say); setV(nx.kind === 'duel' ? { k: 'duel', run: Date.now() } : { k: 'pathStep', i: v.i + 1, run: Date.now() }); }} /> : null}
+        {nx ? <KBtn title={nx.kind === 'duel' ? `Desafio: ${mentorBot(mentor).name}!` : `Próximo: ${nx.name}`} onPress={() => { say(nx.say); setV(nx.kind === 'duel' ? { k: 'duel', run: Date.now() } : { k: 'pathStep', i: v.i + 1, run: Date.now() }); }} /> : null}
         <KBtn kind="white" title="Jogar de novo" onPress={() => setV({ k: 'pathStep', i: v.i, run: Date.now() })} />
         <KBtn kind="white" title="Voltar ao caminho" onPress={() => setV({ k: 'path' })} />
       </View>
     );
   } else if (v.k === 'duel' && mentor) {
-    const duel = mentor.path[mentor.path.length - 1]; const bot = mentorBot(mentor); const stg = kidStage(kid);
+    const duel = mentor.path[mentor.path.length - 1]; const bot = mentorBot(mentor);
     body = <ArenaGame key={v.run} bot={bot} kid={kid} px={Math.min(px, 420)} onSay={say} exitLabel="Voltar ao caminho"
-      avatar={(mood, size) => <MentorArt id={mentor.id} size={size} stage={stg} mood={mentorMood(mood)} />}
       onEnd={(r, stars) => update(kid.id, k => {
         if (r !== 'win') return k;
         firstWin.current = !(k.path?.[duel.id]);
@@ -539,7 +540,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         <Victory key={`duel-${v.stars}`} hero={kid.avatar} avatar={kid.avatar} color={mentor.color} stars={v.stars} note={v.note} onSay={say} partner={<MentorAnim id={mentor.id} size={92} stage={kidStage(kid)} mood="vitoria" />} />
         <KCard style={{ alignItems: 'center', gap: 6, backgroundColor: soft(mentor.color, 0.82) }}>
           <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center' }}>{mentorBot(mentor).taunts.defeated}</Text>
-          {v.first ? <Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink, textAlign: 'center' }}>Você terminou o Caminho do Mestre! Quer aprender outro jeito? Troque de mentor em "Meu mentor".</Text> : null}
+          {v.first ? <Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink, textAlign: 'center' }}>Você terminou o Caminho do Mestre! Quer aprender outro jeito? Troque de estilo em "Meu estilo".</Text> : null}
         </KCard>
         <KBtn title="Duelo de novo" onPress={() => setV({ k: 'duel', run: Date.now() })} />
         <KBtn kind="white" title="Voltar ao caminho" onPress={() => setV({ k: 'path' })} />
@@ -573,7 +574,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
           })}
         </View>
         <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, marginTop: 6 }}>Lendas do xadrez</Text>
-        <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>Jogadores de verdade que inspiraram os mentores.</Text>
+        <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>Os grandes jogadores dos estilos, e quem joga parecido.</Text>
         {[...MENTORS].sort((a, b) => (a.id === kid.mentor ? -1 : b.id === kid.mentor ? 1 : 0)).flatMap(m => m.legends.map(l => <LegendCard key={l.name} l={l} color={m.color} />))}
         <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, marginTop: 6 }}>Minhas faixas</Text>
         {BELTS.map(b => {
