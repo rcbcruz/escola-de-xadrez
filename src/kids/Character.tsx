@@ -7,7 +7,7 @@ import { sfx } from './sfx';
 import { emitKid } from './events';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path } from 'react-native-svg';
 import type { Kind } from './engine';
-import { Deco, Paint, Pattern, skinById, SkinId, TURMA_B, TURMA_W, useSkinSet } from './skins';
+import { Deco, KnightShape, Paint, Pattern, skinById, SkinId, TURMA_B, TURMA_W, useSkinSet } from './skins';
 import { SkinLayer } from './SkinFx';
 
 export type Mood = 'feliz' | 'animado' | 'ops' | 'tonto' | 'vitoria' | 'perigo' | 'dormindo' | 'triste' | 'surpreso' | 'pensando';
@@ -17,7 +17,7 @@ const ND = Platform.OS !== 'web';
 const circ = (cx: number, cy: number, r: number) => `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0`;
 type Shape = { d: string; fill: string; t?: string; sw?: number };
 
-function shapesOf(kind: Kind, P: Paint, white: boolean): { back: Shape[]; shapes: Shape[]; fx: number; fy: number; es: number; gap: number } {
+function shapesOf(kind: Kind, P: Paint, white: boolean, knight?: KnightShape): { back: Shape[]; shapes: Shape[]; fx: number; fy: number; es: number; gap: number } {
   const body = P.body, shade = P.shade, face = P.face;
   const acc = kind === 'p' ? P.scarf : P.acc;
   let back: Shape[] = [], shapes: Shape[] = [], fx = 50, fy = 50, es = 7, gap = 8.5;
@@ -32,6 +32,8 @@ function shapesOf(kind: Kind, P: Paint, white: boolean): { back: Shape[]; shapes
   } else if (kind === 'b') {
     shapes = [{ d: 'M50 12 C70 27 72 50 60 64 L67 83 L33 83 L40 64 C28 50 30 27 50 12 Z', fill: body }, { d: circ(50, 9, 6), fill: acc }, { d: 'M56 22 L47 34', fill: 'none' }, base];
     fy = 45;
+  } else if (kind === 'n' && knight) {
+    ({ back, shapes, fx, fy, es, gap } = knightOf(knight, P, white, base));
   } else if (kind === 'n') {
     shapes = [{ d: 'M30 83 L33 62 C22 57 17 46 24 39 L39 26 C40 16 47 11 55 13 C72 17 79 37 74 58 L72 83 Z', fill: body }, { d: 'M44 16 L41 4 L53 12 Z', fill: body },
       { d: 'M58 13 L66 8 L65 17 L74 15 L70 24 L78 26 L73 33', fill: acc }, { d: circ(25.5, 44, 1.6), fill: face, sw: 1 }, base];
@@ -64,6 +66,59 @@ function shapesOf(kind: Kind, P: Paint, white: boolean): { back: Shape[]; shapes
   return { back, shapes, fx, fy, es, gap };
 }
 
+/** Cavalos dos conjuntos dos mestres: dragão (Judit), corcel de raio (Kasparov), onça-pintada (Mequinho),
+ *  alce (Magnus) e águia (Fischer). Mesma moldura do Caco (olhando para a esquerda, base embaixo). */
+function knightOf(k: KnightShape, P: Paint, white: boolean, base: Shape): { back: Shape[]; shapes: Shape[]; fx: number; fy: number; es: number; gap: number } {
+  const acc = P.acc, body = P.body, shade = P.shade;
+  if (k === 'dragao') return {
+    back: [{ d: 'M64 46 Q86 20 100 40 Q90 40 92 50 Q84 46 82 58 Q76 50 70 62 Z', fill: P.dress, sw: 3.5 }],
+    shapes: [{ d: 'M30 83 L33 62 C18 60 8 50 14 42 L34 28 C38 16 47 11 55 13 C72 17 79 37 74 58 L72 83 Z', fill: body },
+      { d: 'M58 13 L68 6 L66 16 L78 13 L72 24 L82 26 L74 34 L82 40 L74 44', fill: acc },
+      { d: 'M14 46 Q22 50 30 46', fill: 'none', sw: 2.6 }, { d: circ(18, 41, 1.8), fill: P.face, sw: 1 }, base],
+    fx: 46, fy: 31, es: 6.4, gap: 6.5 };
+  if (k === 'corcel') return {
+    back: [],
+    shapes: [{ d: 'M30 83 L33 62 C22 57 17 46 24 39 L39 26 C40 16 47 11 55 13 C72 17 79 37 74 58 L72 83 Z', fill: body }, { d: 'M44 16 L41 4 L53 12 Z', fill: body },
+      { d: 'M54 12 L66 2 L63 13 L78 8 L70 21 L84 20 L74 32 L86 36 L74 42 L80 50 L72 50', fill: acc, sw: 3.5 },
+      { d: 'M46 58 L38 70 H45 L40 80 L53 65 H46 L51 58 Z', fill: acc, sw: 2.8 },
+      { d: circ(25.5, 44, 1.6), fill: P.face, sw: 1 }, base],
+    fx: 46, fy: 33, es: 6.4, gap: 6.5 };
+  if (k === 'onca') {
+    // Onça-pintada de frente: as brancas são douradas com pintas, as pretas viram pantera.
+    const fur = white ? '#f4b942' : body, sh = white ? '#dc9a28' : shade, spot = white ? '#6b3f17' : P.acc;
+    const spots = [[34, 30], [64, 28], [30, 44], [70, 44], [42, 70], [58, 72], [50, 64]].map(([x, y]) => ({ d: circ(x, y, 2.6), fill: spot, sw: 0 } as Shape));
+    return {
+      back: [{ d: 'M66 80 Q86 78 84 58 Q90 64 90 72 Q88 88 66 88 Z', fill: fur, sw: 3.5 }],
+      shapes: [{ d: 'M31 83 C31 66 38 58 50 58 C62 58 69 66 69 83 Z', fill: fur },
+        { d: 'M31 24 L28 6 L44 15 Z', fill: fur }, { d: 'M69 24 L72 6 L56 15 Z', fill: fur },
+        { d: 'M32 20 L31 11 L39 16 Z M68 20 L69 11 L61 16 Z', fill: sh, sw: 0 },
+        { d: circ(50, 36, 22), fill: fur },
+        { d: 'M41 46 Q50 41 59 46 Q60 53 50 54 Q40 53 41 46 Z', fill: white ? '#fff3d6' : sh, sw: 2.4 },
+        { d: 'M46 44 L54 44 L50 48 Z', fill: '#c94a4a', sw: 1.8 },
+        ...spots, base],
+      fx: 50, fy: 34, es: 6.2, gap: 8.5 };
+  }
+  if (k === 'alce') {
+    const ant = '#c89b63';
+    return {
+      back: [{ d: 'M46 18 Q36 6 26 8 Q28 2 34 1 Q30 -5 38 -5 Q40 0 43 -2 Q42 -8 49 -7 Q50 2 52 14 Z', fill: ant, sw: 3 },
+        { d: 'M58 15 Q62 0 72 -2 Q70 -8 77 -7 Q78 -2 82 -4 Q86 2 80 4 Q86 6 82 10 Q72 10 64 18 Z', fill: ant, sw: 3 }],
+      shapes: [{ d: 'M30 83 L33 62 C20 60 14 50 17 41 C20 34 30 32 38 26 C40 16 47 11 55 13 C72 17 79 37 74 58 L72 83 Z', fill: body },
+        { d: 'M17 44 Q16 52 24 54', fill: 'none', sw: 2.6 }, { d: circ(21, 42, 1.8), fill: P.face, sw: 1 },
+        { d: 'M34 62 Q54 70 72 60 L72 67 Q54 77 34 69 Z', fill: P.scarf, sw: 3 },
+        { d: 'M64 68 L72 82 L64 82 Z', fill: P.scarf, sw: 2.6 }, base],
+      fx: 47, fy: 32, es: 6.2, gap: 6.5 };
+  }
+  // Águia: cabeça de penas, bico curvo amarelo e topete.
+  return {
+    back: [{ d: 'M60 52 Q84 54 84 82 Q72 76 62 66 Z', fill: shade, sw: 3.5 }],
+    shapes: [{ d: 'M30 83 L33 60 C26 52 26 38 34 28 C42 16 60 14 70 24 C80 36 78 58 72 83 Z', fill: body },
+      { d: 'M60 18 L72 8 L69 19 L82 15 L75 26 L84 30 L76 34', fill: shade },
+      { d: 'M33 32 C20 31 13 39 15 49 C19 44 24 44 28 46 L36 41 Z', fill: acc, sw: 3 },
+      { d: 'M36 62 Q52 68 68 62', fill: 'none', sw: 2.4 }, { d: 'M38 70 Q52 76 66 70', fill: 'none', sw: 2.4 }, base],
+    fx: 47, fy: 31, es: 6.4, gap: 7 };
+}
+
 /** Desenho na roupa, recortado pelo corpo do personagem (as listras não saem do contorno). */
 function PatternArt({ id, clip, pattern, P, kind }: { id: string; clip: string; pattern: Pattern; P: Paint; kind: Kind }) {
   const ink = CHAR.tinta;
@@ -86,7 +141,7 @@ function PatternArt({ id, clip, pattern, P, kind }: { id: string; clip: string; 
 /** Desenho parado de um personagem (sem animação). */
 const ARMS: Record<Kind, [number, number, number, number]> = { p: [31, 70, 69, 70], r: [27, 62, 73, 62], b: [35, 66, 65, 66], n: [31, 68, 73, 66], q: [38, 62, 62, 62], k: [25, 66, 75, 66] };
 
-export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = 'feliz', blink = false, look = [0, 0], phase = 0, hands = 'auto', paint, deco = 'none', pattern = 'none' }: {
+export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = 'feliz', blink = false, look = [0, 0], phase = 0, hands = 'auto', paint, deco = 'none', pattern = 'none', knight }: {
   kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; blink?: boolean;
   /** Para onde as pupilas olham (-1 a 1). */ look?: [number, number];
   /** Fase do aceno (0 ou 1). */ phase?: number;
@@ -94,12 +149,13 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
   /** Pintura do conjunto de peças (padrão: a Turma). */ paint?: Paint;
   /** Enfeite no rosto (tapa-olho, máscara); os da cabeça ficam no `SkinLayer`. */ deco?: Deco;
   /** Desenho na roupa do conjunto. */ pattern?: Pattern;
+  /** Formato do cavalo nos conjuntos dos mestres. */ knight?: KnightShape;
 }) {
   const white = color === 'w';
   const P = paint ?? (white ? TURMA_W : TURMA_B);
   const body = P.body;
   const ink = CHAR.tinta, face = P.face, cheek = P.cheek;
-  const { back, shapes, fx, fy, es: es0, gap } = shapesOf(kind, P, white);
+  const { back, shapes, fx, fy, es: es0, gap } = shapesOf(kind, P, white, knight);
   const big = mood === 'perigo' || mood === 'surpreso';
   const es = es0 * (big ? 1.2 : 1);
   const sad = mood === 'triste' || mood === 'ops';
@@ -263,7 +319,7 @@ export const Character = memo(function Character({ kind, color = 'w', size, mood
   const qy = squash.interpolate({ inputRange: [0, 0.3, 0.6, 1], outputRange: [1, 0.85, 1.07, 1] });
   const art = (
     <Animated.View style={{ width: size, height: size, transform: [...tf, { translateY: size * 0.42 }, { scaleX: Animated.multiply(sx, qx) }, { scaleY: Animated.multiply(sy, qy) }, { translateY: -size * 0.42 }] }}>
-      <CharArt kind={kind} color={color} size={size} mood={m} blink={blink && !tick} look={look} phase={phase} paint={sk[color]} deco={sk.deco} pattern={sk.pattern} />
+      <CharArt kind={kind} color={color} size={size} mood={m} blink={blink && !tick} look={look} phase={phase} paint={sk[color]} deco={sk.deco} pattern={sk.pattern} knight={sk.knight} />
     </Animated.View>
   );
   const dressed = sk.id === 'turma' && !shine ? art : <SkinLayer skin={sk} kind={kind} color={color} size={size} gold={shine}>{art}</SkinLayer>;

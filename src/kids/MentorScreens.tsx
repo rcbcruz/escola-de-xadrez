@@ -7,6 +7,8 @@ import { Mentor as MentorAnim, MentorArt, MentorMood } from './Mentor';
 import { daDo, Legend, masterTitle, Mentor, MentorId, MENTORS, mastered, mentorBot, mentorById, PATH_AFTER, STAGES, stageName, stageOf, stepOpen, withArt } from './mentors';
 import type { Kid } from './profiles';
 import { worldDone } from './profiles';
+import { SkinRow } from './Pieces';
+import { masterSkin, masterWon } from './skins';
 import type { RobotMood } from './Robot';
 import { sfx } from './sfx';
 import { K, KBtn, KCard, KF, Lock, Star } from './ui';
@@ -78,6 +80,7 @@ export function MentorPick({ kidName, current, onPick, say }: { kidName: string;
           <Text style={{ fontFamily: KF.med, fontSize: 14, lineHeight: 19, color: K.mute }}>{m.legends[0].fact}</Text>
         </KCard>
       ) : null}
+      {m ? <KCard style={{ backgroundColor: '#fff7d6', paddingVertical: 10 }}><Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink, textAlign: 'center' }}>Escolha com carinho: o mestre é um só! Quem chega ao fim do caminho ganha um tabuleiro e peças especiais: {masterSkin(m.id)?.name}.</Text></KCard> : null}
       {m ? <KBtn title={`Jogar como ${withArt(m)}!`} onPress={() => { sfx('magic'); setDone(true); say(`Agora você joga no estilo ${daDo(m)}!`); }} /> : null}
     </View>
   );
@@ -177,11 +180,27 @@ export function MentorHome({ kid, onPath, onChange, say }: { kid: Kid; onPath: (
       <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, marginTop: 4 }}>Quem joga assim</Text>
       {m.legends.map(l => <LegendCard key={l.name} l={l} color={m.color} />)}
 
-      <KCard style={{ gap: 8, paddingVertical: 10 }}>
-        <KBtn small kind="white" title="Trocar de estilo" onPress={onChange} />
-        <Text style={{ fontFamily: KF.med, fontSize: 13, color: K.mute, textAlign: 'center' }}>Trocar não apaga nada: o caminho de cada estilo fica guardado.</Text>
-      </KCard>
+      <MasterPrize kid={kid} m={m} />
     </View>
+  );
+}
+
+/** Prêmio do mestre: tabuleiro e peças com o tema dele, trancados até vencer o desafio final. */
+export function MasterPrize({ kid, m }: { kid: Kid; m: Mentor }) {
+  const sk = masterSkin(m.id); if (!sk) return null;
+  const won = masterWon(kid, m.id);
+  return (
+    <>
+      <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, marginTop: 4 }}>Prêmio do Mestre</Text>
+      <KCard style={{ gap: 8, borderColor: won ? m.dark : K.ink, backgroundColor: won ? soft(m.color, 0.85) : K.card }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {won ? null : <Lock size={20} color={K.mute} />}
+          <Text style={{ flex: 1, fontFamily: KF.title, fontSize: 18, color: K.ink }}>{sk.name}</Text>
+        </View>
+        <SkinRow skin={sk} size={44} still={!won} />
+        <Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>{won ? 'É seu! Escolha em "Minhas peças" para jogar com ele.' : `${sk.about} Vença o desafio final do Caminho do Mestre para ganhar.`}</Text>
+      </KCard>
+    </>
   );
 }
 
@@ -192,7 +211,7 @@ export function PathList({ kid, onStep }: { kid: Kid; onStep: (i: number) => voi
     <View style={{ gap: 10 }}>
       <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: soft(m.color, 0.85) }}>
         <MentorArt id={m.id} size={70} stage={kidStage(kid)} mood="animado" />
-        <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>Cinco passos para jogar como {withArt(m)}. No fim, um desafio contra o {mentorBot(m).name}: vença e vire {title(m)}!</Text>
+        <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>Cinco passos para jogar como {withArt(m)}. No fim, um desafio contra o {mentorBot(m).name}: vença, vire {title(m)} e ganhe o prêmio: {masterSkin(m.id)?.name}!</Text>
       </KCard>
       {m.path.map((st, i) => {
         const open = stepOpen(m, kid.path, i); const stars = kid.path?.[st.id] ?? 0; const duel = st.kind === 'duel';

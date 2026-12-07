@@ -7,3 +7,6 @@ export const PieceSkinCtx = createContext<PieceSkin | null>(null);
 
 /** Cores das estrelinhas da captura (com `fx` no tabuleiro). */
 export const BurstCtx = createContext<string[] | undefined>(undefined);
+
+/** Efeito de captura de cada cor (fogo, raio...), quem captura decide. */
+export const CaptureFxCtx = createContext<{ w?: string; b?: string }>({});

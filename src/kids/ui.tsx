@@ -8,7 +8,7 @@ import { Faisca } from './Faisca';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
 import { Kind, xy } from './engine';
-import { SkinId, useBoardSkin } from './skins';
+import { SkinId, skinById, useBoardSkin, useSkinSet } from './skins';
 
 export const K = {
   bg: '#e3f4ff', card: '#ffffff', ink: '#26324d', mute: '#55627e', line: '#c9dcec',
@@ -60,7 +60,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
   /** Fala do herói num balãozinho em cima dele. */ say?: { t: string; n: number } | null;
 }) {
   const s = px / n;
-  const bd = useBoardSkin();
+  const bd = useBoardSkin(); const capFx = skinById(useSkinSet().w).capture;
   // Efeitos: peça capturada fica tonta e some com estrelinhas; estrela pega sobe e some.
   const prev = useRef<{ cells: Record<string, Cell>; hero?: string }>({ cells, hero: hero?.at });
   const [fx, setFx] = useState<{ id: number; sq: string; cell: Cell; star?: boolean }[]>([]);
@@ -200,7 +200,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
         ); })() : null}
         {fx.map(f => { const [fx_, fy] = xy(f.sq); return (
           <View key={f.id} pointerEvents="none" style={{ position: 'absolute', left: fx_ * s, top: (n - 1 - fy) * s, width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 3 }}>
-            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <Captured size={s} burst colors={bd.burst}><KidPiece kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></Captured>}
+            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <Captured size={s} burst colors={bd.burst} effect={capFx}><KidPiece kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></Captured>}
           </View>
         ); })}
         {hero ? (

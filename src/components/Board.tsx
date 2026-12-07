@@ -6,7 +6,7 @@ import { SvgXml } from 'react-native-svg';
 import { PIECES } from '../data/pieces';
 import { Cls, F, useTheme } from '../theme';
 import ClassIcon from './ClassIcon';
-import { BurstCtx, PieceSkinCtx } from './PieceSkin';
+import { BurstCtx, CaptureFxCtx, PieceSkinCtx } from './PieceSkin';
 import { Captured, Slide } from './Fx';
 
 export type Arrow = { from: string; to: string; color?: string };
@@ -58,6 +58,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
   const t = useTheme();
   const skin = useContext(PieceSkinCtx);
   const burst = useContext(BurstCtx);
+  const capFx = useContext(CaptureFxCtx);
   const s = size / 8;
   const [sel, setSel] = useState<string | null>(null);
   const [pre, setPre] = useState<Mv | null>(null);
@@ -231,7 +232,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox="0 0 8 8" style={{ position: 'absolute' }}>{squares}{labels}</Svg>
-      {capt.current && capt.current.key === animKey.current ? (() => { const q = pos(capt.current!.sq); return <View key={'cap' + capt.current!.key} pointerEvents="none" style={{ position: 'absolute', left: q.x * s, top: q.y * s, width: s, height: s, zIndex: 1 }}><Captured size={s} burst={fx} colors={burst}>{skin ? skin(capt.current!.code, s) : <Piece code={capt.current!.code} size={s} />}</Captured></View>; })() : null}
+      {capt.current && capt.current.key === animKey.current ? (() => { const q = pos(capt.current!.sq); return <View key={'cap' + capt.current!.key} pointerEvents="none" style={{ position: 'absolute', left: q.x * s, top: q.y * s, width: s, height: s, zIndex: 1 }}><Captured size={s} burst={fx} colors={burst} effect={capFx[capt.current!.code[0] === 'w' ? 'b' : 'w']}>{skin ? skin(capt.current!.code, s) : <Piece code={capt.current!.code} size={s} />}</Captured></View>; })() : null}
       {pieces}
       <Svg width={size} height={size} viewBox="0 0 8 8" style={{ position: 'absolute' }} pointerEvents="none">{overlay}</Svg>
       {badge ? (() => { const { x, y } = pos(badge.square); const b = s * 0.42; return <View pointerEvents="none" style={{ position: 'absolute', left: Math.min(size - b, (x + 1) * s - b * 0.7), top: Math.max(0, y * s - b * 0.3) }}><ClassIcon cls={badge.cls} size={b} /></View>; })() : null}

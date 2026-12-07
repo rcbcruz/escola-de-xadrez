@@ -6,7 +6,9 @@ import { botById, de, o } from './arena';
 import type { Kind } from './engine';
 import type { Kid } from './profiles';
 import { RobotArt } from './Robot';
-import { goldToday, hasSkin, kidSkin, Skin, SKINS, SkinId } from './skins';
+import { MentorArt } from './Mentor';
+import { daDo, mentorById } from './mentors';
+import { goldToday, hasSkin, kidSkin, Skin, SkinId, skinsShown } from './skins';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
 import { K, KBtn, KCard, KF, KidPiece, Lock } from './ui';
@@ -29,6 +31,7 @@ export function SkinRow({ skin, size, color = 'w', still, gold }: { skin: Skin; 
 
 /** Quem dá o conjunto (o robô, com a cara de amigo quando já foi vencido). */
 const Giver = ({ skin, beat, size }: { skin: Skin; beat: boolean; size: number }) => {
+  if (skin.master) return <MentorArt id={skin.master} size={size} stage={beat ? 3 : 0} />;
   if (!skin.from) return null;
   const b = botById(skin.from);
   return <RobotArt color={b.color} size={size} look={b.look} shadow={!beat} mood={beat ? (b.boss ? 'amigo' : 'feliz') : b.boss ? 'bravo' : 'feliz'} />;
@@ -36,7 +39,7 @@ const Giver = ({ skin, beat, size }: { skin: Skin; beat: boolean; size: number }
 
 export function PiecesScreen({ kid, onPick, onLeague }: { kid: Kid; onPick: (id: SkinId) => void; onLeague: () => void }) {
   const cur = kidSkin(kid); const gold = goldToday(kid);
-  const got = SKINS.filter(s => hasSkin(kid, s.id)).length;
+  const shown = skinsShown(kid); const got = shown.filter(s => hasSkin(kid, s.id)).length;
   return (
     <View style={{ gap: 14 }}>
       <KCard style={{ alignItems: 'center', gap: 10, backgroundColor: '#fffbea' }}>
@@ -45,18 +48,18 @@ export function PiecesScreen({ kid, onPick, onLeague }: { kid: Kid; onPick: (id:
         <Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink, textAlign: 'center' }}>Estas são as suas peças agora. Elas jogam nos minijogos e na Liga.{gold ? ' Hoje elas brilham: presente do baú!' : ''}</Text>
       </KCard>
       <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
-        <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>Cada adversário da Liga dos Robôs tem um tabuleiro e peças. Ganhe dele e as peças ficam com você! Você tem {got} de {SKINS.length}.</Text>
+        <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>Cada adversário da Liga dos Robôs tem um tabuleiro e peças. Ganhe dele e as peças ficam com você! E o seu mestre guarda um prêmio especial. Você tem {got} de {shown.length}.</Text>
       </KCard>
-      {SKINS.map(s => {
+      {shown.map(s => {
         const open = hasSkin(kid, s.id); const on = cur.id === s.id;
-        const bot = s.from ? botById(s.from) : null;
+        const bot = s.from ? botById(s.from) : null; const mm = s.master ? mentorById(s.master) : null;
         return (
           <View key={s.id} style={{ backgroundColor: open ? K.card : '#eef3f8', borderRadius: 22, borderWidth: on ? 4 : 3, borderColor: on ? K.yellow : open ? K.ink : '#9fb0c4', padding: 12, gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              {bot ? <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: open ? s.board.light : '#dbe5ef', alignItems: 'center', justifyContent: 'center' }}><Giver skin={s} beat={open} size={48} /></View> : null}
+              {bot || mm ? <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: open ? s.board.light : '#dbe5ef', alignItems: 'center', justifyContent: 'center' }}><Giver skin={s} beat={open} size={48} /></View> : null}
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ fontFamily: KF.title, fontSize: 18, color: open ? K.ink : K.mute }}>{s.name}</Text>
-                <Text style={{ fontFamily: KF.med, fontSize: 14, lineHeight: 19, color: open ? K.ink : K.mute }}>{open ? s.about : `Ganhe ${de(bot!)} na Liga dos Robôs para levar estas peças.`}</Text>
+                <Text style={{ fontFamily: KF.med, fontSize: 14, lineHeight: 19, color: open ? K.ink : K.mute }}>{open ? s.about : mm ? `Prêmio do Mestre: vença o desafio final do estilo ${daDo(mm)} para levar estas peças.` : `Ganhe ${de(bot!)} na Liga dos Robôs para levar estas peças.`}</Text>
               </View>
               {on ? <View style={{ backgroundColor: K.yellow, borderRadius: 12, borderWidth: 2.5, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ fontFamily: KF.title, fontSize: 13, color: K.ink }}>Em uso</Text></View>
                 : open ? null : <Lock size={20} color="#9fb0c4" />}
@@ -101,7 +104,7 @@ export function SkinPrize({ skin, kid, onUse, onSee }: { skin: Skin; kid: Kid; o
   return (
     <Animated.View style={{ opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }] }}>
       <KCard style={{ alignItems: 'center', gap: 10, backgroundColor: '#fff7d6' }}>
-        <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, textAlign: 'center' }}>Você ganhou as peças {bot ? de(bot) : ''}!</Text>
+        <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, textAlign: 'center' }}>{skin.master ? `Você virou Mestre! Prêmio: ${skin.name}` : `Você ganhou as peças ${bot ? de(bot) : ''}!`}</Text>
         <View style={{ flexDirection: 'row', borderRadius: 10, borderWidth: 3, borderColor: skin.board.frame }}>
           {TEAM.map((k, i) => (
             <View key={k} style={{ width: s, height: s, backgroundColor: i % 2 ? skin.board.dark : skin.board.light, alignItems: 'center', justifyContent: 'center' }}>

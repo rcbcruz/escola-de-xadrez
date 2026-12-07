@@ -15,7 +15,7 @@ import { Scene } from './Scene';
 import Story from './Story';
 import Coronation from './Coronation';
 import { PiecesScreen, SkinPrize, SkinRow } from './Pieces';
-import { goldToday, kidSkin, SkinCtx, skinOfBot } from './skins';
+import { goldToday, kidSkin, masterSkin, SkinCtx, skinOfBot } from './skins';
 import { onKid } from './events';
 import { ArenaGame, ArenaList } from './Arena';
 import { botById, BotId, BOTS, o, OLD_IDS, PREP } from './arena';
@@ -499,9 +499,9 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         <Victory key={`duel-${v.stars}`} hero={kid.avatar} avatar={kid.avatar} color={mentor.color} stars={v.stars} note={v.note} onSay={say} partner={<MentorAnim id={mentor.id} size={92} stage={kidStage(kid)} mood="vitoria" />} />
         <KCard style={{ alignItems: 'center', gap: 6, backgroundColor: soft(mentor.color, 0.82) }}>
           <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center' }}>{mentorBot(mentor).taunts.defeated}</Text>
-          {v.first ? <Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink, textAlign: 'center' }}>Você terminou o Caminho do Mestre! Quer aprender outro jeito? Troque de estilo em "Meu estilo".</Text> : null}
         </KCard>
-        <KBtn title="Duelo de novo" onPress={() => setV({ k: 'duel', run: Date.now() })} />
+        {v.first && masterSkin(mentor.id) ? <SkinPrize skin={masterSkin(mentor.id)!} kid={kid} onUse={() => { update(kid.id, k => ({ ...k, skin: masterSkin(mentor.id)!.id })); sfx('magic'); }} onSee={() => setV({ k: 'pieces' })} /> : null}
+        <KBtn title="Jogar de novo" onPress={() => setV({ k: 'duel', run: Date.now() })} />
         <KBtn kind="white" title="Voltar ao caminho" onPress={() => setV({ k: 'path' })} />
       </View>
     );

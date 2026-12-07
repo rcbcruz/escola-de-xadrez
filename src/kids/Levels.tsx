@@ -5,8 +5,8 @@ import { Text, View } from 'react-native';
 import Board from '../components/Board';
 import { evaluate, within } from '../chess/engine';
 import { DARK, ThemeCtx } from '../theme';
-import { BurstCtx, PieceSkinCtx } from '../components/PieceSkin';
-import { useBoardSkin } from './skins';
+import { BurstCtx, CaptureFxCtx, PieceSkinCtx } from '../components/PieceSkin';
+import { skinById, useBoardSkin, useSkinSet } from './skins';
 import { Collect, Escape, Mate, MoveL, Quiz, RaceL } from './data';
 import { afterMove, bestStep, Board as KB, danger, heroMoves, Kind, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner } from './engine';
 import { jingle, sfx } from './sfx';
@@ -20,9 +20,10 @@ const kidSkin = (code: string, size: number) => <KidPiece kind={code[1].toLowerC
 /** Tabuleiro grande com as cores e os personagens do Xequinho. */
 /** As cores do tabuleiro vêm do conjunto em uso (`SkinCtx`): o da criança, ou o do adversário na Liga. */
 export function KidChess({ children }: { children: React.ReactNode }) {
-  const bd = useBoardSkin();
+  const bd = useBoardSkin(); const set = useSkinSet();
+  const cap = useMemo(() => ({ w: skinById(set.w).capture, b: skinById(set.b).capture }), [set.w, set.b]);
   const theme = useMemo(() => ({ ...kidTheme, boardLight: bd.board.light, boardDark: bd.board.dark }), [bd]);
-  return <ThemeCtx.Provider value={theme}><PieceSkinCtx.Provider value={kidSkin}><BurstCtx.Provider value={bd.burst}>{children}</BurstCtx.Provider></PieceSkinCtx.Provider></ThemeCtx.Provider>;
+  return <ThemeCtx.Provider value={theme}><PieceSkinCtx.Provider value={kidSkin}><BurstCtx.Provider value={bd.burst}><CaptureFxCtx.Provider value={cap}>{children}</CaptureFxCtx.Provider></BurstCtx.Provider></PieceSkinCtx.Provider></ThemeCtx.Provider>;
 }
 export const kidTheme = { ...DARK, boardLight: K.light, boardDark: K.dark, lastMove: 'rgba(255,200,60,0.55)', selected: 'rgba(79,179,255,0.5)', check: 'rgba(255,90,90,0.75)' };
 

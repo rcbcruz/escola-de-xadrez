@@ -91,6 +91,17 @@ export function SkinLayer({ skin, kind, color, size, gold, children }: { skin: S
       </Animated.View>,
     );
   }
+  if (skin.anim === 'faisca') {
+    // Faíscas, flocos ou estrelinhas (na cor do conjunto) piscando em volta da peça.
+    ([[14, 22, 0.1], [90, 40, 0.55], [80, 4, 0.85]] as const).forEach(([x, y, d], i) => {
+      const p = Animated.modulo(Animated.add(t, d), 1);
+      parts.push(
+        <Animated.View key={'s' + i} pointerEvents="none" style={[at(x, y, 14 * u, 14 * u), moving ? { opacity: p.interpolate({ inputRange: [0, 0.12, 0.28, 1], outputRange: [0, 1, 0, 0] }), transform: [{ scale: p.interpolate({ inputRange: [0, 0.12, 0.28, 1], outputRange: [0.3, 1.1, 0.3, 0.3] }) }] } : { opacity: i ? 0 : 0.9 }]}>
+          <Svg width="100%" height="100%" viewBox="-8 -8 16 16"><Path d="M0 -8 L2 -2 L8 0 L2 2 L0 8 L-2 2 L-8 0 L-2 -2 Z" fill={skin.fx} stroke={INK} strokeWidth={1} strokeOpacity={0.6} /></Svg>
+        </Animated.View>,
+      );
+    });
+  }
   if (gold) {
     ([[16, 30, 0], [88, 56, 0.45], [70, 10, 0.75]] as const).forEach(([x, y, d], i) => {
       const p = Animated.modulo(Animated.add(t, d), 1);
