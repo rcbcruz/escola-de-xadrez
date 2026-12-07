@@ -36,12 +36,16 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 - **Faixas e recompensas:**
   - Faixas até a preta, com certificado.
   - Missões do dia e baú.
-  - Meu Castelo com enfeites.
+  - Meu Castelo com enfeites (removido em dez/2026, ver #13).
   - Telas de vitória e de "tenta de novo".
 - **Mentores completos:** escolha, evolução, dicas, Lendas no álbum, Caminho do Mestre e duelo.
 - **Personagens no tabuleiro grande; jogo** com tocar ou arrastar e diálogos com "Pular".
 - **Área dos pais** e "Por que xadrez?".
 - **Testes automáticos:** `test:kids`, `test:arena` e `test:review`.
+
+## Depois do histórico
+
+- **Peças de cada adversário (#13):** cada robô e chefão da Liga joga com tabuleiro e peças próprios; ao vencer, a criança ganha as peças e escolhe em "Minhas peças". O Meu Castelo saiu; o baú do dia deixa as peças douradas.
 
 ## Pendente (está nas Issues)
 
@@ -60,7 +64,6 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 ## Ideias que ficaram para depois
 
 - Mentor com falas próprias ao longo dos mundos (hoje ele dá as dicas das fases e aparece no mapa).
-- Prêmio de enfeite do castelo ao virar Mestre de um estilo.
 - Estágios de evolução dos mentores mais diferentes entre si (de longe eles se parecem; ver #7).
 
 ## Onde está cada coisa
