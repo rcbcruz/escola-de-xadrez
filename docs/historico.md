@@ -1,0 +1,82 @@
+# Histórico do projeto (passagem de conversa, dez/2026)
+
+Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claude, para qualquer conversa nova continuar daqui. As regras técnicas detalhadas estão no `CLAUDE.md`; aqui ficam as decisões e o que falta.
+
+## O que é
+
+- **rcpolgar xadrez**: app de xadrez para adultos (análise de partidas do chess.com, aberturas, táticas, finais, plano de 4 semanas).
+- **Xequinho**: setor infantil, com link próprio. É o foco atual: lançar primeiro só o infantil, depois Android e iOS.
+- Links:
+  - Adulto: https://rcbcruz.github.io/escola-de-xadrez/
+  - Xequinho: https://rcbcruz.github.io/escola-de-xadrez/xequinho/
+- Dono: Rodrigo. Prefere respostas em pt-BR, objetivas e simples.
+
+## Decisões importantes
+
+- **Ensinar de verdade, sem pressa:** 9 mundos (um por peça, mate, jogadas especiais, Robô Amigo), 6 fases por mundo mais bônus, e uma faixa por mundo (da branca à preta).
+- **Liga dos Robôs** depois do tutorial (abre após o mundo `mate`): Bip e Bop, depois três chefões cada vez mais "assustadores" (Capitão Ferrugem, Dragão de Lata, Lorde Bagunça).
+  - Robôs em JS, sem Stockfish, para a força ser previsível (níveis de uns 250 a 700).
+  - A Faísca comenta as jogadas e deixa voltar a jogada nos primeiros robôs.
+  - Há um treino antes de cada chefão.
+- **Mentores** (ideia do Rodrigo, estilo "escolher o inicial" do Pokémon): 4 personagens originais inspirados no estilo de jogadores reais.
+  - Brasa (ataque), Onda (estratégia), Casco (defesa) e Zape (velocidade).
+  - A criança escolhe depois da história. O mentor evolui a cada 3 faixas.
+  - Caminho do Mestre (depois das Jogadas Especiais): aberturas e táticas do estilo, uma lição de Lenda e um duelo contra o mentor.
+- **Jogadores reais só como "Lendas"** (cartões com fatos), nunca como personagem jogável, por direitos de nome e imagem.
+- **Personagens próprios** (SVG no código), evitando parecer Pokémon: Onda virou polvo (era lontra) e Zape ficou lilás (era amarelo).
+- **Linguagem infantil:** "jogada" (não "lance"), "capturar" (não "comer"), "Voltar jogada".
+- **Legibilidade:** nada de texto solto ou transparente sobre o cenário. Tudo em cartão sólido; o que está trancado usa cadeado.
+- **Tela "Por que xadrez?"** para os pais: a história dos Polgár e o que as pesquisas dizem, sem exagero (Sala e Gobet).
+- **Jogo:** tocar ou arrastar as peças; diálogos sempre com "Pular".
+
+## Já feito (até o commit 75a0004)
+
+- **Liga e chefões:** Liga dos Robôs com chefões (entrada própria, falas, vira amigo ao perder, Taça da Liga) e treino antes de cada chefão.
+- **Fases:** 23 fases novas. Os mundos passaram a ter 6 fases, e quem já tinha os mundos antigos continua com eles feitos.
+- **Faixas e recompensas:**
+  - Faixas até a preta, com certificado.
+  - Missões do dia e baú.
+  - Meu Castelo com enfeites.
+  - Telas de vitória e de "tenta de novo".
+- **Mentores completos:** escolha, evolução, dicas, Lendas no álbum, Caminho do Mestre e duelo.
+- **Personagens no tabuleiro grande; jogo** com tocar ou arrastar e diálogos com "Pular".
+- **Área dos pais** e "Por que xadrez?".
+- **Testes automáticos:** `test:kids`, `test:arena` e `test:review`.
+
+## Pendente (está nas Issues)
+
+| Issue | O que | Depende do Rodrigo? |
+| --- | --- | --- |
+| #1 | Contas e sincronização (Supabase) | Sim: URL e chave pública (anon) |
+| #2 | Marca no INPI (Xequinho e rcpolgar) | Sim |
+| #3 | Política de privacidade e LGPD infantil | Revisar |
+| #4 | Android na Play Store | Sim: conta Google Play e login no Expo |
+| #5 | iOS na App Store | Sim: conta Apple Developer |
+| #6 | Narração gravada | Sim: quem grava |
+| #7 | Ilustrador (personagens e mentores) | Sim: contratar |
+| #8 | Teste com crianças reais | Sim: as sessões |
+| #9 | Atualizar o doc "O que falta" | Não |
+
+## Ideias que ficaram para depois
+
+- Mentor com falas próprias ao longo dos mundos (hoje ele dá as dicas das fases e aparece no mapa).
+- Prêmio de enfeite do castelo ao virar Mestre de um estilo.
+- Estágios de evolução dos mentores mais diferentes entre si (de longe eles se parecem; ver #7).
+
+## Onde está cada coisa
+
+- **Código:** este repositório. As regras e a arquitetura estão no `CLAUDE.md`.
+- **Quadro de design** "Xequinho — personagens e tabuleiro" (artifact do Claude): https://claude.ai/code/artifact/4aae8b86-6b12-4086-92f6-3daf094e1138
+- **Doc** "Xequinho — o que falta para ficar profissional" (artifact do Claude, id `2a97aecd-818e-4da9-bcb8-58607e68f579`).
+- **Publicação:** GitHub Pages pelo `.github/workflows/pages.yml` a cada merge na `main`.
+
+## Como trabalhar daqui pra frente
+
+1. O pedido vira uma issue.
+2. Criar uma branch por tarefa e abrir um Pull Request com prints.
+3. O Rodrigo junta o PR, e só então o site publica.
+4. Toda regra nova vai para o `CLAUDE.md` no mesmo PR.
+
+Regras fixas:
+- O Claude nunca digita senhas nem commita chaves; o Rodrigo entra nas contas (GitHub, Expo, Apple, Supabase).
+- Antes de abrir o PR: `npm run typecheck`, `npm run test:review`, `npm run test:kids` e `N=0 npx tsx scripts/arena-test.ts`.
