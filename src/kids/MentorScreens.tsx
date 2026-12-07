@@ -9,6 +9,9 @@ import type { Kid } from './profiles';
 import { worldDone } from './profiles';
 import { SkinRow } from './Pieces';
 import { masterSkin, masterWon } from './skins';
+import { PrizeChest } from './Chest';
+import { PHOTOS } from './playerPhotos';
+import { Image } from 'react-native';
 import type { RobotMood } from './Robot';
 import { sfx } from './sfx';
 import { K, KBtn, KCard, KF, Lock, Star } from './ui';
@@ -58,7 +61,8 @@ export function MentorPick({ kidName, current, onPick, say }: { kidName: string;
             <Pressable key={x.id} accessibilityLabel={x.name} onPress={() => { sfx('pop'); setSel(x.id); say(x.intro); }}
               style={({ pressed }) => ({ flexBasis: '46%', flexGrow: 1, alignItems: 'center', gap: 4, backgroundColor: on ? soft(x.color, 0.78) : K.card, borderRadius: 22, borderWidth: on ? 4 : 3, borderColor: on ? x.dark : K.ink, paddingVertical: 10, paddingHorizontal: 6, transform: [{ translateY: pressed ? 2 : 0 }, { scale: on ? 1.02 : 1 }] })}>
               <View style={{ width: 104, height: 104, borderRadius: 52, backgroundColor: soft(x.color, 0.72), alignItems: 'center', justifyContent: 'center' }}>
-                <MentorArt id={x.id} size={96} mood={on ? 'animado' : 'feliz'} />
+                <Portrait m={x} size={96} mood={on ? 'animado' : 'feliz'} still />
+                <View style={{ position: 'absolute', left: -12, bottom: -6 }}><PrizeChest open={false} size={38} /></View>
               </View>
               <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>{x.name}</Text>
               <Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.mute }}>{x.country}</Text>
@@ -68,19 +72,24 @@ export function MentorPick({ kidName, current, onPick, say }: { kidName: string;
         })}
       </View>
       {m ? (
-        <KCard style={{ gap: 8, borderColor: m.dark }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <MentorAnim id={m.id} size={88} mood="animado" onPress={() => say(m.intro)} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink }}>{m.full}</Text>
-              <Text style={{ fontFamily: KF.semi, fontSize: 15, color: m.dark }}>Regra do estilo: {m.motto}</Text>
+        <KCard style={{ gap: 10, borderColor: m.dark }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Portrait m={m} size={96} say={say} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ fontFamily: KF.title, fontSize: 21, lineHeight: 25, color: K.ink }}>{m.full}</Text>
+              <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute }}>{m.country}</Text>
+              <Pill text={m.style} color={m.color} />
             </View>
           </View>
-          <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink }}>{m.intro}</Text>
-          <Text style={{ fontFamily: KF.med, fontSize: 14, lineHeight: 19, color: K.mute }}>{m.legends[0].fact}</Text>
+          <Text style={{ fontFamily: KF.title, fontSize: 16, color: m.dark }}>Quem é</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>{m.legends[0].fact}</Text>
+          <Text style={{ fontFamily: KF.title, fontSize: 16, color: m.dark }}>Como você vai jogar</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>{m.intro}</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 15, color: m.dark }}>Regra do estilo: {m.motto}</Text>
         </KCard>
       ) : null}
-      {m ? <KCard style={{ backgroundColor: '#fff7d6', paddingVertical: 10 }}><Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink, textAlign: 'center' }}>Escolha com carinho: o mestre é um só! Quem chega ao fim do caminho ganha um tabuleiro e peças especiais: {masterSkin(m.id)?.name}.</Text></KCard> : null}
+      {m ? <MasterPrize m={m} won={false} title="O baú do mestre" /> : null}
+      {m ? <KCard style={{ backgroundColor: '#fff7d6', paddingVertical: 10 }}><Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink, textAlign: 'center' }}>Escolha com carinho: o mestre é um só!</Text></KCard> : null}
       {m ? <KBtn title={`Jogar como ${withArt(m)}!`} onPress={() => { sfx('magic'); setDone(true); say(`Agora você joga no estilo ${daDo(m)}!`); }} /> : null}
     </View>
   );
@@ -180,25 +189,39 @@ export function MentorHome({ kid, onPath, onChange, say }: { kid: Kid; onPath: (
       <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, marginTop: 4 }}>Quem joga assim</Text>
       {m.legends.map(l => <LegendCard key={l.name} l={l} color={m.color} />)}
 
-      <MasterPrize kid={kid} m={m} />
+      <MasterPrize m={m} won={masterWon(kid, m.id)} />
     </View>
   );
 }
 
-/** Prêmio do mestre: tabuleiro e peças com o tema dele, trancados até vencer o desafio final. */
-export function MasterPrize({ kid, m }: { kid: Kid; m: Mentor }) {
+/** Foto real (se houver, com licença: `playerPhotos.ts`) ou a caricatura. */
+export function Portrait({ m, size, mood = 'animado', still, say }: { m: Mentor; size: number; mood?: MentorMood; still?: boolean; say?: (t: string) => void }) {
+  const p = PHOTOS[m.id];
+  if (p) return (
+    <View style={{ alignItems: 'center', gap: 2 }}>
+      <Image source={p.src} accessibilityLabel={m.full} style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: m.dark }} />
+      {still ? null : <Text style={{ fontFamily: KF.med, fontSize: 10, color: K.mute, maxWidth: size + 20, textAlign: 'center' }}>{p.credit}</Text>}
+    </View>
+  );
+  return still ? <MentorArt id={m.id} size={size} mood={mood} /> : <MentorAnim id={m.id} size={size} mood={mood} onPress={say ? () => say(m.intro) : undefined} />;
+}
+
+/** Prêmio do mestre: baú com cadeado e o tabuleiro e as peças que estão dentro. Abre ao vencer o desafio final. */
+export function MasterPrize({ m, won, title = 'Prêmio do Mestre' }: { m: Mentor; won: boolean; title?: string }) {
   const sk = masterSkin(m.id); if (!sk) return null;
-  const won = masterWon(kid, m.id);
   return (
     <>
-      <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, marginTop: 4 }}>Prêmio do Mestre</Text>
-      <KCard style={{ gap: 8, borderColor: won ? m.dark : K.ink, backgroundColor: won ? soft(m.color, 0.85) : K.card }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {won ? null : <Lock size={20} color={K.mute} />}
-          <Text style={{ flex: 1, fontFamily: KF.title, fontSize: 18, color: K.ink }}>{sk.name}</Text>
+      <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, marginTop: 4 }}>{title}</Text>
+      <KCard style={{ gap: 10, borderColor: won ? m.dark : K.ink, backgroundColor: won ? soft(m.color, 0.85) : '#fff7d6' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <PrizeChest open={won} size={78} glow={sk.fx} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>{sk.name}</Text>
+            <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: won ? m.dark : K.mute }}>{won ? 'Baú aberto! É seu.' : 'Trancado: abre quando você terminar o Caminho do Mestre e vencer o desafio final.'}</Text>
+          </View>
         </View>
         <SkinRow skin={sk} size={44} still={!won} />
-        <Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>{won ? 'É seu! Escolha em "Minhas peças" para jogar com ele.' : `${sk.about} Vença o desafio final do Caminho do Mestre para ganhar.`}</Text>
+        <Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>{won ? 'Escolha em "Minhas peças" para jogar com ele.' : sk.about}</Text>
       </KCard>
     </>
   );
