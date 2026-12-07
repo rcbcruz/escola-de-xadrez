@@ -8,6 +8,7 @@ import { Faisca } from './Faisca';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
 import { Kind, xy } from './engine';
+import { SkinId, useBoardSkin } from './skins';
 
 export const K = {
   bg: '#e3f4ff', card: '#ffffff', ink: '#26324d', mute: '#55627e', line: '#c9dcec',
@@ -19,8 +20,8 @@ export const KF = { title: 'Fredoka_700Bold', semi: 'Fredoka_600SemiBold', med: 
 const ND = Platform.OS !== 'web';
 
 /** Personagem do Kids (Pepe, Teca, Bia, Caco, Rita, Beto; pretos = Uvinhas). Vivo: respira, pisca e reage ao humor. */
-export const KidPiece = memo(function KidPiece({ kind, color = 'w', size, happy = true, mood, still, tickle, gaze }: { kind: Kind; color?: 'w' | 'b'; size: number; happy?: boolean; mood?: Mood; still?: boolean; tickle?: boolean; gaze?: [number, number] | null }) {
-  return <Character kind={kind} color={color} size={size} mood={mood ?? (happy ? 'feliz' : 'ops')} still={still} tickle={tickle} gaze={gaze} />;
+export const KidPiece = memo(function KidPiece({ kind, color = 'w', size, happy = true, mood, still, tickle, gaze, skin, gold }: { kind: Kind; color?: 'w' | 'b'; size: number; happy?: boolean; mood?: Mood; still?: boolean; tickle?: boolean; gaze?: [number, number] | null; skin?: SkinId; gold?: boolean }) {
+  return <Character kind={kind} color={color} size={size} mood={mood ?? (happy ? 'feliz' : 'ops')} still={still} tickle={tickle} gaze={gaze} skin={skin} gold={gold} />;
 });
 
 export const Star = ({ size, on = true }: { size: number; on?: boolean }) => (
@@ -59,6 +60,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
   /** Fala do herói num balãozinho em cima dele. */ say?: { t: string; n: number } | null;
 }) {
   const s = px / n;
+  const bd = useBoardSkin();
   // Efeitos: peça capturada fica tonta e some com estrelinhas; estrela pega sobe e some.
   const prev = useRef<{ cells: Record<string, Cell>; hero?: string }>({ cells, hero: hero?.at });
   const [fx, setFx] = useState<{ id: number; sq: string; cell: Cell; star?: boolean }[]>([]);
@@ -169,7 +171,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
     const capturable = !!c?.kind && c.color !== 'w' && dots.includes(a);
     squares.push(
       <Animated.View key={a} style={{ position: 'absolute', left: x * s, top: (n - 1 - y) * s, width: s, height: s, opacity: sc, transform: [{ scale: sc }] }}>
-        <View accessibilityLabel={a} style={{ width: s, height: s, backgroundColor: light ? K.light : K.dark, alignItems: 'center', justifyContent: 'center' }}>
+        <View accessibilityLabel={a} style={{ width: s, height: s, backgroundColor: light ? bd.board.light : bd.board.dark, alignItems: 'center', justifyContent: 'center' }}>
           {c?.ice ? <View style={{ position: 'absolute', left: 0, top: 0 }}><Ice size={s} /></View> : null}
           {danger.includes(a) ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: K.danger }} /> : null}
           {sel === a || drag?.from === a ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(124,200,255,0.45)' }} /> : null}
@@ -198,7 +200,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
         ); })() : null}
         {fx.map(f => { const [fx_, fy] = xy(f.sq); return (
           <View key={f.id} pointerEvents="none" style={{ position: 'absolute', left: fx_ * s, top: (n - 1 - fy) * s, width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 3 }}>
-            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <Captured size={s} burst colors={[K.yellow, K.bad, K.ok, '#ffffff', K.sky, K.uva]}><KidPiece kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></Captured>}
+            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <Captured size={s} burst colors={bd.burst}><KidPiece kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></Captured>}
           </View>
         ); })}
         {hero ? (
