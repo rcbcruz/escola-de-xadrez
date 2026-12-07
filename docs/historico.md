@@ -46,6 +46,7 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 ## Depois do histórico
 
 - **Peças de cada adversário (#13):** cada robô e chefão da Liga joga com tabuleiro e peças próprios; ao vencer, a criança ganha as peças e escolhe em "Minhas peças". O Meu Castelo saiu; o baú do dia deixa as peças douradas.
+- **Coleção, Loja e moedas (#13):** a Coleção mostra todos os conjuntos; a Loja vende conjuntos por moedas ganhas nas partidas (Reino do Gelo, Patrulha Espacial, Monstros da Noite). As skins podem transformar o personagem (cavalo-pesadelo, dragão, cavalo-marinho, torre assombrada...), sem perder a essência da peça.
 
 ## Pendente (está nas Issues)
 

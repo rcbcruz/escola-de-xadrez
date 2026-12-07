@@ -319,3 +319,12 @@ export const KCard = ({ children, style }: { children: React.ReactNode; style?: 
 export const BeltIcon = ({ color, tip, size = 40 }: { color: string; tip?: string; size?: number }) => (
   <Svg width={size} height={size * 0.6} viewBox="0 0 50 30"><Rect x={1} y={9} width={48} height={10} rx={3} fill={color} stroke="#26324d" strokeWidth={1.5} />{tip ? <><Rect x={4} y={10.5} width={5} height={7} fill={tip} /><Rect x={41} y={10.5} width={5} height={7} fill={tip} /></> : null}<Path d="M20 19l-5 10M30 19l5 10" stroke="#26324d" strokeWidth={6} strokeLinecap="round" /><Path d="M20 19l-5 10M30 19l5 10" stroke={color} strokeWidth={3.5} strokeLinecap="round" />{tip ? <Path d="M15.5 28l1-2M34.5 28l-1-2" stroke={tip} strokeWidth={3} strokeLinecap="round" /> : null}<Rect x={19} y={7} width={12} height={14} rx={3} fill={color} stroke="#26324d" strokeWidth={1.5} /></Svg>
 );
+
+/** Moeda do Xequinho (ganha nas partidas, gasta na Loja). */
+export const Coin = ({ size }: { size: number }) => (
+  <Svg width={size} height={size} viewBox="-12 -12 24 24">
+    <Circle r={10} fill="#ffc93c" stroke={K.ink} strokeWidth={2} />
+    <Circle r={6.5} fill="none" stroke="#d9a21c" strokeWidth={1.6} />
+    <Path d="M-2.5 -3.5 L0 -5 L2.5 -3.5 V3.5 L0 5 L-2.5 3.5 Z" fill="#fff4dc" stroke={K.ink} strokeWidth={1.2} strokeLinejoin="round" />
+  </Svg>
+);

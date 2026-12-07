@@ -15,15 +15,17 @@ export type Paint = {
   /** Cachecol do peão. */ scarf: string;
 };
 /** Enfeite desenhado no personagem. */
-export type Deco = 'none' | 'antena' | 'helice' | 'tapaolho' | 'chifres' | 'mascara';
+export type Deco = 'none' | 'antena' | 'helice' | 'tapaolho' | 'chifres' | 'mascara' | 'capacete';
 /** Animação do conjunto: luz piscando, hélice girando, balanço de navio, fumaça, vento. */
 /** Desenho na roupa: rebites de robô, listras de pirata, escamas, redemoinho. */
 export type Pattern = 'none' | 'rebites' | 'listras' | 'escamas' | 'redemoinho';
-export type SkinAnim = 'none' | 'pisca' | 'gira' | 'balanca' | 'fumaca' | 'vento';
-export type SkinId = 'turma' | 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca';
+export type SkinAnim = 'none' | 'pisca' | 'gira' | 'balanca' | 'fumaca' | 'vento' | 'neve' | 'brilha';
+export type SkinId = 'turma' | 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca' | 'monstros' | 'gelo' | 'espaco';
 export type Skin = {
   id: SkinId; name: string;
-  /** Quem dá este conjunto ao perder (id do adversário); sem `from`, a criança já começa com ele. */ from?: string;
+  /** Quem dá este conjunto ao perder (id do adversário). */ from?: string;
+  /** Preço na Loja, em moedas. Sem `from` nem `price`: a criança já começa com ele. */ price?: number;
+  /** Olhos que brilham e presinhas (conjuntos medonhos). */ eyes?: 'brilho'; fangs?: boolean;
   /** O que a criança vê no cartão. */ about: string;
   board: { light: string; dark: string; frame: string };
   w: Paint; b: Paint;
@@ -69,10 +71,29 @@ export const SKINS: Skin[] = [
 ];
 /** Conjunto com que um adversário joga (e que dá ao perder). */
 export const skinOfBot = (id: string) => SKINS.find(s => s.from === id) ?? null;
+// À venda na Loja (moedas das partidas). Corpos transformados em bodies.ts.
+SKINS.push(
+  { id: 'gelo', price: 90, name: 'Reino do Gelo', about: 'Peças de cristal e um unicórnio de gelo no lugar do cavalo. Cai neve em volta!',
+    board: { light: '#f0fbff', dark: '#8fd0ee', frame: '#2f5f8f' },
+    w: { body: '#f2fbff', shade: '#cdeefc', acc: '#7cd3ff', face: INK, cheek: '#ffc6d9', dress: '#9fe0ff', cape: '#5fb8f0', stache: '#7aa9c9', scarf: '#7cd3ff' },
+    b: { body: '#2f5f8f', shade: '#244a70', acc: '#bff0ff', face: '#0d2238', cheek: '#7cd3ff', dress: '#bff0ff', cape: '#1d3f66', stache: '#0d2238', scarf: '#bff0ff' },
+    deco: 'none', anim: 'neve', pattern: 'none', fx: '#ffffff', burst: ['#ffffff', '#bff0ff', '#7cd3ff', '#cdeefc', '#ffffff', '#8fd0ee'] },
+  { id: 'espaco', price: 120, name: 'Patrulha Espacial', about: 'Astronautas de capacete e um cavalo alienígena de anteninha. As estrelas piscam!',
+    board: { light: '#e6e2ff', dark: '#4b3f9a', frame: '#1d1833' },
+    w: { body: '#f4f1ff', shade: '#d9d3f2', acc: '#ff9a3d', face: INK, cheek: '#ffc6a6', dress: '#7cc8ff', cape: '#4f6bd8', stache: '#55627e', scarf: '#ff9a3d' },
+    b: { body: '#7ad36b', shade: '#5fb052', acc: '#ff5ad1', face: '#1d3317', cheek: '#c6ff9a', dress: '#ff5ad1', cape: '#3b2a7a', stache: '#1d3317', scarf: '#ff5ad1' },
+    deco: 'capacete', anim: 'brilha', pattern: 'none', fx: '#ffe38a', burst: ['#ffe38a', '#ff9a3d', '#7cc8ff', '#ff5ad1', '#7ad36b', '#ffffff'] },
+  { id: 'monstros', price: 150, name: 'Monstros da Noite', about: 'Fantasminha, múmia, bruxa, rei vampiro, torre assombrada e um cavalo-pesadelo de crina de fogo. Uuuh!',
+    board: { light: '#e9e3f3', dark: '#a28ed2', frame: '#2b2540' },
+    w: { body: '#eef0e6', shade: '#cfd3c4', acc: '#6fd36b', face: INK, cheek: '#c8e6b0', dress: '#8a5cc7', cape: '#5a2a6e', stache: '#3a3a3a', scarf: '#6fd36b' },
+    b: { body: '#3a3350', shade: '#2c2640', acc: '#9dff6b', face: '#0f0b1a', cheek: '#6b5a9a', dress: '#6fd36b', cape: '#b6283f', stache: '#0f0b1a', scarf: '#9dff6b' },
+    deco: 'none', anim: 'fumaca', pattern: 'none', eyes: 'brilho', fangs: true, fx: '#b6f59a', burst: ['#9dff6b', '#b07cff', '#ffffff', '#6fd36b', '#ff5a5a', '#d9d2e9'] },
+);
+
 export const skinById = (id?: string | null) => SKINS.find(s => s.id === id) ?? SKINS[0];
 
-/** Conjuntos que a criança tem: o inicial e o de cada adversário que ela já venceu. */
-export const skinsOf = (k: Kid) => SKINS.filter(s => !s.from || (k.arena?.[s.from]?.wins ?? 0) > 0);
+/** Conjuntos que a criança tem: o inicial, o de cada adversário que ela já venceu e os comprados na Loja. */
+export const skinsOf = (k: Kid) => SKINS.filter(s => s.from ? (k.arena?.[s.from]?.wins ?? 0) > 0 : s.price ? (k.owned ?? []).includes(s.id) : true);
 export const hasSkin = (k: Kid, id: string) => skinsOf(k).some(s => s.id === id);
 /** Conjunto em uso (se o escolhido não estiver liberado, volta para o inicial). */
 export const kidSkin = (k: Kid): Skin => (k.skin && hasSkin(k, k.skin) ? skinById(k.skin) : SKINS[0]);
@@ -86,3 +107,14 @@ export const SkinCtx = createContext<SkinSet>({ w: 'turma', b: 'turma' });
 export const useSkinSet = () => useContext(SkinCtx);
 /** Cores do tabuleiro em uso. */
 export const useBoardSkin = () => { const s = useSkinSet(); return skinById(s.board ?? s.w); };
+
+/** Moedas: ganhas nas partidas da Liga, nas fases e no baú; gastas na Loja. */
+export const COINS = {
+  /** Por estrela ganha numa fase (mesmo repetindo). */ star: 1,
+  /** Vitória na Liga: base + por estrela; chefão vale o dobro. */ win: 10, winStar: 5,
+  /** Partida da Liga perdida ou empatada: um consolo por tentar. */ tried: 2,
+  chest: 15,
+};
+export const leagueCoins = (r: 'win' | 'loss' | 'draw', stars: number, boss: number) => r === 'win' ? (COINS.win + COINS.winStar * stars) * (boss ? 2 : 1) : COINS.tried;
+/** Moedas da criança. Perfis de antes da Loja começam com o que já ganharam (estrelas e vitórias). */
+export const coinsOf = (k: Kid) => k.coins ?? (Object.values(k.stars).reduce((a, b) => a + b, 0) + Object.values(k.arena ?? {}).reduce((a, r) => a + (r?.wins ?? 0) * 15, 0));
