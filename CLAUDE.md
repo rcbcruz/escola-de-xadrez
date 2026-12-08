@@ -52,5 +52,5 @@
 
 - Tarefas ficam nas Issues do GitHub (rótulos `kids`, `adulto`, `lançamento`, `design`, `conteúdo`, `bug`). Pedido novo do Rodrigo vira issue antes de começar.
 - Uma branch por tarefa (`kids/mentores`, `fix/...`), commit pequeno e Pull Request para `main` com o modelo (o que muda, `Fecha #n`, prints). O check `Conferir pull request` roda typecheck, testes e build.
-- Quem junta o PR é o Rodrigo. Só depois de juntar o site é publicado (`pages.yml`). Nada de push direto na `main`.
+- O Rodrigo autorizou (dez/2026): o Claude junta o próprio PR sozinho assim que o check `Conferir pull request` fica verde, e confere que o `pages.yml` publicou. Check vermelho: corrige antes, nunca junta. Só depois de juntar o site é publicado. Nada de push direto na `main`.
 - Cada conversa cuida de um assunto; este arquivo é a memória do projeto, então toda regra nova entra aqui no mesmo PR.
