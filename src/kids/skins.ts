@@ -124,10 +124,10 @@ SKINS.push(
 export const skinById = (id?: string | null) => SKINS.find(s => s.id === id) ?? SKINS[0];
 /** Conjunto do mestre (estilo). */
 export const masterSkin = (id?: string | null) => SKINS.find(s => !!s.master && s.master === id) ?? null;
-/** Venceu o desafio final do mestre (o último passo do caminho, `<mestre>5`). Só vale para o mestre escolhido. */
-export const masterWon = (k: Kid, m: string) => k.mentor === m && (k.path?.[m + '5'] ?? 0) > 0;
+/** Venceu o desafio final do mestre (o último passo do caminho, `<mestre>5`); continua valendo depois de trocar de mestre (`masters`). */
+export const masterWon = (k: Kid, m: string) => (k.masters ?? []).includes(m) || (k.path?.[m + '5'] ?? 0) > 0;
 /** Conjuntos que aparecem para a criança: os da Liga, os da Loja e só o do mestre dela. */
-export const skinsShown = (k: Kid) => SKINS.filter(s => !s.master || s.master === k.mentor);
+export const skinsShown = (k: Kid) => SKINS.filter(s => !s.master || s.master === k.mentor || masterWon(k, s.master));
 
 /** Conjuntos que a criança tem: o inicial, o de cada adversário que ela já venceu e os comprados na Loja. */
 export const skinsOf = (k: Kid) => SKINS.filter(s => s.master ? masterWon(k, s.master) : s.from ? (k.arena?.[s.from]?.wins ?? 0) > 0 : s.price ? (k.owned ?? []).includes(s.id) : true);
