@@ -12,7 +12,7 @@ export type Level = { id: string; name: string; say: string; tip: string; bonus?
 export type World = { id: string; name: string; hero: Kind; char: string; color: string; intro: string[]; levels: Level[]; belt?: Belt; sticker: string };
 export type Belt = { name: string; color: string; ink: string; tip?: string; title: string };
 
-// Faixas como nas artes marciais: uma por mundo, da branca até a preta (a da partida inteira).
+// Registro de cada mundo terminado (eram as faixas; não aparecem mais na tela). `kid.belts` conta os mundos para o nível do mestre.
 export const BELTS: Belt[] = [
   { name: 'Faixa branca', color: '#ffffff', ink: '#26324d', title: 'Primeiros passos' },
   { name: 'Faixa amarela', color: '#ffd25e', ink: '#26324d', title: 'Amiga da Torre' },
@@ -103,7 +103,7 @@ export const WORLDS: World[] = [
     levels: [
       { id: 'm1', name: 'Primeiros mates', say: 'Dê xeque-mate em uma jogada!', tip: 'Ataque o rei de um jeito que ele não tenha casa para fugir.', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', '7k/8/6K1/8/8/8/8/Q7 w - - 0 1', 'k7/1R6/2K5/8/8/8/8/7R w - - 0 1'] },
       { id: 'm2', name: 'Mates famosos', say: 'Mais três mates! Esses são clássicos.', tip: 'Olhe as casas em volta do rei preto: quais estão livres?', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', '6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1'] },
-      { id: 'm3', name: 'Prova da faixa vermelha', say: 'A prova final! Três mates para ganhar a faixa vermelha.', tip: 'O seu rei também ajuda a prender o rei preto.', type: 'mate', fens: ['3k4/8/3K4/8/8/8/8/7R w - - 0 1', '4k3/8/4K3/8/8/8/8/7Q w - - 0 1', 'k7/pp6/8/8/8/8/8/K6R w - - 0 1'] },
+      { id: 'm3', name: 'Prova da arena', say: 'A prova final! Três mates para terminar a arena.', tip: 'O seu rei também ajuda a prender o rei preto.', type: 'mate', fens: ['3k4/8/3K4/8/8/8/8/7R w - - 0 1', '4k3/8/4K3/8/8/8/8/7Q w - - 0 1', 'k7/pp6/8/8/8/8/8/K6R w - - 0 1'] },
     ],
   },
 ];

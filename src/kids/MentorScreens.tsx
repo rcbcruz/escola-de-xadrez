@@ -2,7 +2,7 @@
 // criança, jeito de jogar e fatos do jogador) e a lista do Caminho do Mestre.
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { WORLDS } from './data';
+import { BELTS, WORLDS } from './data';
 import { Mentor as MentorAnim, MentorArt, MentorMood } from './Mentor';
 import { daDo, Legend, masterTitle, Mentor, MentorId, MENTORS, mastered, mentorBot, mentorById, PATH_AFTER, STAGES, stageName, stageOf, stepOpen, withArt } from './mentors';
 import type { Kid } from './profiles';
@@ -16,7 +16,7 @@ import type { RobotMood } from './Robot';
 import { sfx } from './sfx';
 import { K, KBtn, KCard, KF, Lock, Star } from './ui';
 
-/** Nível da criança no estilo, pelas faixas. */
+/** Nível da criança no estilo, pelos mundos terminados (`kid.belts` guarda um registro por mundo; as faixas não aparecem mais). */
 export const kidStage = (k: Kid) => stageOf(k.belts.length);
 export const pathOpen = (k: Kid) => worldDone(k, PATH_AFTER);
 /** Humor do robô (partida) → humor do emblema. */
@@ -43,7 +43,7 @@ export function MentorPick({ kidName, current, onPick, say }: { kidName: string;
         <KCard style={{ alignItems: 'center', gap: 8, paddingVertical: 20, backgroundColor: soft(m.color, 0.82) }}>
           <MentorAnim id={m.id} size={170} mood="vitoria" />
           <Text style={{ fontFamily: KF.title, fontSize: 26, color: K.ink, textAlign: 'center' }}>Agora você joga no estilo {daDo(m)}, {kidName}!</Text>
-          <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink, textAlign: 'center' }}>A cada 3 faixas você sobe de nível no estilo. Depois das Jogadas Especiais, abre o Caminho do Mestre: aberturas e táticas do jeito {m.art === 'a' ? 'dela' : 'dele'} e um desafio final.</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink, textAlign: 'center' }}>A cada 3 mundos terminados você sobe de nível no estilo, até virar Mestre. Depois das Jogadas Especiais, abre o Caminho do Mestre: aberturas e táticas do jeito {m.art === 'a' ? 'dela' : 'dele'} e um desafio final.</Text>
         </KCard>
         <KBtn title="Vamos lá!" onPress={() => onPick(m.id)} />
       </View>
@@ -113,7 +113,7 @@ export function MentorCard({ kid, onOpen }: { kid: Kid; onOpen: () => void }) {
   const s = kidStage(kid); const next = STAGES[s + 1];
   const done = mastered(m, kid.path);
   const line = done ? `${title(m)}!` : pathOpen(kid) ? 'O Caminho do Mestre está aberto!'
-    : next ? `Falta${next.belts - kid.belts.length > 1 ? 'm' : ''} ${next.belts - kid.belts.length} faixa${next.belts - kid.belts.length > 1 ? 's' : ''} para subir de nível.` : 'Mestre!';
+    : next ? `Falta${next.belts - kid.belts.length > 1 ? 'm' : ''} ${next.belts - kid.belts.length} mundo${next.belts - kid.belts.length > 1 ? 's' : ''} para virar ${next.name}.` : 'Mestre!';
   return (
     <Pressable accessibilityLabel={`Meu estilo: ${m.name}`} onPress={() => { sfx('pop'); onOpen(); }}
       style={({ pressed }) => ({ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, padding: 8, transform: [{ translateY: pressed ? 2 : 0 }] })}>
@@ -164,7 +164,7 @@ export function MentorHome({ kid, onPath, onChange, say }: { kid: Kid; onPath: (
             <View key={st.name} style={{ flex: 1, alignItems: 'center', gap: 2, backgroundColor: got ? K.card : '#eef3f8', borderRadius: 16, borderWidth: 3, borderColor: i === s ? m.dark : got ? K.ink : '#9fb0c4', paddingVertical: 6 }}>
               {got ? <MentorArt id={m.id} size={54} stage={i} /> : <View style={{ width: 54, height: 54, alignItems: 'center', justifyContent: 'center' }}><Lock size={22} color="#9fb0c4" /></View>}
               <Text style={{ fontFamily: KF.title, fontSize: 12, color: got ? K.ink : K.mute }} numberOfLines={1}>{stageName(m, i)}</Text>
-              <Text style={{ fontFamily: KF.med, fontSize: 11, color: K.mute }}>{st.belts ? `${st.belts} faixas` : 'começo'}</Text>
+              <Text style={{ fontFamily: KF.med, fontSize: 11, color: K.mute }}>{st.belts ? `${st.belts} mundos` : 'começo'}</Text>
             </View>
           );
         })}
@@ -204,6 +204,26 @@ export function Portrait({ m, size, mood = 'animado', still, say }: { m: Mentor;
     </View>
   );
   return still ? <MentorArt id={m.id} size={size} mood={mood} /> : <MentorAnim id={m.id} size={size} mood={mood} onPress={say ? () => say(m.intro) : undefined} />;
+}
+
+/** Barrinha "Rumo a Mestre": mundos terminados e quanto falta para o próximo nível (no lugar das antigas faixas). */
+export function MasterTrack({ kid }: { kid: Kid }) {
+  const m = mentorById(kid.mentor); const total = BELTS.length; const n = Math.min(kid.belts.length, total);
+  const s = stageOf(n); const next = STAGES[s + 1];
+  const color = m?.color ?? K.yellow;
+  return (
+    <View style={{ alignSelf: 'stretch', gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {m ? <MentorArt id={m.id} size={38} stage={s} /> : null}
+        <Text style={{ flex: 1, fontFamily: KF.title, fontSize: 16, color: K.ink }}>{m ? `Rumo a Mestre no estilo ${m.name}` : 'Rumo a Mestre'}</Text>
+        <Text style={{ fontFamily: KF.title, fontSize: 15, color: K.ink }}>{n}/{total}</Text>
+      </View>
+      <View style={{ height: 14, borderRadius: 8, borderWidth: 2.5, borderColor: K.ink, backgroundColor: '#e8eef5', overflow: 'hidden', flexDirection: 'row' }}>
+        <View style={{ width: `${(n / total) * 100}%`, backgroundColor: color }} />
+      </View>
+      <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute, textAlign: 'center' }}>{next ? `Mais ${next.belts - n} ${next.belts - n === 1 ? 'mundo' : 'mundos'} para virar ${next.name}.` : 'Você chegou a Mestre!'}</Text>
+    </View>
+  );
 }
 
 /** Prêmio do mestre: baú com cadeado e o tabuleiro e as peças que estão dentro. Abre ao vencer o desafio final. */

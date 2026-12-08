@@ -29,7 +29,7 @@ export function migrateMentor<T extends { mentor?: string; path?: Record<string,
   return { ...k, mentor: k.mentor ? OLD_MENTORS[k.mentor] ?? k.mentor : k.mentor, path };
 }
 
-/** Estágios da criança no estilo, pelo número de faixas. */
+/** Estágios da criança no estilo, pelo número de mundos terminados (o campo se chama `belts`, das antigas faixas). */
 export const STAGES = [
   { name: 'Iniciante', belts: 0 },
   { name: 'Aprendiz', belts: 3 },
