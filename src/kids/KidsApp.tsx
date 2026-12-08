@@ -26,6 +26,8 @@ import { onKid } from './events';
 import { ArenaGame, ArenaList } from './Arena';
 import { botById, BotId, BOTS, nextTrainLevel, o, OLD_IDS, PREP, seasonBot, TRAIN_START, trainBot } from './arena';
 import { activeSeason, dayMonth, isSeason } from './season';
+import { BADGE_COINS, newBadges } from './badges';
+import { BadgeGrid, NewBadge } from './Badges';
 import { Mentor as MentorAnim, MentorArt } from './Mentor';
 import { EvolveCard, kidStage, soft, LegendCard, MasterTrack, MentorCard, MentorHome, MentorPick, PathList } from './MentorScreens';
 import { MENTORS, mentorBot, mentorById, migrateMentor, stageName, stageOf, switchMentor } from './mentors';
@@ -410,6 +412,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         {/* O caminho óbvio: um botão grande que leva direto para a próxima fase. */}
         {nl && nw ? <PlayButton hero={nw.hero} color={nw.color} sub={nl.name} onPress={goNext} />
           : firstGameDone(kid) ? <PlayButton hero="k" color="#8e9bff" sub="Liga dos Robôs" onPress={() => setV({ k: 'league' })} /> : null}
+        {(() => { const nb = newBadges(kid); return nb.length ? <NewBadge b={nb[0]} more={nb.length - 1} onTake={() => update(kid.id, k => ({ ...k, badges: [...(k.badges ?? []), nb[0].id], coins: coinsOf(k) + BADGE_COINS }))} /> : null; })()}
         <SeasonCard kid={kid} onPlay={() => { const s = activeSeason(); if (s) setV({ k: 'leagueGame', bot: s.id, run: Date.now() }); }} />
         {/* Desafio do dia e jogar em casa lado a lado, para a trilha não descer muito. */}
         {firstGameDone(kid) || worldDone(kid, 'peao') ? (
@@ -760,6 +763,8 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   } else if (v.k === 'album') {
     body = (
       <View style={{ gap: 14 }}>
+        <BadgeGrid kid={kid} />
+        <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, marginTop: 6 }}>Figurinhas</Text>
         <Text style={{ fontFamily: KF.semi, fontSize: 17, color: K.ink }}>Termine um mundo para ganhar a figurinha. Você tem {totalStars(kid)} de {MAX_STARS} estrelas.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           {WORLDS.map(w => {
