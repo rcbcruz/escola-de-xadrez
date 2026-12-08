@@ -7,7 +7,7 @@ import { evaluate, within } from '../chess/engine';
 import { DARK, ThemeCtx } from '../theme';
 import { BurstCtx, PieceFxCtx, PieceSkinCtx } from '../components/PieceSkin';
 import { skinById, useBoardSkin, useSkinSet } from './skins';
-import { CaptureFx, MoveFx } from './SkinMoves';
+import { CaptureFx, captureSkin, MoveFx } from './SkinMoves';
 import { Collect, Escape, Mate, MoveL, Quiz, RaceL } from './data';
 import { afterMove, bestStep, Board as KB, danger, heroMoves, Kind, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner } from './engine';
 import { jingle, sfx } from './sfx';
@@ -25,7 +25,7 @@ export function KidChess({ children }: { children: React.ReactNode }) {
   const theme = useMemo(() => ({ ...kidTheme, boardLight: bd.board.light, boardDark: bd.board.dark }), [bd]);
   // Cada peça captura e anda do jeito do conjunto dela (o da criança nas brancas, o do adversário nas pretas).
   const pfx = useMemo(() => ({
-    capture: (code: string, size: number, piece: React.ReactNode) => <CaptureFx skin={skinById(set[code[0] as 'w' | 'b'])} size={size}>{piece}</CaptureFx>,
+    capture: (code: string, size: number, piece: React.ReactNode) => <CaptureFx skin={captureSkin(set, code[0] as 'w' | 'b', skinById)} size={size}>{piece}</CaptureFx>,
     move: (code: string, size: number, dx: number, dy: number, piece: React.ReactNode) => <MoveFx skin={skinById(set[code[0] as 'w' | 'b'])} size={size} dx={dx} dy={dy}>{piece}</MoveFx>,
   }), [set.w, set.b]);
   return <ThemeCtx.Provider value={theme}><PieceSkinCtx.Provider value={kidSkin}><PieceFxCtx.Provider value={pfx}><BurstCtx.Provider value={bd.burst}>{children}</BurstCtx.Provider></PieceFxCtx.Provider></PieceSkinCtx.Provider></ThemeCtx.Provider>;

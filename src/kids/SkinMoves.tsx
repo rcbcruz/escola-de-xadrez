@@ -190,12 +190,71 @@ function CapBeam({ s, piece }: CapProps) {
   );
 }
 
+/** Kasparov: clarão e um raio que cai do alto na peça, que sai tonta e some. */
+function CapBolt({ s, piece }: CapProps) {
+  const v = useRun(900, () => sfx('thunder'));
+  return (
+    <View pointerEvents="none" style={box(s)}>
+      <Bit s={s} w={1.5} style={{ borderRadius: s, backgroundColor: '#fffbe0', opacity: at(v, 0, 0.3, [0, 0.9, 0]) }}><View /></Bit>
+      <Animated.View style={{ opacity: at(v, 0.3, 0.6, [1, 0]), transform: [{ translateX: at(v, 0.1, 0.35, [0, -0.04 * s, 0.04 * s, -0.04 * s, 0]) }, { scale: at(v, 0.3, 0.6, [1, 0.4]) }] }}>{piece}</Animated.View>
+      <Bit s={s} w={0.9} style={{ opacity: at(v, 0, 0.75, [0, 1, 1, 0]), transform: [{ translateY: at(v, 0, 0.12, [-0.9 * s, -0.15 * s]) }, { scale: at(v, 0.08, 0.2, [0.7, 1.1, 1]) }] }}>
+        <Svg width="100%" height="100%" viewBox="-12 -16 24 32"><Path d="M4 -15 L-8 2 H-1 L-5 15 L9 -3 H2 Z" fill="#ffe14d" stroke={INK} strokeWidth={1.6} strokeLinejoin="round" /></Svg>
+      </Bit>
+      {spread(6, -Math.PI / 4).map((a, i) => (
+        <Bit key={i} s={s} w={0.2} style={{ opacity: at(v, 0.15, 0.9, [0, 1, 0]), transform: [{ translateX: at(v, 0.15, 0.9, [0, Math.cos(a) * 0.6 * s]) }, { translateY: at(v, 0.15, 0.9, [0.15 * s, 0.15 * s + Math.sin(a) * 0.5 * s]) }] }}>
+          <Svg width="100%" height="100%" viewBox="-5 -5 10 10"><Path d="M0 -5 L1.2 -1.2 L5 0 L1.2 1.2 L0 5 L-1.2 1.2 L-5 0 L-1.2 -1.2 Z" fill={i % 2 ? '#ffffff' : '#ffe14d'} /></Svg>
+        </Bit>
+      ))}
+    </View>
+  );
+}
+
+/** Mequinho: a peça some num redemoinho de folhas verdes e amarelas. */
+function CapLeaves({ s, piece }: CapProps) {
+  const v = useRun(950, () => sfx('whoosh'));
+  return (
+    <View pointerEvents="none" style={box(s)}>
+      <Animated.View style={{ opacity: at(v, 0.2, 0.55, [1, 0]), transform: [{ rotate: at(v, 0, 0.55, ['0deg', '-25deg', '20deg']) }, { scale: at(v, 0.2, 0.55, [1, 0.3]) }] }}>{piece}</Animated.View>
+      {spread(7).map((a, i) => (
+        <Bit key={i} s={s} w={0.3} style={{ opacity: at(v, 0.05, 1, [0, 1, 1, 0]), transform: [{ translateX: at(v, 0.05, 1, [0, Math.cos(a) * 0.7 * s]) }, { translateY: at(v, 0.05, 1, [0, Math.sin(a) * 0.45 * s, Math.sin(a) * 0.45 * s + 0.35 * s]) }, { rotate: at(v, 0.05, 1, ['0deg', `${i % 2 ? 320 : -320}deg`]) }] }}>
+          <Svg width="100%" height="100%" viewBox="-8 -8 16 16"><Path d="M-6 6 Q-7 -6 6 -6 Q7 6 -6 6 Z" fill={i % 2 ? '#ffd23c' : '#2fa36b'} stroke={INK} strokeWidth={1.2} /><Path d="M-5 5 L4 -4" stroke={INK} strokeWidth={0.9} /></Svg>
+        </Bit>
+      ))}
+    </View>
+  );
+}
+
+/** Fischer: a mira fecha na casa, acerta no meio e sobe uma estrela. */
+function CapTarget({ s, piece }: CapProps) {
+  const v = useRun(900, () => sfx('star'));
+  return (
+    <View pointerEvents="none" style={box(s)}>
+      <Animated.View style={{ opacity: at(v, 0.4, 0.55, [1, 0]), transform: [{ scale: at(v, 0.4, 0.55, [1, 0.2]) }] }}>{piece}</Animated.View>
+      {[0, 1].map(i => (
+        <Bit key={i} s={s} w={1} style={{ opacity: at(v, 0, 1, [0, 1, 1, 0]), transform: [{ scale: at(v, 0, 0.4, [1.8 - i * 0.4, 0.85 - i * 0.3]) }] }}>
+          <Svg width="100%" height="100%" viewBox="-12 -12 24 24"><Circle r={10} fill="none" stroke="#c8323c" strokeWidth={2} /><Path d="M0 -12 V-7 M0 12 V7 M-12 0 H-7 M12 0 H7" stroke="#c8323c" strokeWidth={2} strokeLinecap="round" /></Svg>
+        </Bit>
+      ))}
+      <Bit s={s} w={0.5} style={{ opacity: at(v, 0.42, 1, [0, 1, 1, 0]), transform: [{ translateY: at(v, 0.42, 1, [0, -0.2 * s, -0.55 * s]) }, { scale: at(v, 0.42, 0.6, [0.2, 1.3, 1]) }] }}>
+        <Svg width="100%" height="100%" viewBox="-12 -12 24 24"><Path d="M0 -11 L3 -3.5 L11 -3.5 L4.6 1.5 L7 9.5 L0 4.8 L-7 9.5 L-4.6 1.5 L-11 -3.5 L-3 -3.5 Z" fill="#ffd23c" stroke={INK} strokeWidth={1.6} strokeLinejoin="round" /></Svg>
+      </Bit>
+    </View>
+  );
+}
+
 function CapStars({ s, piece, skin }: CapProps) {
   return <Captured size={s} burst colors={skin.burst}>{piece}</Captured>;
 }
 
 const CAP: Record<SkinId, (p: CapProps) => React.ReactElement> = {
   turma: CapStars, bip: CapZap, bop: CapFly, ferrugem: CapSplash, dragao: CapFire, bagunca: CapTwister, monstros: CapBoo, gelo: CapCrack, espaco: CapBeam,
+  judit: CapFire, kasparov: CapBolt, mequinho: CapLeaves, magnus: CapCrack, fischer: CapTarget,
+};
+/** Conjunto que decide o efeito da captura: o da peça capturada, menos quando quem captura joga com as peças
+ *  de um mestre (aí vale o do mestre: fogo da Judit, raio do Kasparov...). */
+export const captureSkin = (set: { w: SkinId; b: SkinId }, captured: 'w' | 'b', byId: (id: SkinId) => Skin) => {
+  const atk = byId(set[captured === 'w' ? 'b' : 'w']);
+  return atk.master ? atk : byId(set[captured]);
 };
 /** O que acontece com a peça capturada, de acordo com o conjunto dela. */
 export function CaptureFx({ skin, size, children }: { skin: Skin; size: number; children: React.ReactNode }) {
@@ -324,6 +383,7 @@ function MvWarp({ s, dx, dy, ms, children }: MoveProps) {
 
 const MOVE: Record<SkinId, (p: MoveProps) => React.ReactElement> = {
   turma: MvHop, bip: MvRoll, bop: MvFly, ferrugem: MvSail, dragao: MvFire, bagunca: MvSpin, monstros: MvGhost, gelo: MvSkate, espaco: MvWarp,
+  judit: MvFire, kasparov: MvWarp, mequinho: MvHop, magnus: MvSkate, fischer: MvHop,
 };
 /** A peça indo de (dx, dy) até a casa dela, do jeito do conjunto. */
 export function MoveFx({ skin, size, dx, dy, ms = 190, children }: { skin: Skin; size: number; dx: number; dy: number; ms?: number; children: React.ReactNode }) {

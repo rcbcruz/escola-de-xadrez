@@ -2,6 +2,7 @@
 // quando a criança vence, ganha esse conjunto e pode usar nas peças dela (tela "Minhas peças").
 // Para um personagem novo: um conjunto novo aqui e `skin` no adversário (arena.ts).
 import { createContext, useContext } from 'react';
+import type { MentorId } from './mentors';
 import type { Kid } from './profiles';
 import { today } from './profiles';
 
@@ -20,11 +21,12 @@ export type Deco = 'none' | 'antena' | 'helice' | 'tapaolho' | 'chifres' | 'masc
 /** Desenho na roupa: rebites de robô, listras de pirata, escamas, redemoinho. */
 export type Pattern = 'none' | 'rebites' | 'listras' | 'escamas' | 'redemoinho';
 export type SkinAnim = 'none' | 'pisca' | 'gira' | 'balanca' | 'fumaca' | 'vento' | 'neve' | 'brilha';
-export type SkinId = 'turma' | 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca' | 'monstros' | 'gelo' | 'espaco';
+export type SkinId = 'turma' | 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca' | 'monstros' | 'gelo' | 'espaco' | MentorId;
 export type Skin = {
   id: SkinId; name: string;
   /** Quem dá este conjunto ao perder (id do adversário). */ from?: string;
   /** Preço na Loja, em moedas. Sem `from` nem `price`: a criança já começa com ele. */ price?: number;
+  /** Conjunto de um mestre: só quem escolheu esse mestre e venceu o desafio final do Caminho do Mestre ganha. */ master?: MentorId;
   /** Olhos que brilham e presinhas (conjuntos medonhos). */ eyes?: 'brilho'; fangs?: boolean;
   /** O que a criança vê no cartão. */ about: string;
   board: { light: string; dark: string; frame: string };
@@ -70,7 +72,7 @@ export const SKINS: Skin[] = [
     deco: 'mascara', anim: 'vento', pattern: 'none', fx: '#b9a6ff', burst: ['#b07cff', '#ffffff', '#7cf2ff', '#ff5a5a', '#ffc93c', '#e6dcff'] },
 ];
 /** Conjunto com que um adversário joga (e que dá ao perder). */
-export const skinOfBot = (id: string) => SKINS.find(s => s.from === id) ?? null;
+export const skinOfBot = (id: string) => SKINS.find(s => s.from === id || s.master === id) ?? null;
 // À venda na Loja (moedas das partidas). Corpos transformados em bodies.ts.
 SKINS.push(
   { id: 'gelo', price: 90, name: 'Reino do Gelo', about: 'Boneco de neve, castelo de gelo, bispo de cristal, unicórnio e a realeza do gelo. Cai neve em volta!',
@@ -90,10 +92,45 @@ SKINS.push(
     deco: 'none', anim: 'fumaca', pattern: 'none', eyes: 'brilho', fangs: true, fx: '#b6f59a', burst: ['#9dff6b', '#b07cff', '#ffffff', '#6fd36b', '#ff5a5a', '#d9d2e9'] },
 );
 
+// Conjuntos dos mestres: prêmio do Caminho do Mestre (só o do mestre escolhido aparece). Corpos em bodies.ts.
+SKINS.push(
+  { id: 'judit', master: 'judit', name: 'Reino do Dragão de Fogo', about: 'O prêmio da Judit: o cavalo vira dragão, a torre é um vulcão em erupção e, quando você captura, sai fogo!',
+    board: { light: '#ffd9a8', dark: '#c8462b', frame: '#5a1a10' },
+    w: { body: '#fff0d6', shade: '#f2cfa0', acc: '#ff7a3d', face: INK, cheek: '#ffab8a', dress: '#ff7a3d', cape: '#d9382b', stache: '#a8452a', scarf: '#ff7a3d' },
+    b: { body: '#5a1a10', shade: '#45120b', acc: '#ffc93c', face: '#200805', cheek: '#ff7a3d', dress: '#ff7a3d', cape: '#ffc93c', stache: '#200805', scarf: '#ffc93c' },
+    deco: 'chifres', anim: 'fumaca', pattern: 'escamas', fx: '#ffb347', burst: ['#ff7a3d', '#ffc93c', '#d9382b', '#ffe38a', '#ffffff', '#ff9a3d'] },
+  { id: 'kasparov', master: 'kasparov', name: 'Tempestade de Raios', about: 'O prêmio do Kasparov: o cavalo tem crina de raio, o rei usa coroa de raio e, quando você captura, cai um raio!',
+    board: { light: '#dfe6ff', dark: '#3c4a9e', frame: '#151a3d' },
+    w: { body: '#f3f5ff', shade: '#d3daf5', acc: '#ffd23c', face: INK, cheek: '#ffb3c6', dress: '#e0445a', cape: '#e0445a', stache: '#3c4a9e', scarf: '#ffd23c' },
+    b: { body: '#2a2f5e', shade: '#20244a', acc: '#ffd23c', face: '#0c0e24', cheek: '#e0445a', dress: '#ffd23c', cape: '#e0445a', stache: '#0c0e24', scarf: '#ffd23c' },
+    deco: 'none', anim: 'brilha', pattern: 'none', fx: '#ffe14d', burst: ['#ffe14d', '#ffffff', '#7c8cff', '#ffd23c', '#e0445a', '#dfe6ff'] },
+  { id: 'mequinho', master: 'mequinho', name: 'Floresta do Brasil', about: 'O prêmio do Mequinho: verde e amarelo, o cavalo vira onça-pintada, os peões jogam de chuteira e, quando você captura, voam folhas!',
+    board: { light: '#fff1a8', dark: '#2fa36b', frame: '#1f4fa3' },
+    w: { body: '#fff8dc', shade: '#efe3b0', acc: '#ffd23c', face: INK, cheek: '#ffb3a6', dress: '#2fa36b', cape: '#2fa36b', stache: '#7a5226', scarf: '#2fa36b' },
+    b: { body: '#1f4fa3', shade: '#183f82', acc: '#ffd23c', face: '#0a1a38', cheek: '#7cc8ff', dress: '#ffd23c', cape: '#2fa36b', stache: '#0a1a38', scarf: '#ffd23c' },
+    deco: 'none', anim: 'none', pattern: 'listras', fx: '#ffd23c', burst: ['#2fa36b', '#ffd23c', '#1f4fa3', '#ffffff', '#2fa36b', '#ffd23c'] },
+  { id: 'magnus', master: 'magnus', name: 'Vikings do Fiorde', about: 'O prêmio do Magnus: o cavalo vira alce, a rainha é viking de capacete e tranças e, quando você captura, a peça congela!',
+    board: { light: '#eef4f0', dark: '#4f7f8f', frame: '#c8323c' },
+    w: { body: '#ffffff', shade: '#dfe8ee', acc: '#3aa8e0', face: INK, cheek: '#ffc2cf', dress: '#3aa8e0', cape: '#c8323c', stache: '#a8743e', scarf: '#c8323c' },
+    b: { body: '#2f4f5f', shade: '#243e4b', acc: '#dff3ff', face: '#0b1d26', cheek: '#9fd8ff', dress: '#c8323c', cape: '#c8323c', stache: '#0b1d26', scarf: '#dff3ff' },
+    deco: 'none', anim: 'neve', pattern: 'none', fx: '#ffffff', burst: ['#dff3ff', '#3aa8e0', '#ffffff', '#c8323c', '#dff3ff', '#ffffff'] },
+  { id: 'fischer', master: 'fischer', name: 'Noite das Estrelas', about: 'O prêmio do Fischer: o cavalo vira águia, a rainha é a Liberdade com tocha e, quando você captura, acerta o alvo!',
+    board: { light: '#e9e4ff', dark: '#4b3f8f', frame: '#c8323c' },
+    w: { body: '#f7f4ff', shade: '#ddd5f7', acc: '#ffd23c', face: INK, cheek: '#ffb3d9', dress: '#5fd3a8', cape: '#c8323c', stache: '#1e1a18', scarf: '#c8323c' },
+    b: { body: '#2d2560', shade: '#231d4c', acc: '#ffd23c', face: '#0e0a24', cheek: '#a98bff', dress: '#a98bff', cape: '#c8323c', stache: '#0e0a24', scarf: '#ffd23c' },
+    deco: 'none', anim: 'brilha', pattern: 'none', fx: '#ffe38a', burst: ['#ffd23c', '#ffffff', '#a98bff', '#ff6b6b', '#ffd23c', '#ffffff'] },
+);
+
 export const skinById = (id?: string | null) => SKINS.find(s => s.id === id) ?? SKINS[0];
+/** Conjunto do mestre (estilo). */
+export const masterSkin = (id?: string | null) => SKINS.find(s => !!s.master && s.master === id) ?? null;
+/** Venceu o desafio final do mestre (o último passo do caminho, `<mestre>5`). Só vale para o mestre escolhido. */
+export const masterWon = (k: Kid, m: string) => k.mentor === m && (k.path?.[m + '5'] ?? 0) > 0;
+/** Conjuntos que aparecem para a criança: os da Liga, os da Loja e só o do mestre dela. */
+export const skinsShown = (k: Kid) => SKINS.filter(s => !s.master || s.master === k.mentor);
 
 /** Conjuntos que a criança tem: o inicial, o de cada adversário que ela já venceu e os comprados na Loja. */
-export const skinsOf = (k: Kid) => SKINS.filter(s => s.from ? (k.arena?.[s.from]?.wins ?? 0) > 0 : s.price ? (k.owned ?? []).includes(s.id) : true);
+export const skinsOf = (k: Kid) => SKINS.filter(s => s.master ? masterWon(k, s.master) : s.from ? (k.arena?.[s.from]?.wins ?? 0) > 0 : s.price ? (k.owned ?? []).includes(s.id) : true);
 export const hasSkin = (k: Kid, id: string) => skinsOf(k).some(s => s.id === id);
 /** Conjunto em uso (se o escolhido não estiver liberado, volta para o inicial). */
 export const kidSkin = (k: Kid): Skin => (k.skin && hasSkin(k, k.skin) ? skinById(k.skin) : SKINS[0]);
