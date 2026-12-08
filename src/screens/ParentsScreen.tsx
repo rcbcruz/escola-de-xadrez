@@ -1,13 +1,14 @@
 // Área dos pais: o que cada criança aprendeu, quanto tempo jogou e como ajudar em casa.
 import React, { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { AVATARS, BELTS, MAX_STARS, TIPS_FOR_PARENTS, TRAIL, WORLDS } from '../kids/data';
+import { ALL_LEVELS, AVATARS, BELTS, MAX_STARS, TIPS_FOR_PARENTS, TRAIL, WORLDS } from '../kids/data';
 import { mentorById, STAGES, stageOf } from '../kids/mentors';
 import { nextLevel, syncBelts, today, totalStars, useKids, weekMinutes, worldDone } from '../kids/profiles';
 import { XLogo } from '../kids/Logo';
 import { KIDS_ONLY } from '../kidsOnly';
 import { BOTS } from '../kids/arena';
 import WhyChessScreen from './WhyChessScreen';
+import VoiceStudio from './VoiceStudio';
 import { KidPiece } from '../kids/ui';
 import { useNav } from '../nav';
 import { F, useTheme } from '../theme';
@@ -18,7 +19,9 @@ export default function ParentsScreen() {
   const { kids, update, remove } = useKids();
   const [del, setDel] = useState<string | null>(null);
   const [why, setWhy] = useState(false);
+  const [studio, setStudio] = useState(false);
   if (why) return <WhyChessScreen onBack={() => setWhy(false)} backText="Área dos pais" />;
+  if (studio) return <VoiceStudio onBack={() => setStudio(false)} />;
   return (
     <Screen>
       {KIDS_ONLY ? <View style={{ alignItems: 'flex-start', marginBottom: -4 }}><XLogo height={34} /></View> : null}
@@ -28,6 +31,12 @@ export default function ParentsScreen() {
         <Card style={{ gap: 4, borderWidth: 2, borderColor: t.primary }}>
           <T v="strong">Por que xadrez?</T>
           <T muted>A história da Judit Polgár, o que o xadrez exercita e o que as pesquisas dizem.</T>
+        </Card>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => setStudio(true)}>
+        <Card style={{ gap: 4 }}>
+          <T v="strong">🎙️ Estúdio de voz</T>
+          <T muted>Grave as falas do jogo (com a voz de vocês ou de uma criança) para substituir a voz automática.</T>
         </Card>
       </Pressable>
       {!kids.length ? <Card><T>Nenhuma criança ainda. Na tela "Quem vai jogar?", toque em {KIDS_ONLY ? 'Começar a aventura' : 'Modo Kids'} para criar um perfil.</T></Card> : null}
@@ -46,7 +55,7 @@ export default function ParentsScreen() {
                 <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={k.avatar} size={44} /></View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <T v="strong">{totalStars(k)} de {MAX_STARS} estrelas</T>
-                  <T v="small" muted>{STAGES[st].name}{m ? ` no estilo ${m.name}` : ''} · {belts.length} de {BELTS.length} mundos</T>
+                  <T v="small" muted>{STAGES[st].name}{m ? ` no estilo ${m.name}` : ''} · {TRAIL.filter(w => worldDone(k, w.id)).length} de {TRAIL.length} mundos</T>
                 </View>
               </Row>
               <Progress value={totalStars(k) / MAX_STARS} />
@@ -76,6 +85,23 @@ export default function ParentsScreen() {
                   return won.length ? `Venceu ${won.map(b => `${b.name} (nível ${b.rating})`).join(', ')}, em ${games} ${games === 1 ? 'partida' : 'partidas'}.` : `${games} ${games === 1 ? 'partida' : 'partidas'}, ainda sem vitória: o Bip é o primeiro.`;
                 })()}</T>
               </View>
+              {(() => {
+                // Onde a criança trava: fases com mais saídas sem terminar e mais tentativas por vitória (dados só deste aparelho).
+                const all = Object.entries(k.stats ?? {}).map(([id, x]) => ({ id, ...x, lv: ALL_LEVELS.find(l => l.id === id) })).filter(x => x.lv && x.plays > 0);
+                if (!all.length) return null;
+                const hard = all.map(x => ({ ...x, score: x.quits * 2 + Math.max(0, x.plays - x.wins - x.quits) + (x.wins ? 0 : 1) })).filter(x => x.score > 1).sort((a, b) => b.score - a.score).slice(0, 3);
+                const mins = Math.round(all.reduce((a, x) => a + x.ms, 0) / 60000);
+                const avg = (x: { ms: number; plays: number }) => Math.max(1, Math.round(x.ms / Math.max(1, x.plays) / 60000));
+                return (
+                  <View style={{ gap: 6 }}>
+                    <T v="label" muted>Como está indo</T>
+                    <T>{all.length} {all.length === 1 ? 'fase jogada' : 'fases jogadas'}, {all.reduce((a, x) => a + x.wins, 0)} terminadas, uns {mins} min no total.</T>
+                    {hard.length ? hard.map(x => (
+                      <T key={x.id} v="small">• <T v="small" style={{ fontWeight: '700' }}>{x.lv!.name}</T> ({WORLDS.find(w => w.id === (x.lv as any).world)?.name}): entrou {x.plays}×, terminou {x.wins}×, saiu sem terminar {x.quits}×, uns {avg(x)} min por vez. {x.wins ? 'Vale jogar junto.' : 'Ainda não conseguiu: experimente a dica (💡) e a ajuda da Faísca juntos.'}</T>
+                    )) : <T v="small" muted>Nenhuma fase travando por enquanto.</T>}
+                  </View>
+                );
+              })()}
               {cur ? (
                 <View style={{ borderLeftWidth: 3, borderLeftColor: t.primary, paddingLeft: 12, gap: 2 }}>
                   <T v="label" color={t.accent}>Para fazer junto</T>
@@ -89,6 +115,14 @@ export default function ParentsScreen() {
               <View style={{ gap: 6 }}>
                 <T v="label" muted>Animações</T>
                 <Segmented value={k.calm ? 'calm' : 'normal'} onChange={v => update(k.id, x => ({ ...x, calm: v === 'calm' }))} options={[{ key: 'normal', label: 'Normais' }, { key: 'calm', label: 'Calmas' }]} />
+              </View>
+              <View style={{ gap: 6 }}>
+                <T v="label" muted>Modo daltônico</T>
+                <Segmented value={k.colorblind ? 'on' : 'off'} onChange={v => update(k.id, x => ({ ...x, colorblind: v === 'on' }))} options={[{ key: 'on', label: 'Ligado' }, { key: 'off', label: 'Desligado' }]} />
+              </View>
+              <View style={{ gap: 6 }}>
+                <T v="label" muted>Peças</T>
+                <Segmented value={k.classic ? 'classic' : 'chars'} onChange={v => update(k.id, x => ({ ...x, classic: v === 'classic' }))} options={[{ key: 'chars', label: 'Personagens' }, { key: 'classic', label: 'Clássicas' }]} />
               </View>
               <View style={{ gap: 6 }}>
                 <T v="label" muted>Ler em voz alta</T>

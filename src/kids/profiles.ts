@@ -11,8 +11,11 @@ export type Kid = {
   /** Mentor escolhido e estrelas de cada passo do Caminho do Mestre (por id do passo). */ mentor?: string; path?: Record<string, number>;
   /** Já trocou de mestre ou escolheu o primeiro depois da partida completa (aí o nível conta só pelos passos do caminho, começando em Iniciante) e mestres cujo prêmio a criança já ganhou (fica com ela mesmo trocando). */ switched?: boolean; masters?: string[];
   /** Liga dos Robôs: vitórias, partidas e melhores estrelas contra cada robô. */ arena?: Partial<Record<string, { wins: number; games: number; stars: number }>>;
+  /** Ajustes da engrenagem: cores para daltonismo e peças clássicas do xadrez no tabuleiro. */ colorblind?: boolean; classic?: boolean;
+  /** Como foi cada fase (só no aparelho, para os pais verem onde a criança trava): vezes que entrou, terminou, saiu sem terminar e tempo total. */ stats?: Record<string, LevelStat>;
   stars: Record<string, number>; seen: string[]; minutes: Record<string, number>; belts: { name: string; at: number }[]; created: number;
 };
+export type LevelStat = { plays: number; wins: number; quits: number; ms: number };
 export type Daily = { day: string; levels: number; stars: number; tickle: boolean; claimed: boolean };
 export const today = () => new Date().toLocaleDateString('sv-SE');
 export const dailyOf = (k: Kid): Daily => (k.daily?.day === today() ? k.daily : { day: today(), levels: 0, stars: 0, tickle: false, claimed: false });
