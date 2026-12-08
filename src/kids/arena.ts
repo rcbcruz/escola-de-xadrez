@@ -3,7 +3,7 @@
 import { Chess, Move, Square } from 'chess.js';
 import type { MoveL } from './data';
 
-export type BotId = 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca' | MentorBotId;
+export type BotId = 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca' | 'treino' | MentorBotId;
 /** Robôs treinados em cada estilo de jogador (desafio final do Caminho do Mestre). */
 export type MentorBotId = 'judit' | 'kasparov' | 'mequinho' | 'magnus' | 'fischer';
 /** Desenho do adversário: robozinho, pirata, dragão ou o Lorde Bagunça. */
@@ -27,6 +27,8 @@ export type Bot = {
   taunts: Taunts;
   /** Artigo do nome ("a Brasa"); o padrão é "o". */
   art?: 'a' | 'o';
+  /** Nível do Torneio sem fim (só o robô `treino`). */
+  level?: number;
 };
 /** "o Bip", "a Brasa"; "O Bip"; "do Bip", "da Brasa". */
 export const o = (b: Bot) => `${b.art ?? 'o'} ${b.name}`;
@@ -60,6 +62,33 @@ export const BOTS: Bot[] = [
 /** Nomes antigos dos robôs (antes dos chefões), para o progresso não se perder. */
 export const OLD_IDS: Record<string, BotId> = { zuca: 'ferrugem', tico: 'dragao', mega: 'bagunca' };
 export const botById = (id: string) => BOTS.find(b => b.id === id)!;
+
+// ---------- Torneio sem fim ----------
+// Um robô que acompanha a criança: ganhou, o próximo fica um nível mais forte; perdeu, um nível mais fraco.
+// Nível 1 erra muito; perto do 10 joga como o Capitão Ferrugem; perto do 18, como o Dragão; do 20 em diante, como o Lorde Bagunça.
+export const TRAIN_MAX = 30;
+/** Nível do primeiro robô do torneio. */
+export const TRAIN_START = 3;
+export const trainCfg = (level: number) => {
+  const L = Math.max(1, Math.min(TRAIN_MAX, level));
+  return { depth: L >= 18 ? 3 : 2, noise: Math.max(30, 272 - 12 * L), blunder: Math.max(0.03, 0.37 - 0.02 * L) };
+};
+const TRAIN_NAMES = ['Parafuso', 'Engrenagem', 'Pistão', 'Antena', 'Mola', 'Chip', 'Turbina', 'Ímã', 'Faroleta', 'Biscoito de Lata'];
+const TRAIN_COLORS = ['#5cb86a', '#4fa8f0', '#ff9a3d', '#b07cff', '#ff6b8a', '#2fa58f', '#e0a400', '#6b7fd7', '#d9783b', '#8e6fd1'];
+/** O adversário do nível `level` (cada nível tem nome e cor). */
+export function trainBot(level: number): Bot {
+  const L = Math.max(1, Math.min(TRAIN_MAX, level)); const i = (L - 1) % TRAIN_NAMES.length;
+  const name = `Robô ${TRAIN_NAMES[i]}`;
+  return {
+    id: 'treino', name, short: TRAIN_NAMES[i], rating: 200 + L * 25, color: TRAIN_COLORS[i], look: 'robo', boss: 0, coach: L < 8, level: L,
+    style: `Nível ${L}. Eu fico do seu tamanho: se você ganhar, vem um robô mais forte!`, lesson: 'Jogue com calma e use tudo o que aprendeu.',
+    tip: 'antes de cada jogada, veja se alguma peça sua está atacada e se dá para capturar uma peça solta.',
+    taunts: { start: `Nível ${L}! Vamos ver quem ganha!`, capture: 'Peguei uma peça!', lost: 'Ai, minha peça!', check: 'Xeque em mim?!', win: 'Ganhei! Na próxima o robô fica mais fácil.', defeated: 'Você venceu! O próximo robô vai ser mais forte!' },
+  };
+}
+/** Nível depois da partida: vitória sobe 1 (2 com 3 estrelas), derrota desce 1, empate fica. */
+export const nextTrainLevel = (level: number, r: 'win' | 'loss' | 'draw', stars: number) =>
+  Math.max(1, Math.min(TRAIN_MAX, level + (r === 'win' ? (stars >= 3 ? 2 : 1) : r === 'loss' ? -1 : 0)));
 
 /** Pontos de cada peça, como se ensina às crianças. */
 export const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -148,7 +177,7 @@ const pickRandom = <T,>(xs: T[], rnd: () => number) => xs[Math.floor(rnd() * xs.
 const mateIn1 = (c: Chess) => c.moves({ verbose: true }).find(m => { c.move(m); const ok = c.isCheckmate(); c.undo(); return ok; }) ?? null;
 
 /** Lance do robô. `rnd` pode ser trocado nos testes. */
-export function botMove(fen: string, id: BotId, rnd: () => number = Math.random): Move | null {
+export function botMove(fen: string, id: BotId, rnd: () => number = Math.random, level = 1): Move | null {
   const c = new Chess(fen);
   const ms = c.moves({ verbose: true });
   if (!ms.length) return null;
@@ -166,7 +195,7 @@ export function botMove(fen: string, id: BotId, rnd: () => number = Math.random)
     return checks.length && rnd() < 0.3 ? pickRandom(checks, rnd) : pickRandom(ms, rnd);
   }
   const cfg = { ferrugem: { depth: 2, noise: 140, blunder: 0.15 }, dragao: { depth: 2, noise: 60, blunder: 0.08 }, bagunca: { depth: 3, noise: 30, blunder: 0.04 },
-    judit: { depth: 2, noise: 110, blunder: 0.14 }, magnus: { depth: 2, noise: 70, blunder: 0.10 }, mequinho: { depth: 2, noise: 90, blunder: 0.12 }, kasparov: { depth: 2, noise: 90, blunder: 0.12 }, fischer: { depth: 2, noise: 80, blunder: 0.11 } }[id];
+    treino: trainCfg(level), judit: { depth: 2, noise: 110, blunder: 0.14 }, magnus: { depth: 2, noise: 70, blunder: 0.10 }, mequinho: { depth: 2, noise: 90, blunder: 0.12 }, kasparov: { depth: 2, noise: 90, blunder: 0.12 }, fischer: { depth: 2, noise: 80, blunder: 0.11 } }[id];
   const mate = mateIn1(c); if (mate) return mate;
   if (rnd() < cfg.blunder) return pickRandom(ms, rnd);
   const style = STYLE[id as MentorBotId];

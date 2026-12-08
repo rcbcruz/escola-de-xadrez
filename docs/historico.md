@@ -58,6 +58,7 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 - **Desafio do dia (#48, 08/12):** 3 problemas novos por dia (capturar, salvar, mate), gerados e conferidos pelo app, com a semana em bolinhas e sem punição por faltar.
 - **Jogar em casa (#50, 08/12):** duas pessoas no mesmo celular, da Guerra dos Peões à partida completa, com ajuda da Faísca para quem está aprendendo e revanche.
 - **Escola de Táticas (#52, 08/12):** Garfo, Cravada e Ataque duplo, 3 fases cada, com jogadas calculadas e conferidas.
+- **Torneio sem fim (#56, 08/12):** robô que acompanha o nível da criança (1 a 30), no fim da Liga.
 
 ## Pendente (está nas Issues)
 

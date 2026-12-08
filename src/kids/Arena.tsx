@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Board from '../components/Board';
-import { afterBotMove, afterKidMove, bestMove, Bot, botMove, BotId, BOTS, Comment, de, O, o, pieceName, points, PREP, VALUE } from './arena';
+import { afterBotMove, afterKidMove, bestMove, Bot, botMove, BotId, BOTS, Comment, de, O, o, pieceName, points, PREP, TRAIN_START, trainBot, VALUE } from './arena';
 import { Faisca } from './Faisca';
 import { KidChess } from './Levels';
 import type { Kid } from './profiles';
@@ -44,7 +44,7 @@ export function PieceValues() {
 const won = (kid: Kid, id: BotId) => (kid.arena?.[id]?.wins ?? 0) > 0;
 
 /** Lista da Liga: começa com robozinhos e sobe até os chefões. Chefão vencido aparece como amigo. */
-export function ArenaList({ kid, onPlay, onPrep }: { kid: Kid; onPlay: (id: BotId) => void; onPrep: (id: BotId) => void }) {
+export function ArenaList({ kid, onPlay, onPrep, onTrain }: { kid: Kid; onPlay: (id: BotId) => void; onPrep: (id: BotId) => void; onTrain?: () => void }) {
   const final = BOTS[BOTS.length - 1];
   return (
     <View style={{ gap: 12 }}>
@@ -94,6 +94,7 @@ export function ArenaList({ kid, onPlay, onPrep }: { kid: Kid; onPlay: (id: BotI
           </View>
         );
       })}
+      {onTrain ? <TrainCard kid={kid} onPlay={onTrain} /> : null}
       <PieceValues />
     </View>
   );
@@ -154,6 +155,28 @@ export function BossIntro({ bot, onAccept, onLeave, onSay, onPrep }: { bot: Bot;
   );
 }
 
+/** Torneio sem fim: o robô que acompanha o nível da criança. */
+export function TrainCard({ kid, onPlay }: { kid: Kid; onPlay: () => void }) {
+  const t = kid.train ?? { level: TRAIN_START, games: 0, wins: 0, best: TRAIN_START };
+  const bot = trainBot(t.level);
+  return (
+    <Pressable accessibilityLabel={`Torneio sem fim, nível ${t.level}`} onPress={() => { sfx('pop'); onPlay(); }}
+      style={({ pressed }) => ({ borderRadius: 22, backgroundColor: K.ink, paddingBottom: pressed ? 1 : 6, marginTop: pressed ? 5 : 0 })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff7d6', borderRadius: 20, borderWidth: 4, borderColor: '#ffc93c', padding: 10 }}>
+        <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: bot.color + '33', alignItems: 'center', justifyContent: 'center' }}><RobotArt color={bot.color} size={74} mood="feliz" /></View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>Torneio sem fim</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 20, color: K.ink }}>Sempre tem um robô do seu tamanho. Ganhou, vem um mais forte!</Text>
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 2 }}>
+            <View style={{ backgroundColor: K.yellow, borderRadius: 12, borderWidth: 2.5, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ fontFamily: KF.title, fontSize: 14, color: K.ink }}>Nível {t.level}</Text></View>
+            {t.games ? <View style={{ backgroundColor: '#ffffff', borderRadius: 12, borderWidth: 2.5, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>Recorde: {t.best}</Text></View> : null}
+          </View>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
 /** Uma partida contra um robô. A criança joga com as brancas. */
 export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, avatar, exitLabel = 'Voltar para a Liga' }: { bot: Bot; kid: Kid; px: number; onWin: (stars: number, note?: string) => void; onEnd: (r: 'win' | 'loss' | 'draw', stars: number) => void; onExit: () => void; onSay: (t: string) => void; onPrep?: () => void;
   /** Desenho no lugar do robô (o mentor, no duelo do Caminho do Mestre). */ avatar?: (mood: RobotMood, size: number) => React.ReactNode; exitLabel?: string }) {
@@ -195,7 +218,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
     setTimeout(() => {
       if (!alive.current) return;
       const c = new Chess(posFen);
-      const m = botMove(posFen, bot.id); if (!m) return;
+      const m = botMove(posFen, bot.id, Math.random, bot.level ?? 1); if (!m) return;
       const mv = c.move(m);
       sfx(mv.captured ? 'capture' : 'move');
       setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setArrow(null);
