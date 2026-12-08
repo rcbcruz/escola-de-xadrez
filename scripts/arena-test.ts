@@ -1,7 +1,7 @@
 // Confere a Arena dos Robôs: cada robô ganha do anterior na maioria das partidas, e o treinador
 // percebe peça sem proteção, xeque-mate perdido e captura boa.  npx tsx scripts/arena-test.ts
 import { Chess } from 'chess.js';
-import { afterKidMove, botById, botMove, BotId, BOTS, freeCapture, points, PREP } from '../src/kids/arena';
+import { afterKidMove, botById, botMove, BotId, BOTS, freeCapture, nextTrainLevel, points, PREP, TRAIN_MAX, trainBot, trainCfg } from '../src/kids/arena';
 import { MENTORS } from '../src/kids/mentors';
 
 let seed = 7;
@@ -96,5 +96,10 @@ for (const m of MENTORS) for (const st of m.path) if (st.kind === 'move') st.lev
   console.log(`caminho ${st.id}.${i}: ${ok.length}/${all.length} (${ok.join(' ')})`);
   check(ok.length > 0 && ok.length < all.length && ok.length === q.accept.length, `caminho ${st.id}.${i} com problema`);
 });
+// Torneio sem fim: cada nível é mais forte (menos erros e menos sorteio), o robô joga lances legais e o nível sobe e desce.
+for (let L = 2; L <= TRAIN_MAX; L++) { const a = trainCfg(L - 1), b = trainCfg(L); check(b.blunder <= a.blunder && b.noise <= a.noise && b.depth >= a.depth, `nível ${L} não é mais forte que o ${L - 1}`); }
+for (const L of [1, 15, TRAIN_MAX]) { const c = new Chess(); const t0 = Date.now(); const m = botMove(c.fen(), 'treino', rnd, L); check(!!m && c.moves().includes(m!.san), `robô do nível ${L} sem lance legal`); check(Date.now() - t0 < 4000, `robô do nível ${L} demorou`); check(trainBot(L).level === L, 'nível do robô'); }
+check(nextTrainLevel(5, 'win', 3) === 7 && nextTrainLevel(5, 'win', 1) === 6 && nextTrainLevel(1, 'loss', 0) === 1 && nextTrainLevel(TRAIN_MAX, 'win', 3) === TRAIN_MAX, 'sobe e desce do torneio');
+console.log('ok torneio sem fim');
 console.log(fails ? `${fails} problema(s)` : 'tudo certo');
 process.exit(fails ? 1 : 0);
