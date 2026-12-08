@@ -2,7 +2,8 @@
 import React, { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { AVATARS, BELTS, MAX_STARS, TIPS_FOR_PARENTS, WORLDS } from '../kids/data';
-import { currentBelt, nextLevel, syncBelts, today, totalStars, useKids, weekMinutes, worldDone } from '../kids/profiles';
+import { mentorById, STAGES, stageOf } from '../kids/mentors';
+import { nextLevel, syncBelts, today, totalStars, useKids, weekMinutes, worldDone } from '../kids/profiles';
 import { XLogo } from '../kids/Logo';
 import { KIDS_ONLY } from '../kidsOnly';
 import { BOTS } from '../kids/arena';
@@ -34,9 +35,8 @@ export default function ParentsScreen() {
         const a = AVATARS.find(x => x.kind === k.avatar)!;
         const done = WORLDS.filter(w => worldDone(k, w.id));
         const cur = WORLDS.find(w => !worldDone(k, w.id));
-        const belts = syncBelts(k); // faixas pelos mundos terminados, mesmo antes de a criança abrir o jogo de novo
-        const nl = nextLevel(k); const belt = currentBelt({ ...k, belts });
-        const nextBelt = BELTS.find(b => !belts.some(x => x.name === b.name));
+        const belts = syncBelts(k); // mundos terminados (registro das antigas faixas), mesmo antes de a criança abrir o jogo de novo
+        const nl = nextLevel(k); const st = stageOf(belts.length); const m = mentorById(k.mentor);
         const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); const key = d.toLocaleDateString('sv-SE'); return { key, m: k.minutes[key] ?? 0, l: d.toLocaleDateString('pt-BR', { weekday: 'narrow' }) }; });
         const maxM = Math.max(20, ...days.map(d => d.m));
         return (
@@ -46,7 +46,7 @@ export default function ParentsScreen() {
                 <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={k.avatar} size={44} /></View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <T v="strong">{totalStars(k)} de {MAX_STARS} estrelas</T>
-                  <T v="small" muted>{belt ? belt.name : 'Ainda sem faixa'}{nextBelt ? `; próxima: ${nextBelt.name.toLowerCase()}` : '; todas as faixas!'}</T>
+                  <T v="small" muted>{STAGES[st].name}{m ? ` no estilo ${m.name}` : ''} · {belts.length} de {BELTS.length} mundos</T>
                 </View>
               </Row>
               <Progress value={totalStars(k) / MAX_STARS} />

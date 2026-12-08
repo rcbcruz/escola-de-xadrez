@@ -68,7 +68,7 @@ export default function ProfileScreen() {
 
       <Section title="Perfis e dados">
         <Card style={{ gap: 10 }}>
-          <T v="small" muted>Os perfis das crianças (nomes, estrelas e faixas) ficam na Área dos pais, onde dá para renomear ou apagar.</T>
+          <T v="small" muted>Os perfis das crianças (nomes, estrelas e progresso) ficam na Área dos pais, onde dá para renomear ou apagar.</T>
           <Row gap={8} style={{ flexWrap: 'wrap' }}>
             {nav.switchProfile ? <Btn small kind="secondary" title="Trocar de perfil" onPress={nav.switchProfile} /> : null}
             <Btn small kind="secondary" title="Área dos pais" onPress={() => nav.push({ name: 'parents' })} />

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { BELTS, Level, MAX_STARS, World, WORLDS } from './data';
 import { CollectGame, EscapeGame, FriendlyGame, MateGame, MoveGame, QuizGame, RaceGame } from './Levels';
-import { currentBelt, Kid, today, totalStars, unlocked, useKids, worldDone, worldStars, syncBelts, dailyOf, MISSIONS } from './profiles';
+import { Kid, today, totalStars, unlocked, useKids, worldDone, worldStars, syncBelts, dailyOf, MISSIONS } from './profiles';
 import { setCalm, useCalm } from './motion';
 import { setSfx, sfx } from './sfx';
 import type { Mood } from './Character';
@@ -20,15 +20,15 @@ import { onKid } from './events';
 import { ArenaGame, ArenaList } from './Arena';
 import { botById, BotId, BOTS, o, OLD_IDS, PREP } from './arena';
 import { Mentor as MentorAnim, MentorArt } from './Mentor';
-import { EvolveCard, kidStage, soft, LegendCard, MentorCard, MentorHome, MentorPick, PathList } from './MentorScreens';
-import { MENTORS, mentorBot, mentorById, migrateMentor, stageOf } from './mentors';
+import { EvolveCard, kidStage, soft, LegendCard, MasterTrack, MentorCard, MentorHome, MentorPick, PathList } from './MentorScreens';
+import { MENTORS, mentorBot, mentorById, migrateMentor, stageName, stageOf } from './mentors';
 import { Robot, RobotArt } from './Robot';
 import { Victory } from './Result';
 import { Faisca } from './Faisca';
-import { BeltIcon, Bubble, Coin, K, KBtn, KCard, KF, KidPiece, speak, Star, Lock, DialogBar, stopSpeak } from './ui';
+import { Bubble, Coin, K, KBtn, KCard, KF, KidPiece, speak, Star, Lock, DialogBar, stopSpeak } from './ui';
 
 type View_ = { k: 'map' } | { k: 'story' } | { k: 'colecao' } | { k: 'loja' } | { k: 'party' } | { k: 'league' } | { k: 'leagueGame'; bot: BotId; run: number } | { k: 'leagueWin'; bot: BotId; stars: number; note?: string; first: boolean } | { k: 'leaguePrep'; bot: BotId; run: number } | { k: 'leaguePrepDone'; bot: BotId; stars: number; note?: string } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string; prev: number; now: number; note?: string; evolve?: number }
-  | { k: 'album' } | { k: 'cert'; belt: string } | { k: 'rest' }
+  | { k: 'album' } | { k: 'rest' }
   | { k: 'mentorPick' } | { k: 'mentor' } | { k: 'path' } | { k: 'pathStep'; i: number; run: number } | { k: 'pathDone'; i: number; stars: number; note?: string } | { k: 'duel'; run: number } | { k: 'duelWin'; stars: number; note?: string; first: boolean };
 
 const REST_AFTER = 20; // minutos
@@ -217,7 +217,6 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   if (!kid) return null;
   const say = (t: string) => { if (kid.voice) speak(t); };
   const world = (id: string) => WORLDS.find(w => w.id === id)!;
-  const belt = currentBelt(kid);
   const mentor = mentorById(kid.mentor);
 
   const finish = (w: World, l: Level, stars: number, note?: string) => {
@@ -244,15 +243,16 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   const top = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 }}>
       {v.k !== 'map' ? (
-        <Pressable accessibilityLabel="Voltar" onPress={() => { sfx('pop'); stopSpeak(); setV(v.k === 'level' ? { k: 'world', w: v.w, step: 99 } : v.k === 'cert' ? { k: 'album' } : v.k === 'pathStep' || v.k === 'pathDone' || v.k === 'duel' || v.k === 'duelWin' ? { k: 'path' } : v.k === 'path' ? { k: 'mentor' } : v.k === 'leagueGame' || v.k === 'leagueWin' || v.k === 'leaguePrep' || v.k === 'leaguePrepDone' ? { k: 'league' } : { k: 'map' }); }} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: K.card, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityLabel="Voltar" onPress={() => { sfx('pop'); stopSpeak(); setV(v.k === 'level' ? { k: 'world', w: v.w, step: 99 } : v.k === 'pathStep' || v.k === 'pathDone' || v.k === 'duel' || v.k === 'duelWin' ? { k: 'path' } : v.k === 'path' ? { k: 'mentor' } : v.k === 'leagueGame' || v.k === 'leagueWin' || v.k === 'leaguePrep' || v.k === 'leaguePrepDone' ? { k: 'league' } : { k: 'map' }); }} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: K.card, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}>
           <Svg width={14} height={22} viewBox="0 0 12 20"><Path d="M10 2L2 10l8 8" stroke={K.ink} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
         </Pressable>
       ) : (
         <View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: K.yellow, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={kid.avatar} size={40} tickle /></View>
       )}
       <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }} numberOfLines={1}>{v.k === 'map' ? `Oi, ${kid.name}!` : v.k === 'colecao' ? 'Coleção' : v.k === 'loja' ? 'Loja' : v.k === 'album' ? 'Meu álbum' : v.k === 'cert' ? 'Certificado' : v.k === 'mentorPick' ? 'Escolha seu estilo' : v.k === 'mentor' ? 'Meu estilo' : v.k === 'path' ? 'Caminho do Mestre' : ''}</Text>
-        {v.k === 'map' && belt ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{belt.name}</Text> : null}
+        <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }} numberOfLines={1}>{v.k === 'map' ? kid.name : v.k === 'colecao' ? 'Coleção' : v.k === 'loja' ? 'Loja' : v.k === 'album' ? 'Meu álbum' : v.k === 'mentorPick' ? 'Escolha seu estilo' : v.k === 'mentor' ? 'Meu estilo' : v.k === 'path' ? 'Caminho do Mestre' : ''}</Text>
+        {/* Topo apertado (estrelas, moedas e Sair): só o nome e o nível no caminho até Mestre. */}
+        {v.k === 'map' ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }} numberOfLines={1}>{mentor ? stageName(mentor, kidStage(kid)) : `${kid.belts.length}/${BELTS.length} mundos`}</Text> : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 11, paddingVertical: 6 }}>
         <Star size={20} /><Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }}>{totalStars(kid)}</Text>
@@ -452,10 +452,10 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         {v.stars ? <Pop delay={2200}><KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, backgroundColor: '#fffbea' }}><Coin size={30} /><Text style={{ flex: 1, fontFamily: KF.title, fontSize: 17, color: K.ink }}>+{v.stars * COINS.star} {v.stars * COINS.star === 1 ? 'moeda' : 'moedas'} para a Loja</Text></KCard></Pop> : null}
         {bt ? (
           <Pop delay={2400}><View style={{ backgroundColor: K.card, borderRadius: 24, padding: 18, alignItems: 'center', gap: 10, borderWidth: 3, borderColor: K.yellow }}>
-            <BeltIcon color={bt.color} tip={bt.tip} size={90} />
-            <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, textAlign: 'center' }}>Você ganhou a {bt.name.toLowerCase()}!</Text>
-            <Text style={{ fontFamily: KF.semi, fontSize: 17, color: K.ink, textAlign: 'center' }}>Agora você é: {bt.title}</Text>
-            <KBtn kind="green" title="Ver meu certificado" onPress={() => setV({ k: 'cert', belt: bt.name })} />
+            <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, textAlign: 'center' }}>Mundo completo!</Text>
+            <View style={{ width: 90, height: 90, borderRadius: 45, backgroundColor: w.color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={w.hero} size={74} mood="vitoria" /></View>
+            <Text style={{ fontFamily: KF.semi, fontSize: 17, color: K.ink, textAlign: 'center' }}>Nova figurinha: {w.sticker}!</Text>
+            <MasterTrack kid={kid} />
           </View></Pop>
         ) : !next ? (
           <Pop delay={2400}><View style={{ backgroundColor: K.card, borderRadius: 24, padding: 16, alignItems: 'center', gap: 8 }}>
@@ -556,38 +556,6 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, marginTop: 6 }}>Lendas do xadrez</Text>
         <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>Os grandes jogadores dos estilos, e quem joga parecido.</Text>
         {[...MENTORS].sort((a, b) => (a.id === kid.mentor ? -1 : b.id === kid.mentor ? 1 : 0)).flatMap(m => m.legends.map(l => <LegendCard key={l.name} l={l} color={m.color} />))}
-        <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, marginTop: 6 }}>Minhas faixas</Text>
-        {BELTS.map(b => {
-          const got = kid.belts.find(x => x.name === b.name);
-          return (
-            <Pressable key={b.name} disabled={!got} onPress={() => setV({ k: 'cert', belt: b.name })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: got ? K.card : '#eef3f8', borderRadius: 18, borderWidth: 3, borderColor: got ? K.ink : '#9fb0c4', padding: 12 }}>
-              <BeltIcon color={got ? b.color : '#c9d6e3'} tip={got ? b.tip : undefined} size={50} />
-              <View style={{ flex: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 18, color: got ? K.ink : K.mute }}>{b.name}</Text><Text style={{ fontFamily: KF.med, fontSize: 14, color: K.mute }}>{b.title}{got ? ' · toque para ver o certificado' : ''}</Text></View>
-              {got ? null : <Lock size={18} color="#9fb0c4" />}
-            </Pressable>
-          );
-        })}
-      </View>
-    );
-  } else if (v.k === 'cert') {
-    const b = BELTS.find(x => x.name === v.belt)!; const got = kid.belts.find(x => x.name === v.belt);
-    const date = new Date(got?.at ?? Date.now()).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
-    body = (
-      <View style={{ gap: 16 }}>
-        <View style={{ backgroundColor: '#fffdf6', borderRadius: 20, padding: 10, borderWidth: 4, borderColor: K.yellow }}>
-          <View style={{ borderWidth: 2, borderColor: K.yellowEdge, borderRadius: 14, padding: 22, alignItems: 'center', gap: 12 }}>
-            <XLogo height={40} animate={false} />
-            <Text style={{ fontFamily: KF.title, fontSize: 34, color: K.ink }}>Certificado</Text>
-            <Text style={{ fontFamily: KF.med, fontSize: 17, color: K.mute }}>Este certificado é de</Text>
-            <Text style={{ fontFamily: KF.title, fontSize: 32, color: K.ink, textAlign: 'center' }}>{kid.name}</Text>
-            <BeltIcon color={b.color} tip={b.tip} size={110} />
-            <Text style={{ fontFamily: KF.semi, fontSize: 19, color: K.ink, textAlign: 'center' }}>que conquistou a {b.name.toLowerCase()} no xadrez</Text>
-            <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.uva, textAlign: 'center' }}>{b.title}</Text>
-            <Text style={{ fontFamily: KF.med, fontSize: 15, color: K.mute }}>em {date}</Text>
-            <View style={{ flexDirection: 'row', gap: 4, marginTop: 6 }}>{(['p', 'r', 'b', 'n', 'q', 'k'] as const).map(k => <KidPiece key={k} kind={k} size={36} />)}</View>
-          </View>
-        </View>
-        {Platform.OS === 'web' ? <KBtn title="Imprimir ou salvar" onPress={() => window.print()} /> : null}
       </View>
     );
   } else if (v.k === 'rest') {
