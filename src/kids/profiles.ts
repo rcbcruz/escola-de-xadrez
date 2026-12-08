@@ -9,7 +9,7 @@ export type Kid = {
   /** Missões do dia: o que já fez hoje e se o baú foi aberto. */ daily?: Daily;
   /** Treinos antes dos chefões: melhores estrelas de cada um. */ prep?: Record<string, number>;
   /** Mentor escolhido e estrelas de cada passo do Caminho do Mestre (por id do passo). */ mentor?: string; path?: Record<string, number>;
-  /** Já trocou de mestre (aí o nível conta só pelos passos do caminho) e mestres cujo prêmio a criança já ganhou (fica com ela mesmo trocando). */ switched?: boolean; masters?: string[];
+  /** Já trocou de mestre ou escolheu o primeiro depois da partida completa (aí o nível conta só pelos passos do caminho, começando em Iniciante) e mestres cujo prêmio a criança já ganhou (fica com ela mesmo trocando). */ switched?: boolean; masters?: string[];
   /** Liga dos Robôs: vitórias, partidas e melhores estrelas contra cada robô. */ arena?: Partial<Record<string, { wins: number; games: number; stars: number }>>;
   stars: Record<string, number>; seen: string[]; minutes: Record<string, number>; belts: { name: string; at: number }[]; created: number;
 };

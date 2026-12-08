@@ -9,9 +9,10 @@ import { BurstCtx, PieceFxCtx, PieceSkinCtx } from '../components/PieceSkin';
 import { skinById, useBoardSkin, useSkinSet } from './skins';
 import { CaptureFx, captureSkin, MoveFx } from './SkinMoves';
 import { BattleL, Collect, Escape, Mate, MoveL, PIECE_INFO, Quiz, RaceL } from './data';
-import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, bestStep, BMove, Board as KB, danger, heroMoves, Kind, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner, VALUE } from './engine';
+import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, bestStep, BMove, riskyMove, warnAfter, Board as KB, danger, heroMoves, Kind, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner, VALUE } from './engine';
 import { jingle, sfx } from './sfx';
 import { TryAgain } from './Result';
+import { Faisca } from './Faisca';
 import { OOPS } from './talk';
 import { Cell, K, KBtn, KF, KidBoard, KidPiece, Star } from './ui';
 
@@ -249,6 +250,7 @@ export function RaceGame({ level, px, onDone }: { level: RaceL; px: number; onDo
 /** "uma torre", "o cavalo"... para as falas das mini-partidas. */
 const umA = (k: Kind) => (k === 'r' || k === 'q' ? 'uma ' : 'um ') + PIECE_INFO[k].name.toLowerCase();
 const suaA = (k: Kind) => (k === 'r' || k === 'q' ? 'sua ' : 'seu ') + PIECE_INFO[k].name.toLowerCase();
+const oPreto = (k: Kind) => (k === 'r' || k === 'q' ? `a ${PIECE_INFO[k].name.toLowerCase()} preta` : `o ${PIECE_INFO[k].name.toLowerCase()} preto`);
 
 /** Mini-partida somando peças: as peças que a criança já conhece, dos dois lados (regras em `battle*`, engine.ts). */
 export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; onDone: Done }) {
@@ -260,10 +262,14 @@ export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; 
   const [end, setEnd] = useState<'w' | 'b' | 'd' | null>(null);
   const [oops, setOops] = useState(false);
   const [last, setLast] = useState<{ from: string; to: string; n: number } | null>(null);
-  const again = () => { setG(start()); setLast(null); setEnd(null); setOops(false); setSel(null); setTries(t => t + 1); setMsg({ t: 'Você começa. Boa sorte!' }); };
+  // Aviso da Faísca: a jogada deixou peça para ser capturada; o robô espera a criança decidir.
+  const [ask, setAsk] = useState<{ prev: Battle; prevLast: typeof last; text: string } | null>(null);
+  const again = () => { setG(start()); setLast(null); setEnd(null); setOops(false); setSel(null); setAsk(null); setTries(t => t + 1); setMsg({ t: 'Você começa. Boa sorte!' }); };
   const legal = useMemo(() => (g.turn === 'w' ? battleMoves(g, 'w') : []), [g]);
   const mine = sel ? legal.filter(m => m.from === sel) : [];
+  const risky = mine.filter(m => riskyMove(g, m)).map(m => m.to);
   useEffect(() => {
+    if (ask) return;
     const w = battleWinner(g, level.limit);
     if (w) {
       setEnd(w); setSel(null);
@@ -282,22 +288,32 @@ export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; 
       }, 700);
       return () => clearTimeout(id);
     }
-  }, [g]);
+  }, [g, ask]);
   const play = (m: BMove) => {
+    const w = warnAfter(g, m);
+    if (w) setAsk({ prev: g, prevLast: last, text: `Cuidado! ${oPreto(w.by)[0].toUpperCase()}${oPreto(w.by).slice(1)} pode capturar ${suaA(w.kind)} (${VALUE[w.kind]} ${VALUE[w.kind] === 1 ? 'ponto' : 'pontos'}). Quer voltar a jogada?` });
     sfx(m.cap ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 })); setSel(null);
     setMsg(m.cap ? { t: `Capturou ${umA(m.cap)}: +${VALUE[m.cap]} ${VALUE[m.cap] === 1 ? 'ponto' : 'pontos'}!`, tone: 'ok' } : null);
     setG(battlePlay(g, m));
   };
+  const undo = () => { if (!ask) return; sfx('pop'); setG(ask.prev); setLast(ask.prevLast); setAsk(null); setMsg({ t: 'Jogada voltou. Procure uma casa com bolinha amarela!' }); };
+  const goOn = () => { setAsk(null); };
   const drop = (from: string, to: string) => {
-    if (end || g.turn !== 'w') return;
+    if (end || ask || g.turn !== 'w') return;
     const m = legal.find(x => x.from === from && x.to === to);
     if (m) play(m); else { setSel(from); setMsg({ t: 'Essa peça não anda assim. Veja as bolinhas.', tone: 'bad' }); }
   };
   const tap = (a: string) => {
-    if (end || g.turn !== 'w') return;
+    if (end || ask || g.turn !== 'w') return;
     const m = mine.find(x => x.to === a);
     if (m) { play(m); return; }
-    if (g.w.some(p => p.at === a)) { setSel(a); if (!legal.some(x => x.from === a)) setMsg({ t: 'Essa peça está presa. Tente outra!', tone: 'bad' }); return; }
+    if (g.w.some(p => p.at === a)) {
+      setSel(a);
+      const ms = legal.filter(x => x.from === a);
+      if (!ms.length) setMsg({ t: 'Essa peça está presa. Tente outra!', tone: 'bad' });
+      else if (ms.some(x => riskyMove(g, x))) setMsg({ t: 'Bolinha vermelha: lá a sua peça pode ser capturada. Prefira a amarela!' });
+      return;
+    }
     setSel(null);
   };
   const cells: Record<string, Cell> = {};
@@ -318,8 +334,20 @@ export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; 
         <Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.ink, textAlign: 'center', backgroundColor: K.card, borderRadius: 12, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 3 }}>{`Jogada\n${turnNo} de ${level.limit}`}</Text>
         <Score who="Uvinhas" n={g.pts.b} c="b" />
       </View>
-      <KidBoard n={level.size} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} sel={sel} onTap={tap} onDrop={drop} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} moods={end === 'w' ? { w: 'vitoria', b: 'triste' } : end === 'b' ? { w: 'triste', b: 'vitoria' } : undefined} />
-      <Line text={msg?.t ?? (g.turn === 'b' ? 'Os Uvinhas estão pensando…' : 'Sua vez!')} tone={msg?.tone} who={(level.w.find(p => p.kind === 'q') ?? level.w.find(p => p.kind === 'n') ?? level.w.find(p => p.kind === 'b') ?? level.w.find(p => p.kind === 'r') ?? level.w[0]).kind} />
+      <KidBoard n={level.size} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} risky={risky} sel={sel} onTap={tap} onDrop={drop} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} moods={end === 'w' ? { w: 'vitoria', b: 'triste' } : end === 'b' ? { w: 'triste', b: 'vitoria' } : undefined} />
+      {ask ? (
+        <View style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff1ef', borderRadius: 18, borderWidth: 3, borderColor: K.ink, padding: 10 }}>
+            <Faisca size={44} />
+            <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink }}>{ask.text}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <KBtn small title="Voltar jogada" onPress={undo} style={{ flex: 1 }} />
+            <KBtn small kind="white" title="Seguir assim" onPress={goOn} style={{ flex: 1 }} />
+          </View>
+        </View>
+      ) : null}
+      {ask ? null : <Line text={msg?.t ?? (g.turn === 'b' ? 'Os Uvinhas estão pensando…' : 'Sua vez!')} tone={msg?.tone} who={(level.w.find(p => p.kind === 'q') ?? level.w.find(p => p.kind === 'n') ?? level.w.find(p => p.kind === 'b') ?? level.w.find(p => p.kind === 'r') ?? level.w[0]).kind} />}
       {end === 'b' && !oops ? <KBtn title="Jogar de novo" onPress={again} /> : null}
       {oops ? <TryAgain who="p" title="Os Uvinhas ganharam desta vez." tip="não deixe peça onde um peão preto pode capturar, e avance o peão que tem caminho livre." onRetry={again} onLook={() => setOops(false)} /> : null}
     </View>

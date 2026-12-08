@@ -511,7 +511,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       </View>
     );
   } else if (v.k === 'mentorPick') {
-    body = <MentorPick kidName={kid.name} current={kid.mentor} say={say} onPick={id => { update(kid.id, k => switchMentor(k, id)); stopSpeak(); setV(kid.mentor ? { k: 'mentor' } : { k: 'map' }); }} />;
+    body = <MentorPick kidName={kid.name} current={kid.mentor} say={say} onPick={id => { update(kid.id, k => { const n = switchMentor(k, id); return !k.mentor && firstGameDone(k) ? { ...n, switched: true } : n; }); stopSpeak(); setV(kid.mentor ? { k: 'mentor' } : { k: 'map' }); }} />;
   } else if (v.k === 'mentor' && mentor) {
     body = <MentorHome kid={kid} say={say} onPath={() => setV({ k: 'path' })} onChange={() => setV({ k: 'mentorPick' })} />;
   } else if (v.k === 'path' && mentor) {
