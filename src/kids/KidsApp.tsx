@@ -572,7 +572,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
           <MentorArt id={mentor.id} size={56} stage={kidStage(kid)} mood="animado" />
           <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>{st.say}</Text>
         </KCard>
-        <MoveGame key={v.run} level={st.level} px={px} onDone={(stars, note) => {
+        <MoveGame key={v.run} level={st.level} px={px} face={mood => <MentorArt id={mentor.id} size={54} stage={kidStage(kid)} mood={mood} />} onDone={(stars, note) => {
           const before = kidStage(kid);
           const after = stars ? kidStage({ ...kid, path: { ...(kid.path ?? {}), [st.id]: Math.max(kid.path?.[st.id] ?? 0, stars) } }) : before;
           update(kid.id, k => { const d = dailyOf(k); return { ...k, path: { ...(k.path ?? {}), [st.id]: Math.max(k.path?.[st.id] ?? 0, stars) }, daily: { ...d, levels: d.levels + 1, stars: d.stars + stars } }; });

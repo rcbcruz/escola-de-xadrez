@@ -38,14 +38,14 @@ export function KidChess({ children }: { children: React.ReactNode }) {
 export const kidTheme = { ...DARK, boardLight: K.light, boardDark: K.dark, lastMove: 'rgba(255,200,60,0.55)', selected: 'rgba(79,179,255,0.5)', check: 'rgba(255,90,90,0.75)' };
 
 /** Mensagem do jogo dita por um personagem, que mostra no rosto o que aconteceu: fica triste no erro e comemora no acerto. */
-function Line({ text, tone, who = 'p' }: { text: string; tone?: 'ok' | 'bad' | null; who?: Kind }) {
+function Line({ text, tone, who = 'p', face }: { text: string; tone?: 'ok' | 'bad' | null; who?: Kind; /** Outro rosto no lugar da peça (o mestre, no Caminho do Mestre). */ face?: (mood: 'feliz' | 'animado' | 'pensando' | 'triste') => React.ReactNode }) {
   const prefs = usePrefs(); const tc = toneColors(prefs);
   // Com a voz ligada, cada mensagem nova é falada (para quem ainda não lê).
   useEffect(() => { if (prefs.voice && text) speak(text); }, [text]);
   const mood = tone === 'bad' ? 'triste' : tone === 'ok' ? 'animado' : /\?|pensando/.test(text) ? 'pensando' : 'feliz';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 62 }}>
-      {text ? <KidPiece kind={who} size={54} mood={mood} /> : null}
+      {text ? (face ? face(mood as 'feliz' | 'animado' | 'pensando' | 'triste') : <KidPiece kind={who} size={54} mood={mood} />) : null}
       {/* Sempre num cartão: texto solto ficava por cima dos morros do cenário. */}
       {text ? (
         <View style={{ flex: 1, backgroundColor: tone === 'ok' ? tc.okSoft : tone === 'bad' ? tc.badSoft : K.card, borderRadius: 18, borderBottomLeftRadius: 6, borderWidth: 3, borderColor: tone === 'ok' ? tc.ok : tone === 'bad' ? tc.bad : K.ink, paddingHorizontal: 12, paddingVertical: 8 }}>
@@ -451,7 +451,7 @@ export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDon
   );
 }
 
-export function MoveGame({ level, px, onDone }: { level: MoveL; px: number; onDone: Done }) {
+export function MoveGame({ level, px, onDone, face }: { level: MoveL; px: number; onDone: Done; face?: (mood: 'feliz' | 'animado' | 'pensando' | 'triste') => React.ReactNode }) {
   const [i, setI] = useState(0);
   const [fen, setFen] = useState(level.items[0].fen);
   const [mist, setMist] = useState(0);
@@ -460,6 +460,7 @@ export function MoveGame({ level, px, onDone }: { level: MoveL; px: number; onDo
   const [last, setLast] = useState<{ from: string; to: string } | null>(null);
   const [errs, setErrs] = useState(0);
   const q = level.items[i];
+  const side = q.fen.split(' ')[1] === 'b' ? 'b' : 'w';
   const right = useMemo(() => { const c = new Chess(q.fen); const m = (c.moves({ verbose: true }) as any[]).find(x => q.accept.includes(x.san)); return m ? { from: m.from as string, to: m.to as string } : null; }, [i]);
   useEffect(() => { setFen(q.fen); setLast(null); setMsg(null); setErrs(0); }, [i]);
   const onMove = (m: { from: string; to: string; promotion?: string }) => {
@@ -480,10 +481,10 @@ export function MoveGame({ level, px, onDone }: { level: MoveL; px: number; onDo
       <Dots n={level.items.length} i={i} />
       <KidChess>
         <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: '#5aa874' }}>
-          <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} arrows={errs >= 2 && right && !lock ? [{ ...right, color: 'rgba(47,174,108,0.9)' }] : []} />
+          <Board fx fen={fen} size={px} coords={false} flip={side === 'b'} last={last} movable={lock ? null : side} onMove={onMove} arrows={errs >= 2 && right && !lock ? [{ ...right, color: 'rgba(47,174,108,0.9)' }] : []} />
         </View>
       </KidChess>
-      <Line who="p" text={msg?.t ?? (errs >= 2 ? 'A Faísca mostrou o caminho: siga a seta!' : q.ask)} tone={msg?.tone} />
+      <Line who="p" face={face} text={msg?.t ?? (errs >= 2 ? (face ? 'Siga a seta: ela mostra o caminho!' : 'A Faísca mostrou o caminho: siga a seta!') : q.ask)} tone={msg?.tone} />
     </View>
   );
 }

@@ -332,7 +332,7 @@ export function PathList({ kid, onStep }: { kid: Kid; onStep: (i: number) => voi
     <View style={{ gap: 10 }}>
       <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: soft(m.color, 0.85) }}>
         <MentorArt id={m.id} size={70} stage={kidStage(kid)} mood="animado" />
-        <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>Cinco passos para jogar como {withArt(m)}. No fim, um desafio contra o {mentorBot(m).name}: vença, vire {title(m)} e ganhe o prêmio: {masterSkin(m.id)?.name}!</Text>
+        <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>{m.path.length - 1} aulas para jogar como {withArt(m)}, com partidas de verdade {m.art === 'a' ? 'dela' : 'dele'}. No fim, um desafio contra o {mentorBot(m).name}: vença, vire {title(m)} e ganhe o prêmio: {masterSkin(m.id)?.name}!</Text>
       </KCard>
       {m.path.map((st, i) => {
         const open = stepOpen(m, kid.path, i); const stars = kid.path?.[st.id] ?? 0; const duel = st.kind === 'duel';
