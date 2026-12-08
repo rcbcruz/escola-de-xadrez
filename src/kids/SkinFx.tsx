@@ -27,14 +27,15 @@ function useClock(on: boolean) {
 const phased = (offset: number) => Animated.modulo(Animated.add(clock, offset), 1);
 
 /** Desenho do conjunto em volta do personagem: enfeite da cabeça parado e as partes que se mexem. */
-export function SkinLayer({ skin, kind, color, size, gold, children }: { skin: Skin; kind: Kind; color: 'w' | 'b'; size: number; gold?: boolean; children: React.ReactNode }) {
+export function SkinLayer({ skin, kind, color, size, gold, top, nodeco, children }: { skin: Skin; kind: Kind; color: 'w' | 'b'; size: number; gold?: boolean;
+  /** Topo da cabeça do corpo próprio do conjunto (bodies.ts). */ top?: [number, number]; nodeco?: boolean; children: React.ReactNode }) {
   const calm = useCalm();
   const moving = !calm && (skin.anim !== 'none' || !!gold);
   useClock(moving);
   const [off] = useState(() => Math.random());
   const t = useMemo(() => phased(off), [off]);
   const u = size / 108; // 1 unidade do desenho em px
-  const [ax, ay] = TOP[kind];
+  const [ax, ay] = top ?? TOP[kind];
   const X = (x: number) => (x + 4) * u, Y = (y: number) => (y + 8) * u;
   const P = skin[color];
   const at = (x: number, y: number, w: number, h: number) => ({ position: 'absolute' as const, left: X(x) - w / 2, top: Y(y) - h / 2, width: w, height: h });
@@ -45,7 +46,7 @@ export function SkinLayer({ skin, kind, color, size, gold, children }: { skin: S
     : children;
 
   const parts: React.ReactNode[] = [];
-  if (skin.deco === 'antena') {
+  if (nodeco) { /* o corpo já tem o enfeite */ } else if (skin.deco === 'antena') {
     const g = 9 * u;
     parts.push(
       <Svg key="a" style={at(ax, ay - 13, 30 * u, 32 * u)} viewBox="-10 -11 20 22"><Path d="M0 11 V-3" stroke={INK} strokeWidth={3} strokeLinecap="round" /><Circle cx={0} cy={-5} r={4.5} fill={P.acc} stroke={INK} strokeWidth={2.4} /></Svg>,
@@ -67,13 +68,31 @@ export function SkinLayer({ skin, kind, color, size, gold, children }: { skin: S
         <Path d="M12 8 Q17 -2 14 -8 Q9 -1 5 6 Z" fill={P.acc} stroke={INK} strokeWidth={2.4} strokeLinejoin="round" />
       </Svg>,
     );
-    if (moving) [0, 0.5].forEach((d, i) => {
+  }
+  if (skin.anim === 'fumaca' && moving) {
+    [0, 0.5].forEach((d, i) => {
       const p = Animated.modulo(Animated.add(t, d), 1);
       parts.push(
         <Animated.View key={'f' + i} pointerEvents="none" style={[at(ax + 12 + i * 4, ay - 4, 16 * u, 16 * u), {
           opacity: p.interpolate({ inputRange: [0, 0.1, 0.6, 1], outputRange: [0, 0.95, 0.5, 0] }),
           transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, -30 * u] }) }, { translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, 8 * u] }) }, { scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.5] }) }] }]}>
           <Svg width="100%" height="100%" viewBox="-8 -8 16 16"><Circle r={6.5} fill={skin.fx} stroke={INK} strokeWidth={1.4} strokeOpacity={0.5} /></Svg>
+        </Animated.View>,
+      );
+    });
+  }
+  if ((skin.anim === 'neve' || skin.anim === 'brilha') && moving) {
+    // Neve caindo devagar; ou estrelinhas piscando em volta (espaço).
+    const snow = skin.anim === 'neve';
+    ([[18, 0, 0], [84, 18, 0.33], [60, -6, 0.66], [10, 50, 0.5]] as const).forEach(([x, y, d], i) => {
+      const p = Animated.modulo(Animated.add(t, d), 1);
+      parts.push(
+        <Animated.View key={'n' + i} pointerEvents="none" style={[at(x, y, 12 * u, 12 * u), snow
+          ? { opacity: p.interpolate({ inputRange: [0, 0.1, 0.8, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, 46 * u] }) }, { translateX: p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 5 * u, 0] }) }] }
+          : { opacity: p.interpolate({ inputRange: [0, 0.2, 0.4, 1], outputRange: [0, 1, 0, 0] }), transform: [{ scale: p.interpolate({ inputRange: [0, 0.2, 0.4, 1], outputRange: [0.3, 1.2, 0.3, 0.3] }) }] }]}>
+          <Svg width="100%" height="100%" viewBox="-6 -6 12 12">{snow
+            ? <Path d="M0 -5 V5 M-4.3 -2.5 L4.3 2.5 M-4.3 2.5 L4.3 -2.5" stroke="#7cc8ff" strokeWidth={1.8} strokeLinecap="round" />
+            : <Path d="M0 -6 Q0.8 -0.8 6 0 Q0.8 0.8 0 6 Q-0.8 0.8 -6 0 Q-0.8 -0.8 0 -6 Z" fill={skin.fx} stroke="#26324d" strokeWidth={0.8} />}</Svg>
         </Animated.View>,
       );
     });

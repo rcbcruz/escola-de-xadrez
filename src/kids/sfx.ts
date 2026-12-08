@@ -20,8 +20,18 @@ function tone(f: number, dur: number, at = 0, type: OscillatorType = 'sine', vol
   o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + dur + 0.02);
 }
 
-export type Sfx = 'move' | 'capture' | 'star' | 'ok' | 'bad' | 'win' | 'promo' | 'fall' | 'warp' | 'slide' | 'giggle' | 'pop' | 'magic' | 'whoosh' | 'open' | 'aww' | 'thunder' | 'boss' | 'friend';
+export type Sfx = 'zap' | 'splash' | 'fire' | 'crack' | 'boo' | 'beam' | 'fly' | 'twister' | 'move' | 'capture' | 'star' | 'ok' | 'bad' | 'win' | 'promo' | 'fall' | 'warp' | 'slide' | 'giggle' | 'pop' | 'magic' | 'whoosh' | 'open' | 'aww' | 'thunder' | 'boss' | 'friend';
 /** Ruído filtrado que cai devagar: um trovão de desenho animado (sem susto: volume baixo). */
+/** Ruído curto com filtro (água, fogo, gelo quebrando). */
+function noise(at: number, dur: number, vol: number, type: BiquadFilterType, freq: number, to?: number) {
+  const c = ac(); if (!c) return;
+  const n = Math.floor(c.sampleRate * dur); const buf = c.createBuffer(1, n, c.sampleRate); const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 1.6);
+  const src = c.createBufferSource(); src.buffer = buf;
+  const f = c.createBiquadFilter(); f.type = type; const t0 = c.currentTime + at; f.frequency.setValueAtTime(freq, t0); if (to) f.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+  const g = c.createGain(); g.gain.value = vol;
+  src.connect(f); f.connect(g); g.connect(c.destination); src.start(t0);
+}
 function rumble(at = 0, dur = 1.3, vol = 0.18) {
   const c = ac(); if (!c) return;
   const n = Math.floor(c.sampleRate * dur); const buf = c.createBuffer(1, n, c.sampleRate); const d = buf.getChannelData(0);
@@ -66,7 +76,16 @@ export function sfx(kind: Sfx) {
   if (!on) return;
   buzz(kind);
   try {
-    if (kind === 'move') tone(520, 0.08, 0, 'triangle', 0.1);
+    // Capturas de cada conjunto de peças.
+    if (kind === 'zap') { tone(1400, 0.08, 0, 'square', 0.05, 300); tone(900, 0.08, 0.07, 'square', 0.05, 200); [1800, 2400, 2000].forEach((f, i) => tone(f, 0.05, 0.16 + i * 0.05, 'triangle', 0.05)); }
+    else if (kind === 'splash') { noise(0, 0.5, 0.25, 'bandpass', 1200, 400); tone(600, 0.18, 0.02, 'sine', 0.08, 180); [900, 1200, 1500].forEach((f, i) => tone(f, 0.06, 0.2 + i * 0.07, 'sine', 0.05)); }
+    else if (kind === 'fire') { noise(0, 0.7, 0.22, 'lowpass', 1800, 300); tone(140, 0.5, 0, 'sawtooth', 0.04, 70); }
+    else if (kind === 'crack') { noise(0, 0.12, 0.25, 'highpass', 3000); [2637, 3136, 2349, 2794].forEach((f, i) => tone(f, 0.12, 0.08 + i * 0.06, 'sine', 0.05)); }
+    else if (kind === 'boo') { tone(330, 0.5, 0, 'sine', 0.1, 220); tone(336, 0.5, 0, 'sine', 0.06, 226); tone(880, 0.3, 0.4, 'sine', 0.04, 1600); }
+    else if (kind === 'beam') { tone(200, 0.7, 0, 'sine', 0.08, 1600); tone(400, 0.7, 0.05, 'triangle', 0.04, 2400); }
+    else if (kind === 'fly') { tone(260, 0.5, 0, 'sawtooth', 0.03, 900); tone(520, 0.4, 0.1, 'sine', 0.05, 1400); }
+    else if (kind === 'twister') { noise(0, 0.8, 0.18, 'bandpass', 400, 2400); tone(200, 0.8, 0, 'sine', 0.04, 600); }
+    else if (kind === 'move') tone(520, 0.08, 0, 'triangle', 0.1);
     else if (kind === 'capture') { tone(300, 0.12, 0, 'square', 0.06, 160); tone(880, 0.12, 0.05, 'triangle', 0.08, 1320); }
     else if (kind === 'star') { tone(988, 0.1, 0, 'sine', 0.1); tone(1319, 0.16, 0.07, 'sine', 0.1); }
     else if (kind === 'ok') { tone(660, 0.1, 0, 'triangle', 0.1); tone(880, 0.16, 0.08, 'triangle', 0.1); }

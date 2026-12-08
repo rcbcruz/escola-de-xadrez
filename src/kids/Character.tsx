@@ -1,6 +1,6 @@
 // Os personagens do Kids (Pepe, Teca, Bia, Caco, Rita, Beto e os Uvinhas), desenhados em SVG.
 // Cada um respira, pisca sozinho e muda de cara conforme o humor. Mesmo desenho do quadro de design.
-import React, { memo, useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable } from 'react-native';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
@@ -9,15 +9,16 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path } from 'react-native-svg'
 import type { Kind } from './engine';
 import { Deco, Paint, Pattern, skinById, SkinId, TURMA_B, TURMA_W, useSkinSet } from './skins';
 import { SkinLayer } from './SkinFx';
+import { BODIES, BodyFn, Shape, WINGS } from './bodies';
 
 export type Mood = 'feliz' | 'animado' | 'ops' | 'tonto' | 'vitoria' | 'perigo' | 'dormindo' | 'triste' | 'surpreso' | 'pensando';
 export const CHAR = { creme: '#fff4dc', uva: '#6b4fa0', tinta: '#26324d', sol: '#ffc93c', morango: '#ff6b6b', rosa: '#ff8fb1' };
 const ND = Platform.OS !== 'web';
 
 const circ = (cx: number, cy: number, r: number) => `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0`;
-type Shape = { d: string; fill: string; t?: string; sw?: number };
 
-function shapesOf(kind: Kind, P: Paint, white: boolean): { back: Shape[]; shapes: Shape[]; fx: number; fy: number; es: number; gap: number } {
+function shapesOf(kind: Kind, P: Paint, white: boolean, custom?: BodyFn): { back: Shape[]; shapes: Shape[]; fx: number; fy: number; es: number; gap: number; arms?: [number, number, number, number]; plain?: boolean; main?: number } {
+  if (custom) { const b = custom(P, white); return { ...b, back: b.back ?? [] }; }
   const body = P.body, shade = P.shade, face = P.face;
   const acc = kind === 'p' ? P.scarf : P.acc;
   let back: Shape[] = [], shapes: Shape[] = [], fx = 50, fy = 50, es = 7, gap = 8.5;
@@ -86,7 +87,7 @@ function PatternArt({ id, clip, pattern, P, kind }: { id: string; clip: string; 
 /** Desenho parado de um personagem (sem animação). */
 const ARMS: Record<Kind, [number, number, number, number]> = { p: [31, 70, 69, 70], r: [27, 62, 73, 62], b: [35, 66, 65, 66], n: [31, 68, 73, 66], q: [38, 62, 62, 62], k: [25, 66, 75, 66] };
 
-export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = 'feliz', blink = false, look = [0, 0], phase = 0, hands = 'auto', paint, deco = 'none', pattern = 'none' }: {
+export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = 'feliz', blink = false, look = [0, 0], phase = 0, hands = 'auto', paint, deco = 'none', pattern = 'none', body: custom, wings, glow, fangs, helmet }: {
   kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; blink?: boolean;
   /** Para onde as pupilas olham (-1 a 1). */ look?: [number, number];
   /** Fase do aceno (0 ou 1). */ phase?: number;
@@ -94,12 +95,17 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
   /** Pintura do conjunto de peças (padrão: a Turma). */ paint?: Paint;
   /** Enfeite no rosto (tapa-olho, máscara); os da cabeça ficam no `SkinLayer`. */ deco?: Deco;
   /** Desenho na roupa do conjunto. */ pattern?: Pattern;
+  /** Corpo próprio do conjunto (o personagem transformado). */ body?: BodyFn;
+  /** Formas atrás do corpo (asas). */ wings?: Shape[];
+  /** Olhos que brilham no escuro, presas e capacete de astronauta. */ glow?: boolean; fangs?: boolean; helmet?: boolean;
 }) {
   const white = color === 'w';
   const P = paint ?? (white ? TURMA_W : TURMA_B);
   const body = P.body;
   const ink = CHAR.tinta, face = P.face, cheek = P.cheek;
-  const { back, shapes, fx, fy, es: es0, gap } = shapesOf(kind, P, white);
+  const { back: back0, shapes, fx, fy, es: es0, gap, arms: armsOwn, plain, main } = shapesOf(kind, P, white, custom);
+  const back = wings ? [...wings, ...back0] : back0;
+  const deluxe = !plain;
   const big = mood === 'perigo' || mood === 'surpreso';
   const es = es0 * (big ? 1.2 : 1);
   const sad = mood === 'triste' || mood === 'ops';
@@ -108,7 +114,7 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
   const lx = (mood === 'pensando' ? 1.6 : look[0] * 1.6), ly = look[1] * 1.2;
   const pr = mood === 'surpreso' ? 0.42 : 0.58;
   // Bracinhos de macarrão: saem do corpo e mudam de pose com o humor.
-  const [ax, ay, bx, by] = ARMS[kind];
+  const [ax, ay, bx, by] = armsOwn ?? ARMS[kind];
   const pose = hands === 'wave' ? 'wave' : mood;
   const down = pose === 'tonto' || pose === 'dormindo' || pose === 'triste';
   const hl: [number, number] = pose === 'vitoria' ? [ax - 10, fy - 14 - phase * 3] : pose === 'ops' ? [fx - gap - 9, fy + es + 5] : pose === 'perigo' ? [fx - 9, my + 9] : pose === 'surpreso' ? [fx - gap - 13, fy - 2] : down ? [ax - 3, ay + 13] : [ax - 3, ay + 7];
@@ -141,20 +147,20 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
         <G key={i}>
           <Path d={s.d} fill={s.fill} transform={s.t} stroke={ink} strokeWidth={s.sw ?? 4} strokeLinejoin="round" strokeLinecap="round" />
           {/* O desenho da roupa vem logo depois do corpo, por baixo da gola, da coroa e do rosto. */}
-          {pattern !== 'none' && i === (kind === 'q' ? 2 : 0) ? <PatternArt id={`pt-${kind}-${color}-${pattern}`} clip={s.d} pattern={pattern} P={P} kind={kind} /> : null}
+          {pattern !== 'none' && i === (main ?? (kind === 'q' && !custom ? 2 : 0)) ? <PatternArt id={`pt-${kind}-${color}-${pattern}`} clip={s.d} pattern={pattern} P={P} kind={kind} /> : null}
         </G>
       ))}
-      {kind === 'k' ? [0, 1, 2, 3, 4].map(i => <Circle key={'d' + i} cx={32 + i * 9} cy={66 + (i === 0 || i === 4 ? -1 : 2)} r={1.3} fill={ink} />) : null}
+      {kind === 'k' && deluxe ? [0, 1, 2, 3, 4].map(i => <Circle key={'d' + i} cx={32 + i * 9} cy={66 + (i === 0 || i === 4 ? -1 : 2)} r={1.3} fill={ink} />) : null}
       {deco === 'mascara' ? <Path d={`M${fx - gap - es - 5} ${fy - 1} Q${fx - gap - es - 5} ${fy - es - 4} ${fx - gap} ${fy - es - 4} L${fx + gap} ${fy - es - 4} Q${fx + gap + es + 5} ${fy - es - 4} ${fx + gap + es + 5} ${fy - 1} Q${fx + gap + es + 4} ${fy + es + 3} ${fx + gap} ${fy + es + 2} Q${fx} ${fy + 1} ${fx - gap} ${fy + es + 2} Q${fx - gap - es - 4} ${fy + es + 3} ${fx - gap - es - 5} ${fy - 1} Z`} fill={P.dress} stroke={ink} strokeWidth={2.5} strokeLinejoin="round" /> : null}
       {[fx - gap, fx + gap].map((x, i) => (
         <G key={x}>
           {eyesOpen ? (
             <>
-              <Circle cx={x} cy={fy} r={es} fill="#fff" stroke={ink} strokeWidth={3} />
-              <Circle cx={x + 0.6 + lx} cy={fy + 0.8 + up + ly} r={es * pr} fill={face} />
+              <Circle cx={x} cy={fy} r={es} fill={glow ? '#1a1426' : '#fff'} stroke={ink} strokeWidth={3} />
+              <Circle cx={x + 0.6 + lx} cy={fy + 0.8 + up + ly} r={es * pr} fill={glow ? P.acc : face} />
               <Circle cx={x + 2 + lx} cy={fy - 1 + up + ly} r={es * 0.22} fill="#fff" />
               {sad ? <Path d={`M${x - es - 0.5} ${fy - 2} Q${x} ${fy - es - 2} ${x + es + 0.5} ${fy - 2} Z`} fill={body} stroke={ink} strokeWidth={2.5} strokeLinejoin="round" /> : null}
-              {kind === 'q' ? <Path d={i === 0 ? `M${x - es + 1} ${fy - es + 2} l-4 -3 M${x - es + 3.5} ${fy - es} l-2.5 -4` : `M${x + es - 1} ${fy - es + 2} l4 -3 M${x + es - 3.5} ${fy - es} l2.5 -4`} stroke={ink} strokeWidth={2.2} strokeLinecap="round" /> : null}
+              {kind === 'q' && deluxe ? <Path d={i === 0 ? `M${x - es + 1} ${fy - es + 2} l-4 -3 M${x - es + 3.5} ${fy - es} l-2.5 -4` : `M${x + es - 1} ${fy - es + 2} l4 -3 M${x + es - 3.5} ${fy - es} l2.5 -4`} stroke={ink} strokeWidth={2.2} strokeLinecap="round" /> : null}
             </>
           ) : mood === 'tonto' ? (
             <Path d={`M${x - 4} ${fy - 4} L${x + 4} ${fy + 4} M${x + 4} ${fy - 4} L${x - 4} ${fy + 4}`} stroke={face} strokeWidth={3.4} strokeLinecap="round" />
@@ -170,13 +176,15 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
       <Ellipse cx={fx + gap + 6} cy={fy + es + 2} rx={4} ry={2.4} fill={cheek} opacity={sad ? 0.5 : 1} />
       {mouth()}
       {deco === 'tapaolho' ? <G><Path d={`M${fx - gap - es - 7} ${fy - es - 1} L${fx + gap + es + 6} ${fy - es - 9}`} stroke={ink} strokeWidth={2.6} strokeLinecap="round" /><Ellipse cx={fx - gap} cy={fy} rx={es + 1.8} ry={es + 1.2} fill={ink} /><Path d={`M${fx - gap - 3} ${fy - 2} l3 -2`} stroke="#55627e" strokeWidth={1.6} strokeLinecap="round" /></G> : null}
-      {kind === 'k' ? <Path d={`M${fx - 10} ${my - 2} Q${fx - 5} ${my - 7} ${fx} ${my - 3} Q${fx + 5} ${my - 7} ${fx + 10} ${my - 2} Q${fx + 5} ${my + 1} ${fx} ${my - 1} Q${fx - 5} ${my + 1} ${fx - 10} ${my - 2} Z`} fill={P.stache} stroke={ink} strokeWidth={2} strokeLinejoin="round" /> : null}
-      {kind === 'q' ? <><Circle cx={fx - gap - 11} cy={fy + 8} r={2.4} fill={CHAR.sol} stroke={ink} strokeWidth={1.6} /><Circle cx={fx + gap + 11} cy={fy + 8} r={2.4} fill={CHAR.sol} stroke={ink} strokeWidth={1.6} /></> : null}
+      {kind === 'k' && deluxe ? <Path d={`M${fx - 10} ${my - 2} Q${fx - 5} ${my - 7} ${fx} ${my - 3} Q${fx + 5} ${my - 7} ${fx + 10} ${my - 2} Q${fx + 5} ${my + 1} ${fx} ${my - 1} Q${fx - 5} ${my + 1} ${fx - 10} ${my - 2} Z`} fill={P.stache} stroke={ink} strokeWidth={2} strokeLinejoin="round" /> : null}
+      {kind === 'q' && deluxe ? <><Circle cx={fx - gap - 11} cy={fy + 8} r={2.4} fill={CHAR.sol} stroke={ink} strokeWidth={1.6} /><Circle cx={fx + gap + 11} cy={fy + 8} r={2.4} fill={CHAR.sol} stroke={ink} strokeWidth={1.6} /></> : null}
+      {fangs && mood !== 'dormindo' ? <Path d={`M${fx - 5} ${my + 1} l1.6 4.5 l1.6 -4.5 Z M${fx + 1.8} ${my + 1} l1.6 4.5 l1.6 -4.5 Z`} fill="#ffffff" stroke={ink} strokeWidth={1.4} strokeLinejoin="round" /> : null}
       {mood === 'triste' ? <Path d={`M${fx - gap - 2} ${fy + es + 1} q3 5 0 8 q-3 -3 0 -8 Z`} fill="#9fd8ff" stroke={ink} strokeWidth={1.8} /> : null}
       {mood === 'perigo' ? <Path d={`M${fx + gap + 9} ${fy - 10} q4 6 0 8 q-4 -2 0 -8 Z`} fill="#9fd8ff" stroke={ink} strokeWidth={2} /> : null}
       {mood === 'pensando' ? <><Circle cx={fx + gap + 14} cy={fy - 14} r={2} fill="#fff" stroke={ink} strokeWidth={1.6} /><Circle cx={fx + gap + 19} cy={fy - 21} r={3} fill="#fff" stroke={ink} strokeWidth={1.6} /></> : null}
       {mood === 'surpreso' ? <Path d={`M${fx + gap + 12} ${fy - 16} v7 M${fx + gap + 12} ${fy - 5} v0.5`} stroke={CHAR.morango} strokeWidth={3.2} strokeLinecap="round" /> : null}
       {mood === 'dormindo' ? <Path d={`M${fx + gap + 8} ${fy - 16} h7 l-7 8 h7 M${fx + gap + 18} ${fy - 26} h5 l-5 6 h5`} stroke={ink} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" /> : null}
+      {helmet ? <><Circle cx={fx} cy={fy + 4} r={gap + es + 11} fill="#cfeeff" fillOpacity={0.14} stroke={ink} strokeWidth={2.6} /><Path d={`M${fx - gap - es - 4} ${fy - 4} Q${fx - gap - es} ${fy - gap - es - 2} ${fx - 2} ${fy - gap - es - 5}`} stroke="#ffffff" strokeWidth={3} fill="none" strokeLinecap="round" /></> : null}
       {hands !== 'none' ? ([[[ax, ay], hl], [[bx, by], hr]] as [number, number][][]).map(([a, h], i) => (
         <G key={'arm' + i}>
           <Path d={arm(a as any, h as any)} stroke={ink} strokeWidth={8.5} fill="none" strokeLinecap="round" />
@@ -263,9 +271,10 @@ export const Character = memo(function Character({ kind, color = 'w', size, mood
   const qy = squash.interpolate({ inputRange: [0, 0.3, 0.6, 1], outputRange: [1, 0.85, 1.07, 1] });
   const art = (
     <Animated.View style={{ width: size, height: size, transform: [...tf, { translateY: size * 0.42 }, { scaleX: Animated.multiply(sx, qx) }, { scaleY: Animated.multiply(sy, qy) }, { translateY: -size * 0.42 }] }}>
-      <CharArt kind={kind} color={color} size={size} mood={m} blink={blink && !tick} look={look} phase={phase} paint={sk[color]} deco={sk.deco} pattern={sk.pattern} />
+      <CharArt kind={kind} color={color} size={size} mood={m} blink={blink && !tick} look={look} phase={phase} paint={sk[color]} deco={sk.deco} pattern={sk.pattern} body={BODIES[sk.id]?.[kind]} wings={(kind === 'q' || kind === 'k') && WINGS[sk.id] ? WINGS[sk.id](sk[color]) : undefined} glow={sk.eyes === 'brilho'} fangs={sk.fangs} helmet={sk.deco === 'capacete'} />
     </Animated.View>
   );
-  const dressed = sk.id === 'turma' && !shine ? art : <SkinLayer skin={sk} kind={kind} color={color} size={size} gold={shine}>{art}</SkinLayer>;
+  const bd = useMemo(() => BODIES[sk.id]?.[kind]?.(sk[color], color === 'w'), [sk, kind, color]);
+  const dressed = sk.id === 'turma' && !shine ? art : <SkinLayer skin={sk} kind={kind} color={color} size={size} gold={shine} top={bd?.top} nodeco={bd?.deco === false}>{art}</SkinLayer>;
   return tickle ? <Pressable accessibilityLabel="Fazer cócegas" onPress={onTickle}>{dressed}</Pressable> : dressed;
 });
