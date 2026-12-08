@@ -53,7 +53,7 @@ export function BottomBar({ items, bottom }: { items: BarItem[]; bottom: number 
               {it.icon}
               {it.locked ? <View style={{ position: 'absolute', right: -6, top: -6, backgroundColor: '#ffffff', borderRadius: 10, padding: 2 }}><Lock size={14} color="#9fb0c4" /></View> : null}
             </View>
-            <Text style={{ fontFamily: KF.semi, fontSize: 12, color: it.locked ? K.mute : K.ink }}>{it.label}</Text>
+            <Text style={{ fontFamily: KF.semi, fontSize: 14, color: it.locked ? K.mute : K.ink }}>{it.label}</Text>
           </Pressable>
         ))}
       </View>
@@ -75,6 +75,14 @@ export const Icons = {
   ),
 };
 
+/** Alto-falante e lâmpada desenhados no traço do Xequinho (emoji muda de cara em cada celular). */
+export const SpeakerIcon = ({ size = 22 }: { size?: number }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M3 9h4l5-4v14l-5-4H3z" fill={K.yellow} stroke={K.ink} strokeWidth={2.2} strokeLinejoin="round" /><Path d="M15.5 8.5q2 3.5 0 7 M18.5 6q4 6 0 12" fill="none" stroke={K.ink} strokeWidth={2.2} strokeLinecap="round" /></Svg>
+);
+export const BulbIcon = ({ size = 22, on }: { size?: number; on?: boolean }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.6.5.8 1 .8 1.7v.5h6v-.5c0-.7.2-1.2.8-1.7A6.5 6.5 0 0 0 12 2.5z" fill={on ? K.yellow : '#fff6cf'} stroke={K.ink} strokeWidth={2.2} strokeLinejoin="round" /><Path d="M9.5 19.5h5 M10.5 22h3" stroke={K.ink} strokeWidth={2.2} strokeLinecap="round" /></Svg>
+);
+
 type Opt = { id: string; label: string; sub: string; on: boolean; set: (v: boolean) => void };
 /** Ajustes da criança, abertos pela engrenagem. */
 export function SettingsSheet({ opts, onClose, onStory, onExit }: { opts: Opt[]; onClose: () => void; onStory: () => void; onExit: () => void }) {
@@ -93,13 +101,13 @@ export function SettingsSheet({ opts, onClose, onStory, onExit }: { opts: Opt[];
             style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: o.on ? '#fff7d6' : '#ffffff', borderRadius: 18, borderWidth: 3, borderColor: K.ink, padding: 10 }}>
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }}>{o.label}</Text>
-              <Text style={{ fontFamily: KF.semi, fontSize: 13, lineHeight: 18, color: K.mute }}>{o.sub}</Text>
+              <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 18, color: K.mute }}>{o.sub}</Text>
             </View>
             {/* Chave liga/desliga, com a palavra escrita (não só a cor). */}
             <View style={{ width: 64, height: 34, borderRadius: 17, borderWidth: 3, borderColor: K.ink, backgroundColor: o.on ? '#5cb86a' : '#dfe7ee', justifyContent: 'center', paddingHorizontal: 3, alignItems: o.on ? 'flex-end' : 'flex-start' }}>
               <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#ffffff', borderWidth: 2.5, borderColor: K.ink }} />
             </View>
-            <Text style={{ width: 34, fontFamily: KF.semi, fontSize: 12, color: K.ink }}>{o.on ? 'Sim' : 'Não'}</Text>
+            <Text style={{ width: 34, fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{o.on ? 'Sim' : 'Não'}</Text>
           </Pressable>
         ))}
         <View style={{ flexDirection: 'row', gap: 8 }}>

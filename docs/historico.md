@@ -54,6 +54,7 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 - **Aprender jogando (#34, 08/12):** trilha mais curta e sem cansar: em cada peça, como anda, como captura e uma mini-partida somando as peças já aprendidas (peões → torres → bispos → cavalos → rainha), com placar de pontos. Cartão de cada peça com o que faz e quanto vale. No rei, xeque-mate numa fase só e depois a partida completa (19 fases no total). Mate e Jogadas Especiais viraram "Mais desafios"; a Liga, a escolha do estilo e o Caminho do Mestre abrem depois da partida completa.
 - **Ajuda nas mini-partidas (08/12):** bolinha vermelha onde a peça pode ser capturada, aviso da Faísca com "Voltar jogada", e o estilo escolhido depois da partida completa começa como Iniciante.
 - **Jeito de usar (#40, 08/12):** botão JOGAR e barra de ícones no mapa; engrenagem com modo daltônico, sem animações e peças clássicas; fase com o tabuleiro logo em cima e dica na lâmpada; peça fantasma mostra a jogada; ajuda depois de 2 erros; voz ligada para os menores; Estúdio de voz para gravar as falas; "Como está indo" na área dos pais. Sem limite de fases por dia (o Rodrigo prefere deixar a criança jogar à vontade).
+- **Visual (#44, 08/12):** missões numa faixa fina, tela de vitória em partes com botões fixos, ícones desenhados, textos maiores e tabuleiro que se ajusta ao celular pequeno e ao tablet.
 
 ## Pendente (está nas Issues)
 

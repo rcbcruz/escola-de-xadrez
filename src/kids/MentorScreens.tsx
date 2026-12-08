@@ -29,7 +29,7 @@ export const soft = (hex: string, k = 0.75) => '#' + [1, 3, 5].map(i => Math.rou
 
 const Pill = ({ text, color, ink = K.ink }: { text: string; color: string; ink?: string }) => (
   <View style={{ alignSelf: 'center', backgroundColor: color, borderRadius: 12, borderWidth: 2.5, borderColor: K.ink, paddingHorizontal: 10, paddingVertical: 2 }}>
-    <Text style={{ fontFamily: KF.title, fontSize: 13, color: ink }}>{text}</Text>
+    <Text style={{ fontFamily: KF.title, fontSize: 14, color: ink }}>{text}</Text>
   </View>
 );
 
@@ -66,7 +66,7 @@ export function MentorPick({ kidName, current, onPick, say }: { kidName: string;
                 <View style={{ position: 'absolute', left: -12, bottom: -6 }}><PrizeChest open={false} size={38} /></View>
               </View>
               <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>{x.name}</Text>
-              <Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.mute }}>{x.country}</Text>
+              <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute }}>{x.country}</Text>
               <Pill text={x.style} color={x.color} />
             </Pressable>
           );
@@ -136,7 +136,7 @@ export function MentorCard({ kid, onOpen }: { kid: Kid; onOpen: () => void }) {
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>Estilo {m.name}</Text>
-          <View style={{ backgroundColor: m.color, borderRadius: 10, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 6 }}><Text style={{ fontFamily: KF.title, fontSize: 12, color: K.ink }}>{stageName(m, s)}</Text></View>
+          <View style={{ backgroundColor: m.color, borderRadius: 10, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 6 }}><Text style={{ fontFamily: KF.title, fontSize: 14, color: K.ink }}>{stageName(m, s)}</Text></View>
         </View>
         <Text style={{ fontFamily: KF.semi, fontSize: 14, color: pathOpen(kid) && !done ? m.dark : K.mute }}>{line}</Text>
       </View>
@@ -149,7 +149,7 @@ export const LegendCard = ({ l, color }: { l: Legend; color: string }) => (
   <KCard style={{ gap: 4 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
       <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink, flexShrink: 1 }}>{l.name}</Text>
-      <View style={{ backgroundColor: soft(color, 0.7), borderRadius: 10, paddingHorizontal: 8, paddingVertical: 1 }}><Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.ink }}>{l.country}</Text></View>
+      <View style={{ backgroundColor: soft(color, 0.7), borderRadius: 10, paddingHorizontal: 8, paddingVertical: 1 }}><Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{l.country}</Text></View>
     </View>
     <Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>{l.fact}</Text>
   </KCard>
@@ -179,8 +179,8 @@ export function MentorHome({ kid, onPath, onChange, say }: { kid: Kid; onPath: (
           return (
             <View key={st.name} style={{ flex: 1, alignItems: 'center', gap: 2, backgroundColor: got ? K.card : '#eef3f8', borderRadius: 16, borderWidth: 3, borderColor: i === s ? m.dark : got ? K.ink : '#9fb0c4', paddingVertical: 6 }}>
               {got ? <MentorArt id={m.id} size={54} stage={i} /> : <View style={{ width: 54, height: 54, alignItems: 'center', justifyContent: 'center' }}><Lock size={22} color="#9fb0c4" /></View>}
-              <Text style={{ fontFamily: KF.title, fontSize: 12, color: got ? K.ink : K.mute }} numberOfLines={1}>{stageName(m, i)}</Text>
-              <Text style={{ fontFamily: KF.med, fontSize: 11, color: K.mute }}>{i === 0 ? 'começo' : pr.unit === 'mundos' ? `${pr.need[i]} mundos` : i === 3 ? 'desafio' : `${pr.need[i]} passos`}</Text>
+              <Text style={{ fontFamily: KF.title, fontSize: 14, color: got ? K.ink : K.mute }} numberOfLines={1}>{stageName(m, i)}</Text>
+              <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.mute }}>{i === 0 ? 'começo' : pr.unit === 'mundos' ? `${pr.need[i]} mundos` : i === 3 ? 'desafio' : `${pr.need[i]} passos`}</Text>
             </View>
           );
         })}
@@ -228,7 +228,7 @@ export function Portrait({ m, size, mood = 'animado', still, say }: { m: Mentor;
   if (p) return (
     <View style={{ alignItems: 'center', gap: 2 }}>
       <Image source={p.src} accessibilityLabel={m.full} style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: m.dark }} />
-      {still ? null : <Text style={{ fontFamily: KF.med, fontSize: 10, color: K.mute, maxWidth: size + 20, textAlign: 'center' }}>{p.credit}</Text>}
+      {still ? null : <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.mute, maxWidth: size + 20, textAlign: 'center' }}>{p.credit}</Text>}
     </View>
   );
   return still ? <MentorArt id={m.id} size={size} mood={mood} /> : <MentorAnim id={m.id} size={size} mood={mood} onPress={say ? () => say(m.intro) : undefined} />;
@@ -295,7 +295,7 @@ export function PathList({ kid, onStep }: { kid: Kid; onStep: (i: number) => voi
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontFamily: KF.title, fontSize: 17, color: open ? K.ink : K.mute }}>{st.name}</Text>
               {open ? <View style={{ flexDirection: 'row', gap: 2 }}>{[1, 2, 3].map(n => <Star key={n} size={18} on={stars >= n} />)}</View>
-                : <Text style={{ fontFamily: KF.med, fontSize: 13, color: K.mute }}>Termine o passo {i} para abrir.</Text>}
+                : <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.mute }}>Termine o passo {i} para abrir.</Text>}
             </View>
             {duel && open ? <MentorArt id={m.id} size={50} stage={kidStage(kid)} mood={stars ? 'feliz' : 'animado'} /> : null}
           </Pressable>

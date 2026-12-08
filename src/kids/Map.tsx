@@ -131,7 +131,7 @@ export function TrailMap({ kid, width, onOpen, onFinale }: { kid: Kid; width: nu
             <View style={{ position: 'absolute', top: NODE + 4, [left ? 'left' : 'right']: -24, minWidth: 140, backgroundColor: open ? '#ffffff' : '#eef3f8', borderRadius: 14, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 10, paddingVertical: 5, alignItems: 'center' }}>
               <Text numberOfLines={1} style={{ fontFamily: KF.title, fontSize: 16, color: open ? K.ink : K.mute }}>{w.name}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Star size={14} on={st > 0} /><Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.mute }}>{Math.min(st, max)}/{max}</Text>
+                <Star size={14} on={st > 0} /><Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute }}>{Math.min(st, max)}/{max}</Text>
               </View>
             </View>
             {here ? (
@@ -157,7 +157,7 @@ export function TrailMap({ kid, width, onOpen, onFinale }: { kid: Kid; width: nu
         </Pressable>
         <View style={{ marginTop: 2, backgroundColor: allDone ? K.yellow : '#eef3f8', borderRadius: 14, borderWidth: 3, borderColor: I, paddingHorizontal: 12, paddingVertical: 5, alignItems: 'center' }}>
           <Text style={{ fontFamily: KF.title, fontSize: 16, color: K.ink }}>Festa da Coroação</Text>
-          <Text style={{ fontFamily: KF.semi, fontSize: 12, color: K.ink }}>{allDone ? (party ? 'Rever a festa' : 'Toque para entrar!') : 'Termine todos os mundos'}</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{allDone ? (party ? 'Rever a festa' : 'Toque para entrar!') : 'Termine todos os mundos'}</Text>
         </View>
       </View>
     </View>

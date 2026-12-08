@@ -21,7 +21,7 @@ export function PieceCard({ kind }: { kind: Kind | null }) {
           </View>
           <View style={{ alignItems: 'center', backgroundColor: K.yellow, borderRadius: 16, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 10, paddingVertical: 4 }}>
             <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink }}>{info.value || '∞'}</Text>
-            <Text style={{ fontFamily: KF.semi, fontSize: 12, color: K.ink }}>{info.value ? (info.value === 1 ? 'ponto' : 'pontos') : 'o jogo'}</Text>
+            <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{info.value ? (info.value === 1 ? 'ponto' : 'pontos') : 'o jogo'}</Text>
           </View>
         </View>
       ) : (
@@ -39,7 +39,7 @@ export function PieceCard({ kind }: { kind: Kind | null }) {
           );
         })}
       </View>
-      <Text style={{ fontFamily: KF.semi, fontSize: 13, lineHeight: 18, color: K.mute, textAlign: 'center' }}>
+      <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 18, color: K.mute, textAlign: 'center' }}>
         {kind === 'k' ? 'O rei não tem pontos: proteja ele sempre!' : 'Antes de trocar, compare: vale a pena dar a sua peça pela do outro?'}
       </Text>
     </View>

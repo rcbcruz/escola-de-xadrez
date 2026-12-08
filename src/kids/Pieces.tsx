@@ -71,7 +71,7 @@ export function CollectionScreen({ kid, onPick, onLeague, onShop }: { kid: Kid; 
                 <Text style={{ fontFamily: KF.title, fontSize: 18, color: open ? K.ink : K.mute }}>{s.name}</Text>
                 <Text style={{ fontFamily: KF.med, fontSize: 14, lineHeight: 19, color: open ? K.ink : K.mute }}>{open ? s.about : mm ? `Prêmio do Mestre: termine o Caminho do Mestre e vença o desafio final no estilo ${daDo(mm)}.` : bot ? `Prêmio: ganhe ${de(bot)} na Liga dos Robôs.` : `Na Loja por ${s.price} moedas.`}</Text>
               </View>
-              {on ? <View style={{ backgroundColor: K.yellow, borderRadius: 12, borderWidth: 2.5, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ fontFamily: KF.title, fontSize: 13, color: K.ink }}>Em uso</Text></View>
+              {on ? <View style={{ backgroundColor: K.yellow, borderRadius: 12, borderWidth: 2.5, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ fontFamily: KF.title, fontSize: 14, color: K.ink }}>Em uso</Text></View>
                 : open ? null : mm ? <PrizeChest open={false} size={40} /> : <Lock size={20} color="#9fb0c4" />}
             </View>
             {open ? <SkinRow skin={s} size={44} still={!on} /> : mm ? <SkinRow skin={s} size={44} still /> : <LockedRow size={44} />}
@@ -153,7 +153,7 @@ export function ShopScreen({ kid, onBuy, onUse, onCollection }: { kid: Kid; onBu
           <View key={s.id} style={{ backgroundColor: K.card, borderRadius: 22, borderWidth: 3, borderColor: K.ink, padding: 12, gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Text style={{ flex: 1, fontFamily: KF.title, fontSize: 19, color: K.ink }}>{s.name}</Text>
-              {have ? <View style={{ backgroundColor: '#e9f9ee', borderRadius: 12, borderWidth: 2.5, borderColor: K.ok, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ fontFamily: KF.title, fontSize: 13, color: K.ok }}>Já é seu</Text></View> : <CoinPill n={s.price!} />}
+              {have ? <View style={{ backgroundColor: '#e9f9ee', borderRadius: 12, borderWidth: 2.5, borderColor: K.ok, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ fontFamily: KF.title, fontSize: 14, color: K.ok }}>Já é seu</Text></View> : <CoinPill n={s.price!} />}
             </View>
             <Text style={{ fontFamily: KF.med, fontSize: 14, lineHeight: 19, color: K.ink }}>{s.about}</Text>
             <Spotlight skin={s} />
@@ -240,7 +240,7 @@ export function PrizeTag({ skin, won, dark }: { skin: Skin; won: boolean; dark?:
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: dark ? '#40366a' : '#fffbea', borderRadius: 12, borderWidth: 2, borderColor: dark ? '#6b5fa0' : K.ink, paddingLeft: 4, paddingRight: 8, paddingVertical: 1 }}>
       <View style={{ flexDirection: 'row' }}>{(['p', 'n', 'k'] as Kind[]).map(k => <KidPiece key={k} kind={k} size={28} skin={skin.id} still />)}</View>
-      <Text style={{ fontFamily: KF.semi, fontSize: 12, color: dark ? '#e6dcff' : K.ink }}>{won ? 'Peças ganhas!' : 'Prêmio: as peças dele'}</Text>
+      <Text style={{ fontFamily: KF.semi, fontSize: 14, color: dark ? '#e6dcff' : K.ink }}>{won ? 'Peças ganhas!' : 'Prêmio: as peças dele'}</Text>
     </View>
   );
 }
