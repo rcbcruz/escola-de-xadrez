@@ -1,7 +1,7 @@
 // Modo teste (só para o Rodrigo testar o Xequinho): um perfil com tudo liberado.
 // Fica escondido na Área dos pais: abre com o link `?teste` ou tocando 5 vezes no texto do topo.
 import { ALL_LEVELS } from './data';
-import { BOTS, PREP } from './arena';
+import { BOTS, PREP, SEASON_BOTS } from './arena';
 import { MENTORS } from './mentors';
 import { SKINS } from './skins';
 import { Kid, syncBelts } from './profiles';
@@ -13,6 +13,7 @@ export function unlockAll(k: Kid): Kid {
   const stars: Record<string, number> = { ...k.stars };
   ALL_LEVELS.forEach(l => { stars[l.id] = 3; });
   const arena: Kid['arena'] = { ...(k.arena ?? {}) };
+  [...BOTS.map(b => b.id), ...SEASON_BOTS].forEach(id => { const r = arena[id]; arena[id] = { wins: Math.max(1, r?.wins ?? 0), games: Math.max(1, r?.games ?? 0), stars: 3 }; });
   BOTS.forEach(b => { const r = arena[b.id]; arena[b.id] = { wins: Math.max(1, r?.wins ?? 0), games: Math.max(1, r?.games ?? 0), stars: 3 }; });
   const prep: Record<string, number> = { ...(k.prep ?? {}) };
   Object.keys(PREP).forEach(id => { prep[id] = 3; });

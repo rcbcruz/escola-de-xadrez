@@ -7,7 +7,7 @@ import { BELTS, EXTRAS, Level, MAX_STARS, TACTICS, TRAIL, World, WORLDS } from '
 import { PieceCard } from './PieceCard';
 import { BottomBar, BulbIcon, Gear, Icons, PlayButton, SettingsSheet, SpeakerIcon } from './Chrome';
 import { setPrefs } from './prefs';
-import { DailyCard, DailyDone, DAILY_BONUS, doneToday } from './DailyScreens';
+import { CalendarIcon, DailyDone, DAILY_BONUS, doneToday } from './DailyScreens';
 import { dailyLevel, dayKey } from './daily';
 import { HOME_GAMES, HomeEnd, HomeFull, HomeKind, HomeMini, HomeSetup, Player } from './HomeGame';
 import { CollectGame, EscapeGame, FriendlyGame, MateGame, MoveGame, QuizGame, RaceGame, BattleGame } from './Levels';
@@ -24,7 +24,8 @@ import { CoinPill, CollectionScreen, ShopScreen, SkinPrize, SkinRow } from './Pi
 import { coinsOf, COINS, goldToday, kidSkin, leagueCoins, SkinCtx, skinOfBot, skinsOf, SKINS, masterSkin, skinsShown } from './skins';
 import { onKid } from './events';
 import { ArenaGame, ArenaList } from './Arena';
-import { botById, BotId, BOTS, nextTrainLevel, o, OLD_IDS, PREP, TRAIN_START, trainBot } from './arena';
+import { botById, BotId, BOTS, nextTrainLevel, o, OLD_IDS, PREP, seasonBot, TRAIN_START, trainBot } from './arena';
+import { activeSeason, dayMonth, isSeason } from './season';
 import { Mentor as MentorAnim, MentorArt } from './Mentor';
 import { EvolveCard, kidStage, soft, LegendCard, MasterTrack, MentorCard, MentorHome, MentorPick, PathList } from './MentorScreens';
 import { MENTORS, mentorBot, mentorById, migrateMentor, stageName, stageOf, switchMentor } from './mentors';
@@ -187,6 +188,38 @@ function TacticsCard({ kid, onOpen }: { kid: Kid; onOpen: (w: World) => void }) 
         );
       })}
     </View>
+  );
+}
+
+/** Evento da época (Natal, Páscoa...): chefão temático por algumas semanas; vencer dá as peças do evento. */
+function SeasonCard({ kid, onPlay }: { kid: Kid; onPlay: () => void }) {
+  const s = activeSeason(); if (!s) return null;
+  const open = firstGameDone(kid); const won = (kid.arena?.[s.id]?.wins ?? 0) > 0;
+  return (
+    <Pressable accessibilityLabel={`Evento: ${s.name}`} disabled={!open} onPress={() => { sfx('pop'); onPlay(); }}
+      style={({ pressed }) => ({ alignSelf: 'stretch', borderRadius: 22, backgroundColor: K.ink, paddingBottom: pressed ? 1 : 5, marginTop: pressed ? 4 : 0 })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: open ? s.bg : '#eef3f8', borderRadius: 20, borderWidth: 3, borderColor: open ? s.color : '#9fb0c4', padding: 10 }}>
+        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: s.color, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><RobotArt color={s.color} size={56} mood={won ? 'amigo' : 'feliz'} shadow={!open} /></View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ alignSelf: 'flex-start', backgroundColor: s.color, borderRadius: 10, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 8 }}><Text style={{ fontFamily: KF.title, fontSize: 13, color: '#ffffff' }}>Evento até {dayMonth(s.until)}</Text></View>
+          <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>{s.name}</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: K.ink }}>{!open ? 'Abre depois da sua primeira partida completa.' : won ? 'Você já ganhou as peças do evento! Jogue de novo quando quiser.' : s.about}</Text>
+        </View>
+        {open ? null : <Lock size={20} color="#9fb0c4" />}
+      </View>
+    </Pressable>
+  );
+}
+
+/** Botão quadradinho do mapa (desafio do dia, jogar em casa). */
+function MapTile({ label, art, bg, onPress }: { label: string; art: React.ReactNode; bg: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityLabel={label} onPress={() => { sfx('pop'); onPress(); }} style={({ pressed }) => ({ flex: 1, borderRadius: 20, backgroundColor: K.ink, paddingBottom: pressed ? 1 : 5, marginTop: pressed ? 4 : 0 })}>
+      <View style={{ flex: 1, alignItems: 'center', gap: 4, backgroundColor: bg, borderRadius: 18, borderWidth: 3, borderColor: K.ink, paddingVertical: 8, paddingHorizontal: 6 }}>
+        {art}
+        <Text style={{ fontFamily: KF.title, fontSize: 16, color: K.ink, textAlign: 'center' }}>{label}</Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -377,18 +410,13 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         {/* O caminho óbvio: um botão grande que leva direto para a próxima fase. */}
         {nl && nw ? <PlayButton hero={nw.hero} color={nw.color} sub={nl.name} onPress={goNext} />
           : firstGameDone(kid) ? <PlayButton hero="k" color="#8e9bff" sub="Liga dos Robôs" onPress={() => setV({ k: 'league' })} /> : null}
-        {firstGameDone(kid) ? <DailyCard kid={kid} onOpen={() => setV({ k: 'daily', run: Date.now() })} /> : null}
-        {worldDone(kid, 'peao') ? (
-          <Pressable accessibilityLabel="Jogar com alguém de casa" onPress={() => { sfx('pop'); setV({ k: 'homeSetup' }); }}
-            style={({ pressed }) => ({ alignSelf: 'stretch', borderRadius: 22, backgroundColor: K.ink, paddingBottom: pressed ? 1 : 5, marginTop: pressed ? 4 : 0 })}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#eef0ff', borderRadius: 20, borderWidth: 3, borderColor: K.ink, padding: 10 }}>
-              <View style={{ flexDirection: 'row' }}><KidPiece kind="k" color="w" size={40} still /><View style={{ marginLeft: -10 }}><KidPiece kind="q" color="b" size={40} still /></View></View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>Jogar com alguém de casa</Text>
-                <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>Duas pessoas no mesmo celular</Text>
-              </View>
-            </View>
-          </Pressable>
+        <SeasonCard kid={kid} onPlay={() => { const s = activeSeason(); if (s) setV({ k: 'leagueGame', bot: s.id, run: Date.now() }); }} />
+        {/* Desafio do dia e jogar em casa lado a lado, para a trilha não descer muito. */}
+        {firstGameDone(kid) || worldDone(kid, 'peao') ? (
+          <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
+            {firstGameDone(kid) ? <MapTile label={doneToday(kid) ? 'Desafio: feito!' : 'Desafio do dia'} bg={doneToday(kid) ? '#e9f9ee' : '#fff1f1'} art={<CalendarIcon size={40} done={doneToday(kid)} />} onPress={() => setV({ k: 'daily', run: Date.now() })} /> : null}
+            {worldDone(kid, 'peao') ? <MapTile label="Jogar em casa" bg="#eef0ff" art={<View style={{ flexDirection: 'row' }}><KidPiece kind="k" color="w" size={36} still /><View style={{ marginLeft: -10 }}><KidPiece kind="q" color="b" size={36} still /></View></View>} onPress={() => setV({ k: 'homeSetup' })} /> : null}
+          </View>
         ) : null}
         {totalStars(kid) > 0 ? (
           <Missions kid={kid} onChest={() => {
@@ -467,7 +495,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       </View>
     );
   } else if (v.k === 'leagueGame') {
-    const bot = botById(v.bot);
+    const bot = isSeason(v.bot) ? seasonBot(v.bot, kid.train?.level ?? 8) : botById(v.bot);
     body = <ArenaGame key={v.run} bot={bot} kid={kid} px={px} onSay={say} onPrep={() => setV({ k: 'leaguePrep', bot: bot.id, run: Date.now() })}
       onEnd={(r, stars) => update(kid.id, k => {
         const rec = k.arena?.[bot.id] ?? { wins: 0, games: 0, stars: 0 };
@@ -508,7 +536,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       </View>
     );
   } else if (v.k === 'leagueWin') {
-    const bot = botById(v.bot); const i = BOTS.indexOf(bot); const next = BOTS[i + 1];
+    const bot = isSeason(v.bot) ? seasonBot(v.bot, kid.train?.level ?? 8) : botById(v.bot); const i = BOTS.findIndex(b => b.id === bot.id); const next = i >= 0 ? BOTS[i + 1] : undefined;
     body = (
       <View style={{ gap: 14 }}>
         <Victory key={`${v.bot}-${v.stars}`} hero={kid.avatar} avatar={kid.avatar} color={bot.color} stars={v.stars} note={v.note} onSay={say} partner={<Robot color={bot.color} size={92} look={bot.look} mood={bot.boss ? 'amigo' : 'tonto'} />} />

@@ -3,6 +3,7 @@
 // Para um personagem novo: um conjunto novo aqui e `skin` no adversário (arena.ts).
 import { createContext, useContext } from 'react';
 import type { MentorId } from './mentors';
+import { activeSeason, SeasonId } from './season';
 import type { Kid } from './profiles';
 import { today } from './profiles';
 
@@ -21,11 +22,12 @@ export type Deco = 'none' | 'antena' | 'helice' | 'tapaolho' | 'chifres' | 'masc
 /** Desenho na roupa: rebites de robô, listras de pirata, escamas, redemoinho. */
 export type Pattern = 'none' | 'rebites' | 'listras' | 'escamas' | 'redemoinho';
 export type SkinAnim = 'none' | 'pisca' | 'gira' | 'balanca' | 'fumaca' | 'vento' | 'neve' | 'brilha';
-export type SkinId = 'turma' | 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca' | 'monstros' | 'gelo' | 'espaco' | MentorId;
+export type SkinId = 'turma' | 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca' | 'monstros' | 'gelo' | 'espaco' | MentorId | SeasonId;
 export type Skin = {
   id: SkinId; name: string;
   /** Quem dá este conjunto ao perder (id do adversário). */ from?: string;
   /** Preço na Loja, em moedas. Sem `from` nem `price`: a criança já começa com ele. */ price?: number;
+  /** Conjunto de evento da época: aparece na Coleção durante o evento ou depois de ganho. */ season?: SeasonId;
   /** Conjunto de um mestre: só quem escolheu esse mestre e venceu o desafio final do Caminho do Mestre ganha. */ master?: MentorId;
   /** Olhos que brilham e presinhas (conjuntos medonhos). */ eyes?: 'brilho'; fangs?: boolean;
   /** O que a criança vê no cartão. */ about: string;
@@ -72,6 +74,28 @@ export const SKINS: Skin[] = [
     deco: 'mascara', anim: 'vento', pattern: 'none', fx: '#b9a6ff', burst: ['#b07cff', '#ffffff', '#7cf2ff', '#ff5a5a', '#ffc93c', '#e6dcff'] },
 ];
 /** Conjunto com que um adversário joga (e que dá ao perder). */
+// Eventos da época (season.ts): quem vence o chefão do evento ganha o conjunto para sempre.
+const SP = (body: string, shade: string, acc: string, face: string, cheek: string, dress: string, cape: string, scarf: string): Paint => ({ body, shade, acc, face, cheek, dress, cape, stache: face, scarf });
+SKINS.push(
+  { id: 'natal', from: 'natal', season: 'natal', name: 'Natal no Polo', about: 'Peças de Natal, com gorro vermelho e neve caindo no tabuleiro!',
+    board: { light: '#fff7f2', dark: '#3f9d5f', frame: '#b8322a' }, w: SP('#ffffff', '#e6eef2', '#d9483b', INK, '#ffb3a6', '#d9483b', '#d9483b', '#3f9d5f'), b: SP('#b8322a', '#93261f', '#ffffff', '#3b0d0a', '#ff9a8a', '#3f9d5f', '#ffffff', '#ffffff'),
+    deco: 'none', anim: 'neve', pattern: 'listras', fx: '#ffffff', burst: ['#ffffff', '#d9483b', '#3f9d5f', '#ffc93c', '#ffffff', '#b8322a'] },
+  { id: 'ferias', from: 'ferias', season: 'ferias', name: 'Turma da Praia', about: 'Peças de férias, com cores de sol e mar. Balançam como as ondas!',
+    board: { light: '#fbe9c0', dark: '#4fc6c0', frame: '#e07a2b' }, w: SP('#fff6e0', '#f2dcae', '#ff9a3d', INK, '#ffb08a', '#4fc6c0', '#ff9a3d', '#ffc93c'), b: SP('#2f8fa8', '#24728a', '#ffc93c', '#0c2e38', '#7fe0e0', '#ffc93c', '#ff6b6b', '#ffc93c'),
+    deco: 'none', anim: 'balanca', pattern: 'listras', fx: '#7fe0e0', burst: ['#4fc6c0', '#ffc93c', '#ffffff', '#ff9a3d', '#7cc8ff', '#fbe9c0'] },
+  { id: 'pascoa', from: 'pascoa', season: 'pascoa', name: 'Ovos de Páscoa', about: 'Peças cor de ovo de Páscoa, com brilhinhos!',
+    board: { light: '#fff4fb', dark: '#c9b3f2', frame: '#8e6fd1' }, w: SP('#fff8ec', '#f1e3c8', '#ff8fb1', INK, '#ffc6d9', '#9fe0c8', '#ff8fb1', '#9fe0c8'), b: SP('#8a5a3c', '#6e4630', '#ffd6f0', '#2b170c', '#e8a98a', '#ffd6f0', '#c9b3f2', '#ffd6f0'),
+    deco: 'none', anim: 'brilha', pattern: 'redemoinho', fx: '#ffd6f0', burst: ['#ffd6f0', '#c9b3f2', '#9fe0c8', '#fff8ec', '#ffc93c', '#ff8fb1'] },
+  { id: 'junina', from: 'junina', season: 'junina', name: 'Arraiá do Xequinho', about: 'Peças de festa junina, com bandeirinhas piscando!',
+    board: { light: '#fff1c9', dark: '#c98a52', frame: '#7a4a24' }, w: SP('#fff4dc', '#e6d4ae', '#ff6b6b', INK, '#ffb3a6', '#7cc8ff', '#ff6b6b', '#ffc93c'), b: SP('#7a4a24', '#5f3a1c', '#ffc93c', '#2a170a', '#e8a070', '#ff6b6b', '#3f9d5f', '#7cc8ff'),
+    deco: 'none', anim: 'pisca', pattern: 'listras', fx: '#ffc93c', burst: ['#ff6b6b', '#ffc93c', '#7cc8ff', '#3f9d5f', '#ffffff', '#c98a52'] },
+  { id: 'criancas', from: 'criancas', season: 'criancas', name: 'Arco-íris', about: 'Peças de todas as cores para a Semana das Crianças!',
+    board: { light: '#fffbe6', dark: '#7cc8ff', frame: '#ff6b8a' }, w: SP('#fffdf5', '#efe6cf', '#ff6b8a', INK, '#ffc6d9', '#ffc93c', '#7cc8ff', '#3fbf7f'), b: SP('#6b4fb8', '#563f96', '#ffc93c', '#1d1340', '#ff9ac0', '#3fbf7f', '#ff9a3d', '#7cc8ff'),
+    deco: 'none', anim: 'brilha', pattern: 'redemoinho', fx: '#ffc93c', burst: ['#ff6b6b', '#ff9a3d', '#ffc93c', '#3fbf7f', '#7cc8ff', '#b07cff'] },
+  { id: 'saci', from: 'saci', season: 'saci', name: 'Folclore do Saci', about: 'Peças do folclore brasileiro, com redemoinho de vento!',
+    board: { light: '#eef8e6', dark: '#2fa58f', frame: '#1d5f4f' }, w: SP('#f4f0e6', '#ddd6c4', '#d9483b', INK, '#f2b8a0', '#3f9d5f', '#d9483b', '#d9483b'), b: SP('#5a3b2a', '#472e20', '#d9483b', '#1d120b', '#c98a6a', '#d9483b', '#2fa58f', '#d9483b'),
+    deco: 'none', anim: 'vento', pattern: 'redemoinho', fx: '#b6f0d8', burst: ['#d9483b', '#2fa58f', '#ffffff', '#b6f0d8', '#ffc93c', '#5a3b2a'] },
+);
 export const skinOfBot = (id: string) => SKINS.find(s => s.from === id || s.master === id) ?? null;
 // À venda na Loja (moedas das partidas). Corpos transformados em bodies.ts.
 SKINS.push(
@@ -127,7 +151,7 @@ export const masterSkin = (id?: string | null) => SKINS.find(s => !!s.master && 
 /** Venceu o desafio final do mestre (o último passo do caminho, `<mestre>5`); continua valendo depois de trocar de mestre (`masters`). */
 export const masterWon = (k: Kid, m: string) => (k.masters ?? []).includes(m) || (k.path?.[m + '5'] ?? 0) > 0;
 /** Conjuntos que aparecem para a criança: os da Liga, os da Loja e só o do mestre dela. */
-export const skinsShown = (k: Kid) => SKINS.filter(s => !s.master || s.master === k.mentor || masterWon(k, s.master));
+export const skinsShown = (k: Kid) => SKINS.filter(s => (!s.master || s.master === k.mentor || masterWon(k, s.master)) && (!s.season || activeSeason()?.id === s.season || (k.arena?.[s.season]?.wins ?? 0) > 0));
 
 /** Conjuntos que a criança tem: o inicial, o de cada adversário que ela já venceu e os comprados na Loja. */
 export const skinsOf = (k: Kid) => SKINS.filter(s => s.master ? masterWon(k, s.master) : s.from ? (k.arena?.[s.from]?.wins ?? 0) > 0 : s.price ? (k.owned ?? []).includes(s.id) : true);

@@ -2,6 +2,9 @@
 import { Chess } from 'chess.js';
 import { CORE, TRAIL, WORLDS } from '../src/kids/data';
 import { dailyLevel } from '../src/kids/daily';
+import { activeSeason, easter, SEASONS } from '../src/kids/season';
+import { SKINS } from '../src/kids/skins';
+import { botById } from '../src/kids/arena';
 import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, Board, danger, heroMoves, riskyMove, VALUE, warnAfter } from '../src/kids/engine';
 let bad = 0; const fail = (m: string) => { console.log('ERRO', m); bad++; };
 for (const w of WORLDS) for (const l of w.levels) {
@@ -81,6 +84,16 @@ for (const w of WORLDS) for (const l of w.levels) {
 // Escola de Táticas: toda posição tem resposta e nem toda jogada serve.
 for (const w of WORLDS.filter(x => x.tactic)) for (const l of w.levels) if (l.type === 'move') l.items.forEach((q, i) => { const all = new Chess(q.fen).moves(); if (!q.accept.length || q.accept.length * 3 > all.length) fail(`${l.id}.${i} tática sem resposta ou fácil demais`); });
 console.log('ok escola de táticas');
+// Eventos da época: datas certas, Páscoa calculada e um conjunto de peças e um chefão para cada evento.
+{
+  const at = (y: number, m: number, d: number) => activeSeason(new Date(y, m - 1, d))?.id ?? null;
+  const cases: [number, number, number, string | null][] = [[2026, 12, 8, 'natal'], [2027, 1, 6, 'natal'], [2027, 1, 7, 'ferias'], [2027, 3, 20, 'pascoa'], [2027, 6, 15, 'junina'], [2027, 10, 5, 'criancas'], [2027, 10, 31, 'saci'], [2027, 9, 1, null], [2027, 5, 10, null]];
+  for (const [y, m, d, id] of cases) if (at(y, m, d) !== id) fail(`evento em ${d}/${m}/${y}: ${at(y, m, d)} (esperado ${id})`);
+  const e = (y: number) => easter(y).toLocaleDateString('sv-SE');
+  if (e(2025) !== '2025-04-20' || e(2026) !== '2026-04-05' || e(2027) !== '2027-03-28') fail('data da Páscoa');
+  for (const s of SEASONS) { if (!SKINS.some(k => k.from === s.id && k.season === s.id)) fail(`evento ${s.id} sem peças`); if (botById(s.id).name !== s.boss) fail(`evento ${s.id} sem chefão`); }
+  console.log('ok eventos da época');
+}
 // Desafio do dia: 60 dias seguidos, cada problema com resposta e sem aceitar qualquer jogada.
 {
   const d0 = new Date(2026, 11, 8); let n = 0;
