@@ -5,6 +5,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Board from '../components/Board';
+import { mentorComment } from './mentorTalk';
+import { MentorArt } from './Mentor';
+import { daDo, mentorById, type MentorId } from './mentors';
 import { afterBotMove, afterKidMove, bestMove, Bot, botMove, BotId, BOTS, Comment, de, O, o, pieceName, points, PREP, TRAIN_START, trainBot, VALUE } from './arena';
 import { Faisca } from './Faisca';
 import { KidChess } from './Levels';
@@ -186,7 +189,10 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
   const [fen, setFen] = useState(new Chess().fen());
   const [last, setLast] = useState<{ from: string; to: string } | null>(null);
   const [think, setThink] = useState(false);
-  const [say, setSay] = useState<Comment>({ text: `${bot.lesson} Você joga com as brancas: faça a primeira jogada!` });
+  const [say, setSay] = useState<Comment>(() => {
+    const first = kid.mentor ? mentorComment(new Chess(), kid.mentor as MentorId, bot.coach) : null;
+    return first ? { ...first, text: `${bot.lesson} ${first.text}` } : { text: `${bot.lesson} Você joga com as brancas: faça a primeira jogada!` };
+  });
   const [ask, setAsk] = useState<{ pre: string; post: string } | null>(null);
   const [arrow, setArrow] = useState<{ from: string; to: string } | null>(null);
   const [over, setOver] = useState<'win' | 'loss' | 'draw' | null>(null);
@@ -223,7 +229,13 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
       sfx(mv.captured ? 'capture' : 'move');
       setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setArrow(null);
       const r = endOf(c); if (r) { finish(r); return; }
-      setSay(afterBotMove(c, mv, bot)); setMood(mv.captured ? 'vitoria' : base); if (mv.captured) setTaunt(bot.taunts.capture); setThink(false);
+      // A Faísca avisa o que é urgente (xeque, captura, mate); no resto, quem fala é o mestre da criança, do jeito dele.
+      const fa = afterBotMove(c, mv, bot);
+      const mc = kid.mentor && !fa.tone ? mentorComment(c, kid.mentor as MentorId, bot.coach) : null;
+      setSay(mc ?? fa); if (mc?.arrow) setArrow(mc.arrow); setMood(mv.captured ? 'vitoria' : base); if (mv.captured) setTaunt(bot.taunts.capture); setThink(false);
+      // Robô de mestre jogando a abertura de verdade do mestre: ele conta qual é.
+      const bk = (m as Move & { book?: string }).book; const who = mentorById(bot.id);
+      if (bk && who) setTaunt(`Bip! ${bk[0].toUpperCase() + bk.slice(1)}: abertura ${daDo(who)}!`);
     }, 650);
   };
 
@@ -299,7 +311,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
       </KidChess>
       </SkinCtx.Provider>
       <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, backgroundColor: say.tone === 'bad' ? '#fff1ef' : say.tone === 'ok' ? '#effbf1' : K.card }}>
-        <Faisca size={44} />
+        {say.by ? <MentorArt id={say.by as MentorId} size={48} mood={say.tone === 'bad' ? 'pensando' : 'animado'} /> : <Faisca size={44} />}
         <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink }}>{say.text}</Text>
       </KCard>
       {ask ? (

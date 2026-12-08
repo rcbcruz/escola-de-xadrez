@@ -160,28 +160,79 @@ function deepScores(c: Chess, depth: number, ms: number) {
 const dist = (a: string, b: string) => Math.max(Math.abs(a.charCodeAt(0) - b.charCodeAt(0)), Math.abs(+a[1] - +b[1]));
 const kingSq = (c: Chess, color: 'w' | 'b') => { for (const row of c.board()) for (const p of row) if (p && p.type === 'k' && p.color === color) return p.square; return 'e1'; };
 const centrality = (s: string) => 7 - (Math.abs(s.charCodeAt(0) - 100.5) + Math.abs(+s[1] - 4.5));
+/** Peças do outro lado atacadas por este lance (para a iniciativa). */
+const attacks = (c: Chess, m: Move) => { c.move(m); const foe = c.turn(); let n = 0; for (const row of c.board()) for (const p of row) if (p && p.color === foe && p.type !== 'p' && c.isAttacked(p.square, m.color)) n++; c.undo(); return n; };
+const mat = (c: Chess, col: 'w' | 'b') => c.board().flat().reduce((a, p) => a + (p && p.color === col ? CP[p.type] : 0), 0);
+const heavy = (c: Chess) => c.board().flat().filter(p => p && p.type !== 'p' && p.type !== 'k').length;
 /** O jeito de cada estilo: um bônus na escolha do lance, por cima da busca. */
 const STYLE: Record<MentorBotId, (c: Chess, m: Move) => number> = {
-  // Judit: adora xeque, captura e chegar perto do rei inimigo.
-  judit: (c, m) => (m.san.includes('+') ? 45 : 0) + (m.captured ? 20 : 0) + (m.piece !== 'k' && m.piece !== 'p' ? (dist(m.from, kingSq(c, m.color === 'w' ? 'b' : 'w')) - dist(m.to, kingSq(c, m.color === 'w' ? 'b' : 'w'))) * 12 : 0),
-  // Kasparov: tira as peças de casa rápido, faz o roque, não sai cedo com a rainha e gosta de xeque.
-  kasparov: (c, m) => (m.isKingsideCastle() || m.isQueensideCastle() ? 55 : 0) + ((m.piece === 'n' || m.piece === 'b') && (m.from[1] === '1' || m.from[1] === '8') ? 35 : 0) + (m.piece === 'q' && c.moveNumber() < 8 ? -50 : 0) + (m.san.includes('+') ? 15 : 0),
-  // Mequinho: roque, peças protegidas e nada de peça solta.
+  // Judit: adora xeque, captura, chegar perto do rei inimigo e avançar os peões contra ele; aceita entregar um pouco para atacar.
+  judit: (c, m) => {
+    const foeK = kingSq(c, m.color === 'w' ? 'b' : 'w');
+    let v = (m.san.includes('+') ? 45 : 0) + (m.captured ? 20 : 0);
+    if (m.piece !== 'k' && m.piece !== 'p') v += (dist(m.from, foeK) - dist(m.to, foeK)) * 14;
+    if (m.piece === 'p' && Math.abs(m.to.charCodeAt(0) - foeK.charCodeAt(0)) <= 1 && c.moveNumber() > 8) v += 18; // peões contra o rei
+    // Sacrifício: perder até um cavalo/bispo vale se o lance chega com xeque perto do rei.
+    if (m.san.includes('+') && dist(m.to, foeK) <= 1) v += 120;
+    return v;
+  },
+  // Kasparov: tira as peças de casa rápido, faz o roque, não sai cedo com a rainha e joga com iniciativa (ameaças).
+  kasparov: (c, m) => (m.isKingsideCastle() || m.isQueensideCastle() ? 55 : 0) + ((m.piece === 'n' || m.piece === 'b') && (m.from[1] === '1' || m.from[1] === '8') ? 35 : 0) + (m.piece === 'q' && c.moveNumber() < 8 ? -50 : 0) + (m.san.includes('+') ? 15 : 0) + attacks(c, m) * 12,
+  // Mequinho: roque, peças protegidas, nada de peça solta; depois contra-ataca o que o outro deixou solto.
   mequinho: (c, m) => {
     if (m.isKingsideCastle() || m.isQueensideCastle()) return 70;
+    let v = 0;
+    if (m.captured) { c.move(m); const back = c.isAttacked(m.to, c.turn()) ? 0 : 1; c.undo(); v += back * 35; } // capturar o que está solto
     c.move(m); const foe = c.turn(); const hit = c.isAttacked(m.to, foe); const guard = c.isAttacked(m.to, m.color); c.undo();
-    return hit && !guard ? -CP[m.piece] * 0.6 : guard ? 15 : 0;
+    return v + (hit && !guard ? -CP[m.piece] * 0.6 : guard ? 15 : 0);
   },
-  // Magnus: peças no centro, com calma.
-  magnus: (_c, m) => (m.piece !== 'k' ? (centrality(m.to) - centrality(m.from)) * 9 : 0),
-  // Fischer: centro, peças para fora e nenhuma peça solta.
+  // Magnus: peças no centro com calma; ganhando, troca peças; no final, rei ativo e peões para a frente.
+  magnus: (c, m) => {
+    let v = m.piece !== 'k' ? (centrality(m.to) - centrality(m.from)) * 9 : 0;
+    const ahead = mat(c, m.color) - mat(c, m.color === 'w' ? 'b' : 'w');
+    if (m.captured && ahead >= 150) v += 30; // trocas quando está ganhando
+    if (heavy(c) <= 6) { if (m.piece === 'k') v += (centrality(m.to) - centrality(m.from)) * 14; if (m.piece === 'p') v += 20; }
+    return v;
+  },
+  // Fischer: centro, peças para fora, nenhuma peça solta e pega toda peça que o outro esquece.
   fischer: (c, m) => {
     let v = (m.piece !== 'k' ? (centrality(m.to) - centrality(m.from)) * 5 : 0) + ((m.piece === 'n' || m.piece === 'b') && (m.from[1] === '1' || m.from[1] === '8') ? 20 : 0);
     c.move(m); const foe = c.turn(); const hit = c.isAttacked(m.to, foe); const guard = c.isAttacked(m.to, m.color); c.undo();
     if (hit && !guard) v -= CP[m.piece] * 0.5;
+    if (m.captured) { c.move(m); const back = c.isAttacked(m.to, c.turn()); c.undo(); if (!back) v += 30; }
     return v;
   },
 };
+
+// ---------- Aberturas de verdade de cada mestre (o robô joga de pretas) ----------
+// Najdorf: Fischer e Kasparov; Índia do Rei: Kasparov, Fischer e Judit; Siciliana: Judit e Mequinho; Nimzo-Índia e 1...e5: Magnus.
+const NAJDORF = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6';
+const KID = 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6';
+const LINES: Record<MentorBotId, [string, string][]> = {
+  judit: [[NAJDORF, 'Siciliana Najdorf'], ['e4 c5 Nc3 d6', 'Siciliana'], ['e4 c5 Bc4 e6', 'Siciliana'], [KID, 'Índia do Rei'], ['d4 Nf6 Nf3 g6', 'Índia do Rei'], ['c4 g6', 'Índia do Rei']],
+  kasparov: [[NAJDORF, 'Siciliana Najdorf'], ['e4 c5 Nc3 Nc6', 'Siciliana'], [KID, 'Índia do Rei'], ['d4 Nf6 c4 g6 Nc3 d5', 'Grünfeld'], ['d4 Nf6 Nf3 g6', 'Índia do Rei']],
+  mequinho: [[NAJDORF, 'Siciliana Najdorf'], ['e4 c5 Bc4 e6', 'Siciliana'], ['e4 c5 Nc3 Nc6', 'Siciliana'], ['d4 d5 c4 e6 Nc3 Nf6', 'Gambito da Dama Recusado']],
+  magnus: [['e4 e5 Nf3 Nc6 Bb5 Nf6', 'Defesa Berlinense'], ['e4 e5 Nf3 Nc6 Bc4 Bc5', 'Italiana'], ['e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6', 'Escocesa'], ['e4 e5 Bc4 Nf6', 'Abertura do Bispo'], ['e4 e5 Nc3 Nf6', 'Vienense'], ['d4 Nf6 c4 e6 Nc3 Bb4', 'Nimzo-Índia']],
+  fischer: [[NAJDORF, 'Siciliana Najdorf'], ['e4 c5 Bc4 e6', 'Siciliana'], ['e4 c5 Nc3 Nc6', 'Siciliana'], [KID, 'Índia do Rei'], ['Nf3 Nf6 c4 g6 Nc3 Bg7 d4 O-O', 'a abertura da Partida do Século']],
+};
+const posKey = (fen: string) => fen.split(' ').slice(0, 4).join(' ');
+/** Livro: posição → jogadas do mestre nela (com o nome da abertura). */
+const BOOK: Record<string, Record<string, { san: string; name: string }[]>> = (() => {
+  const out: Record<string, Record<string, { san: string; name: string }[]>> = {};
+  for (const [id, lines] of Object.entries(LINES)) {
+    const b: Record<string, { san: string; name: string }[]> = (out[id] = {});
+    for (const [line, name] of lines) {
+      const c = new Chess(); const ms = line.split(' ');
+      ms.forEach((san, i) => { if (i % 2 === 1) { const k = posKey(c.fen()); (b[k] ??= []).some(x => x.san === san) || b[k].push({ san, name }); } c.move(san); });
+    }
+  }
+  return out;
+})();
+/** Jogada de livro do mestre nesta posição (ou null). */
+export function bookMove(fen: string, id: string, rnd: () => number = Math.random) {
+  const opts = BOOK[id]?.[posKey(fen)]; if (!opts?.length) return null;
+  return opts[Math.floor(rnd() * opts.length)];
+}
 
 const pickRandom = <T,>(xs: T[], rnd: () => number) => xs[Math.floor(rnd() * xs.length)];
 const mateIn1 = (c: Chess) => c.moves({ verbose: true }).find(m => { c.move(m); const ok = c.isCheckmate(); c.undo(); return ok; }) ?? null;
@@ -207,6 +258,8 @@ export function botMove(fen: string, id: BotId, rnd: () => number = Math.random,
   const cfg = isSeason(id) ? trainCfg(level) : { ferrugem: { depth: 2, noise: 140, blunder: 0.15 }, dragao: { depth: 2, noise: 60, blunder: 0.08 }, bagunca: { depth: 3, noise: 30, blunder: 0.04 },
     treino: trainCfg(level), judit: { depth: 2, noise: 110, blunder: 0.14 }, magnus: { depth: 2, noise: 70, blunder: 0.10 }, mequinho: { depth: 2, noise: 90, blunder: 0.12 }, kasparov: { depth: 2, noise: 90, blunder: 0.12 }, fischer: { depth: 2, noise: 80, blunder: 0.11 } }[id as Exclude<BotId, SeasonId | 'bip' | 'bop'>];
   const mate = mateIn1(c); if (mate) return mate;
+  // Robô de mestre: nas primeiras jogadas, a abertura que o mestre de verdade jogava.
+  const book = bookMove(fen, id, rnd); if (book) { const bm = ms.find(m => m.san === book.san); if (bm) return Object.assign(bm, { book: book.name }); }
   if (rnd() < cfg.blunder) return pickRandom(ms, rnd);
   const style = STYLE[id as MentorBotId];
   const scored = deepScores(c, cfg.depth, SEARCH.ms).map(x => ({ ...x, v: x.v + (style ? style(c, x.m) : 0) + (rnd() - 0.5) * 2 * cfg.noise }));
@@ -247,6 +300,8 @@ export type Comment = {
   arrow?: { from: string; to: string };
   /** Pergunta se a criança quer voltar o lance (só nos robôs com treinador). */
   undo?: boolean;
+  /** Quem fala: o mestre da criança (`mentorTalk.ts`); sem isso, a Faísca. */
+  by?: string;
 };
 
 /** Comentário da Faísca depois do lance da criança. `pre` é a posição antes do lance. */
