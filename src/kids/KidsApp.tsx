@@ -819,7 +819,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         { id: 'loja', label: 'Loja', icon: Icons.coin, onPress: () => setV({ k: 'loja' }) },
         { id: 'album', label: 'Álbum', icon: Icons.book, onPress: () => setV({ k: 'album' }) },
       ]} /> : null}
-      {gear ? <SettingsSheet onClose={() => setGear(false)} onStory={() => { setGear(false); setV({ k: 'story' }); }} onExit={() => { setGear(false); setGate('exit'); }} opts={[
+      {gear ? <SettingsSheet onClose={() => setGear(false)} onStory={() => { setGear(false); setV({ k: 'story' }); }} onExit={() => { setGear(false); onExit(); }} opts={[
         { id: 'voice', label: 'Voz', sub: 'Os personagens falam as frases em voz alta.', on: !!kid.voice, set: x => update(kid.id, k => ({ ...k, voice: x })) },
         { id: 'sound', label: 'Sons', sub: 'Musiquinhas e barulhos das jogadas.', on: kid.sound !== false, set: x => update(kid.id, k => ({ ...k, sound: x })) },
         { id: 'colorblind', label: 'Modo daltônico', sub: 'Azul e laranja no lugar de verde e vermelho, com ✕ nas casas perigosas.', on: !!kid.colorblind, set: x => update(kid.id, k => ({ ...k, colorblind: x })) },

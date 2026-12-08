@@ -7,6 +7,7 @@ import { SKINS } from '../src/kids/skins';
 import { botById } from '../src/kids/arena';
 import { BADGES, badgesOf } from '../src/kids/badges';
 import { unlockAll } from '../src/kids/testKid';
+import { firstGameDone, nextLevel, skipBasics } from '../src/kids/profiles';
 import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, Board, danger, heroMoves, riskyMove, VALUE, warnAfter } from '../src/kids/engine';
 let bad = 0; const fail = (m: string) => { console.log('ERRO', m); bad++; };
 for (const w of WORLDS) for (const l of w.levels) {
@@ -113,6 +114,16 @@ console.log('ok escola de táticas');
     for (const it of dailyLevel(day).items) { const all = new Chess(it.fen).moves(); if (!it.accept.length || it.accept.some(m => !all.includes(m)) || it.accept.length >= all.length) fail(`desafio ${day}: ${it.fen}`); n++; }
   }
   console.log('ok desafio do dia:', n, 'problemas');
+}
+// Já sabe jogar: 'pecas' começa pela Guerra dos Peões (mini-partidas e mate ficam), 'joga' já abre a Liga; 'zero' não muda nada.
+{
+  const blank: any = { id: 'x', name: 'T', avatar: 'p', age: 'medio', voice: false, stars: {}, seen: [], minutes: {}, belts: [], created: 0 };
+  if (nextLevel(skipBasics(blank, 'zero'))?.id !== 'p1') fail('começar do zero não começa em p1');
+  const p = skipBasics(blank, 'pecas');
+  if (nextLevel(p)?.id !== 'p3' || firstGameDone(p) || p.stars.k7 || p.stars.r8) fail('já sabe as peças: ' + nextLevel(p)?.id);
+  const j = skipBasics(blank, 'joga');
+  if (!firstGameDone(j) || j.coins !== 0) fail('já joga: a Liga não abriu');
+  console.log('ok já sabe jogar');
 }
 // Trilha: cada mundo com as fases do CORE, terminando na partida completa.
 for (const w of TRAIL) { const ids = w.levels.filter(l => !l.bonus).map(l => l.id).join(); if (ids !== (CORE[w.id] ?? []).join()) fail(`trilha de ${w.id}: ${ids}`); }

@@ -7,8 +7,7 @@ import { AVATARS } from '../kids/data';
 import { XLogo } from '../kids/Logo';
 import { KIDS_ONLY } from '../kidsOnly';
 import { Scene } from '../kids/Scene';
-import { ParentGate } from '../kids/KidsApp';
-import { totalStars, useKids } from '../kids/profiles';
+import { Start, totalStars, useKids } from '../kids/profiles';
 import { K, KBtn, KCard, KF, KidPiece } from '../kids/ui';
 import { useStore } from '../store';
 import { F, useTheme } from '../theme';
@@ -18,25 +17,29 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { on
   const { getJSON } = useStore();
   const { kids, add, update, remove } = useKids();
   const [edit, setEdit] = useState(false);
-  const [gateFor, setGateFor] = useState<'parents' | 'edit'>('parents');
   const [del, setDel] = useState<string | null>(null);
   const adult = getJSON<{ name: string } | null>('profile', null);
   const [creating, setCreating] = useState(false);
-  const [gate, setGate] = useState(false);
   const [name, setName] = useState('');
   const [missing, setMissing] = useState(false);
   const [avatar, setAvatar] = useState(AVATARS[0].kind);
   const [age, setAge] = useState<'pequeno' | 'medio' | 'grande'>('medio');
+  const [start, setStart] = useState<Start>('zero');
 
   const pill = { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.9)', borderWidth: 2, borderColor: K.ink };
   const card = { borderRadius: 22, padding: 16, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 14 };
+  const STARTS: [Start, string, string][] = [
+    ['zero', 'Ainda não', 'Começa do início: como cada peça anda.'],
+    ['pecas', 'Sabe como as peças andam', 'Pula as aulas e começa pelas mini-partidas.'],
+    ['joga', 'Já joga partidas', 'Vai direto para a escolha do mestre e a Liga dos Robôs.'],
+  ];
   if (creating) {
     const AGES = [['pequeno', '4 a 6'], ['medio', '7 a 9'], ['grande', '10 a 12']] as const;
     const ageNote = age === 'pequeno' ? 'O app lê tudo em voz alta.' : 'A voz pode ser ligada na área dos pais.';
     const create = () => {
       if (!name.trim()) { setMissing(true); return; }
-      const k = add({ name: name.trim().slice(0, 20), avatar, age, voice: age !== 'grande' });
-      setCreating(false); setName(''); setMissing(false); onKid(k.id);
+      const k = add({ name: name.trim().slice(0, 20), avatar, age, voice: age !== 'grande' }, start);
+      setCreating(false); setName(''); setMissing(false); setStart('zero'); onKid(k.id);
     };
     const label = { fontFamily: KF.title, fontSize: 18, color: K.ink } as const;
     return (
@@ -76,6 +79,15 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { on
               ))}
             </View>
             <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.mute, marginTop: -6 }}>{ageNote}</Text>
+            <Text style={label}>Já sabe jogar xadrez?</Text>
+            <View style={{ gap: 8 }}>
+              {STARTS.map(([k, l, d]) => (
+                <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: start === k }} onPress={() => setStart(k)} style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 16, backgroundColor: start === k ? K.yellow : '#f3f9ff', borderWidth: 3, borderColor: start === k ? K.ink : '#d6e6f5' }}>
+                  <Text style={{ fontFamily: KF.title, fontSize: 16, color: K.ink }}>{l}</Text>
+                  <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.ink }}>{d}</Text>
+                </Pressable>
+              ))}
+            </View>
           </KCard>
           <KBtn title="Criar e começar" onPress={create} />
           <KBtn kind="white" title="Cancelar" onPress={() => { setCreating(false); setMissing(false); }} />
@@ -140,11 +152,11 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { on
         {/* A Área dos pais aparece sempre, até no primeiro acesso (sem nenhuma criança ainda); "Editar perfis" só quando há perfis. */}
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
           {kids.length ? (
-            <Pressable onPress={() => { if (edit) { setEdit(false); setDel(null); } else { setGateFor('edit'); setGate(true); } }} style={KIDS_ONLY ? pill : { padding: 12 }}>
+            <Pressable onPress={() => { if (edit) { setEdit(false); setDel(null); } else setEdit(true); }} style={KIDS_ONLY ? pill : { padding: 12 }}>
               <Text style={{ fontFamily: F.semi, fontSize: 15, color: KIDS_ONLY ? K.ink : edit ? t.accent : t.mute }}>{edit ? 'Pronto' : 'Editar perfis'}</Text>
             </Pressable>
           ) : null}
-          <Pressable onPress={() => { setGateFor('parents'); setGate(true); }} style={KIDS_ONLY ? pill : { padding: 12 }}>
+          <Pressable onPress={onParents} style={KIDS_ONLY ? pill : { padding: 12 }}>
             <Text style={{ fontFamily: F.semi, fontSize: 15, color: KIDS_ONLY ? K.ink : t.mute }}>Área dos pais</Text>
           </Pressable>
         </View>
@@ -154,7 +166,6 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { on
           </Pressable>
         ) : null}
       </ScrollView>
-      {gate ? <ParentGate title={gateFor === 'edit' ? 'Editar perfis' : 'Área dos pais'} onCancel={() => setGate(false)} onPass={() => { setGate(false); if (gateFor === 'edit') setEdit(true); else onParents(); }} /> : null}
     </View>
   );
 }
