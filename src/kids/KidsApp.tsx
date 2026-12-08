@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { BELTS, EXTRAS, Level, MAX_STARS, TRAIL, World, WORLDS } from './data';
+import { BELTS, EXTRAS, Level, MAX_STARS, TACTICS, TRAIL, World, WORLDS } from './data';
 import { PieceCard } from './PieceCard';
 import { BottomBar, BulbIcon, Gear, Icons, PlayButton, SettingsSheet, SpeakerIcon } from './Chrome';
 import { setPrefs } from './prefs';
@@ -166,6 +166,29 @@ function ExtrasCard({ kid, onOpen }: { kid: Kid; onOpen: (w: World) => void }) {
 }
 
 /** Missões do dia numa faixa fina: ícone, quanto falta e o baú (antes era um cartão de meia tela). */
+/** Escola de Táticas: lista de mundos (garfo, cravada, ataque duplo...), um abre o outro, depois da partida completa. */
+function TacticsCard({ kid, onOpen }: { kid: Kid; onOpen: (w: World) => void }) {
+  return (
+    <View style={{ alignSelf: 'stretch', gap: 8, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, padding: 10 }}>
+      <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>Escola de Táticas</Text>
+      {TACTICS.map((w, i) => {
+        const open = i === 0 || worldDone(kid, TACTICS[i - 1].id); const done = worldDone(kid, w.id); const st = worldStars(kid, w.id); const max = w.levels.length * 3;
+        return (
+          <Pressable key={w.id} accessibilityLabel={w.name} disabled={!open} onPress={() => { sfx('pop'); onOpen(w); }}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: open ? soft(w.color, 0.75) : '#eef3f8', borderRadius: 16, borderWidth: 3, borderColor: open ? K.ink : '#9fb0c4', padding: 8, transform: [{ translateY: pressed ? 2 : 0 }] })}>
+            <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: open ? w.color : '#dbe5ef', borderWidth: 3, borderColor: open ? K.ink : '#9fb0c4', alignItems: 'center', justifyContent: 'center' }}>{open ? <KidPiece kind={w.hero} size={38} still /> : <Lock size={20} color="#9fb0c4" />}</View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: KF.title, fontSize: 17, color: open ? K.ink : K.mute }}>{w.name}</Text>
+              <Text style={{ fontFamily: KF.semi, fontSize: 14, color: open ? K.ink : K.mute }}>{open ? `${st}/${max} estrelas` : 'Termine o truque anterior'}</Text>
+            </View>
+            {done ? <Star size={24} /> : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function Missions({ kid, onChest }: { kid: Kid; onChest: () => void }) {
   const d = dailyOf(kid); const ms = MISSIONS(d); const all = ms.every(m => m.done);
   const icon = (id: string, done: boolean) => (
@@ -373,6 +396,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
           }} />
         ) : null}
         <TrailMap kid={kid} width={mw} onOpen={(w) => { const seen = kid.seen.includes(w.id); setV({ k: 'world', w: w.id, step: seen ? 99 : 0 }); if (!seen) say(w.intro[0]); }} onFinale={() => setV({ k: 'party' })} />
+        {firstGameDone(kid) ? <TacticsCard kid={kid} onOpen={w => { const seen = kid.seen.includes(w.id); setV({ k: 'world', w: w.id, step: seen ? 99 : 0 }); if (!seen) say(w.intro[0]); }} /> : null}
         {firstGameDone(kid) ? <ExtrasCard kid={kid} onOpen={w => { const seen = kid.seen.includes(w.id); setV({ k: 'world', w: w.id, step: seen ? 99 : 0 }); if (!seen) say(w.intro[0]); }} /> : null}
       </View>
     );
@@ -563,7 +587,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
             <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>{mentor ? `No estilo ${mentor.name}: ` : ''}{l.tip}</Text>
           </KCard>
         ) : null}
-        {!l.bonus && core.length > 1 ? <PhaseDots n={core.length} i={ci} color={w.color} /> : null}
+        {!l.bonus && core.length > 1 && !['move', 'quiz', 'mate', 'escape'].includes(l.type) ? <PhaseDots n={core.length} i={ci} color={w.color} /> : null}
         <View key={v.run}>{game}</View>
       </View>
     );
@@ -597,6 +621,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       <View style={{ gap: 8 }}>
         {more ? <KBtn title="Continuar" onPress={() => { sfx('pop'); setResStep(page + 1); }} />
           : next ? <KBtn title={`Próxima: ${next.name}`} onPress={() => { setV({ k: 'level', w: w.id, l: next.id, run: Date.now() }); say(next.say); }} />
+          : w.tactic && TACTICS[TACTICS.findIndex(x => x.id === w.id) + 1] ? (() => { const nt = TACTICS[TACTICS.findIndex(x => x.id === w.id) + 1]; return <KBtn title={`Próximo truque: ${nt.name}`} onPress={() => { setV({ k: 'world', w: nt.id, step: kid.seen.includes(nt.id) ? 99 : 0 }); if (!kid.seen.includes(nt.id)) say(nt.intro[0]); }} />; })()
           : nextWorld ? <KBtn title={`Ir para ${nextWorld.name}`} onPress={() => { setV({ k: 'world', w: nextWorld.id, step: kid.seen.includes(nextWorld.id) ? 99 : 0 }); if (!kid.seen.includes(nextWorld.id)) say(nextWorld.intro[0]); }} />
           : pickStyle ? <KBtn title="Escolher meu campeão!" onPress={() => setV({ k: 'mentorPick' })} />
           : trailDone(after) && !kid.seen.includes('coroacao') ? <KBtn title="Ir para a Festa da Coroação!" onPress={() => setV({ k: 'party' })} />

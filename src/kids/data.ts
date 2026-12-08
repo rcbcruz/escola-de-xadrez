@@ -1,5 +1,6 @@
 // Conteúdo do setor Kids: personagens, mundos e fases. Tudo original (personagens próprios do rcpolgar).
 import { Kind, Piece } from './engine';
+import { doubleMoves, forkMoves, pinMoves } from './tactics';
 
 export type Collect = { type: 'collect'; size: number; hero: Piece; stars?: string[]; enemies?: Piece[]; rocks?: string[]; guards?: Piece[]; holes?: string[]; portals?: [string, string][]; ice?: string[]; par: number };
 export type Escape = { type: 'escape'; size: number; rounds: { hero: Piece; enemies: Piece[]; rocks?: string[] }[] };
@@ -12,7 +13,8 @@ export type Game = { type: 'game' };
 export type BattleL = { type: 'battle'; size: number; w: Piece[]; b: Piece[]; limit: number };
 export type Level = { id: string; name: string; say: string; tip: string; bonus?: boolean } & (Collect | Escape | RaceL | Quiz | Mate | MoveL | Game | BattleL);
 export type World = { id: string; name: string; hero: Kind; char: string; color: string; intro: string[]; levels: Level[]; belt?: Belt; sticker: string;
-  /** Mundo extra: fora da trilha, abre depois da primeira partida completa (`LEAGUE_AFTER`). */ extra?: boolean };
+  /** Mundo extra: fora da trilha, abre depois da primeira partida completa (`LEAGUE_AFTER`). */ extra?: boolean;
+  /** Mundo da Escola de Táticas (depois da trilha, um abre o outro). */ tactic?: boolean };
 export type Belt = { name: string; color: string; ink: string; tip?: string; title: string };
 
 // Registro de cada mundo terminado (eram as faixas; não aparecem mais na tela). `kid.belts` conta os mundos para o nível do mestre.
@@ -248,6 +250,75 @@ NEW_LEVELS.cavalo.push(battle('n8', 'Mini-partida: cavalos', 'rnbbnr', 'Os caval
 NEW_LEVELS.rainha.push(battle('q8', 'Mini-partida: rainha', 'rnbqnr', 'Com a rainha, a peça mais forte! Use ela, mas não perca seus 9 pontos.', 'A rainha vale 9 pontos. Nunca deixe ela onde uma peça preta pode capturar.'));
 NEW_LEVELS.rei.push({ id: 'k7', name: 'Xeque-mate!', say: 'Dê xeque-mate: ataque o rei preto de um jeito que ele não tenha para onde fugir!', tip: 'Olhe a última fileira: os peões e o seu rei já prendem o rei preto.', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', '7k/8/6K1/8/8/8/8/Q7 w - - 0 1'] });
 
+// Escola de Táticas (dez/2026): depois da trilha, um mundo novo por tema. As jogadas certas são calculadas
+// (`forkMoves`, `pinMoves`, `doubleMoves` em tactics.ts); `test:kids` confere que toda posição tem resposta.
+const tq = (fen: string, accept: string[], ask: string, why: string, wrong: string) => ({ fen, accept, ask, why, wrong });
+const fork = (fen: string, ask: string, why: string) => tq(fen, forkMoves(fen), ask, why, 'Procure uma casa de onde a peça ataque duas peças pretas ao mesmo tempo.');
+const pin = (fen: string, ask: string, why: string) => tq(fen, pinMoves(fen), ask, why, 'Procure a linha em que uma peça preta fica na frente de outra mais valiosa.');
+const dbl = (fen: string, ask: string, why: string) => tq(fen, doubleMoves(fen), ask, why, 'Procure uma jogada que ameace duas coisas de uma vez.');
+WORLDS.push(
+  {
+    id: 'garfo', extra: true, tactic: true, name: 'Garfo', hero: 'n', char: 'Caco, o Cavalo', color: '#ff9a3d', sticker: 'Caco do garfo',
+    intro: ['Bem-vindo à Escola de Táticas! Aqui a gente aprende truques de campeão.', 'O primeiro truque é o GARFO: uma peça ataca duas peças do outro time ao mesmo tempo.', 'O outro time só consegue salvar uma. A outra você captura!', 'Eu, o cavalo, sou o rei do garfo, porque pulo em L para todo lado!'],
+    levels: [
+      { id: 't1', name: 'Garfo do cavalo', say: 'Pule para uma casa de onde o cavalo ataque duas peças pretas!', tip: 'Conte o L a partir de cada casa: de qual delas o cavalo alcança duas peças pretas?', type: 'move', items: [
+        fork('8/8/8/r1N3k1/8/8/6K1/q7 w - - 0 1', 'Ataque a rainha e a torre ao mesmo tempo!', 'Garfo! As duas estão atacadas: uma delas vai ser sua.'),
+        fork('8/4k3/P1n5/1K6/7N/6r1/8/8 w - - 0 1', 'Dê xeque e ataque a torre junto!', 'O rei precisa fugir do xeque, e a torre fica para você.'),
+      ] },
+      { id: 't2', name: 'Garfo com xeque', say: 'Xeque e ataque juntos: o garfo mais forte!', tip: 'Quando o garfo dá xeque, o outro time é obrigado a salvar o rei primeiro.', type: 'move', items: [
+        fork('8/r1r5/8/3K2N1/5k2/P7/7p/8 w - - 0 1', 'Dê xeque com o cavalo e ataque uma torre!', 'Xeque e torre atacada: depois que o rei fugir, a torre é sua.'),
+        fork('6K1/7r/P3N3/8/4k3/1r6/5p2/8 w - - 0 1', 'Tem duas torres pretas. Garfo nelas com xeque!', 'Muito bem! O cavalo ataca o rei e uma torre ao mesmo tempo.'),
+        fork('4k3/8/8/2n1b3/8/3P4/8/4K3 w - - 0 1', 'Até o peão dá garfo! Ande com ele para atacar as duas peças.', 'O peão ataca o cavalo e o bispo: o garfo do peão vale muito!'),
+      ] },
+      { id: 't3', name: 'Garfo de bispo', say: 'O bispo também dá garfo, pelas diagonais!', tip: 'Olhe as diagonais que passam pelo rei preto e por outra peça preta.', type: 'move', items: [
+        fork('8/4K3/1k3r2/8/2b5/5b2/1BP5/8 w - - 0 1', 'Dê xeque com o bispo e ataque a torre!', 'O bispo ataca nas duas diagonais ao mesmo tempo.'),
+        fork('3q4/8/4KP2/k3B3/8/8/3r4/8 w - - 0 1', 'Garfo no rei e na torre!', 'Xeque no rei e a torre atacada pela outra diagonal.'),
+        fork('8/1q6/7k/4BK2/8/p7/3r4/8 w - - 0 1', 'Mais um garfo de bispo com xeque!', 'Você já é especialista em garfo!'),
+      ] },
+    ],
+  },
+  {
+    id: 'cravada', extra: true, tactic: true, name: 'Cravada', hero: 'b', char: 'Bia, a Bispa', color: '#b07cff', sticker: 'Bia da cravada',
+    intro: ['O segundo truque é a CRAVADA!', 'Quando uma peça preta fica na frente do rei dela, ela fica presa: se sair, o rei fica em xeque.', 'Torre, bispo e rainha são as peças que cravam, porque andam em linha.'],
+    levels: [
+      { id: 't4', name: 'Cravada no rei', say: 'Prenda uma peça preta na frente do rei dela!', tip: 'Procure uma linha com o rei preto e uma peça preta na frente dele.', type: 'move', items: [
+        pin('8/1B6/5K2/2r5/8/3n4/4k3/8 w - - 0 1', 'Crave o cavalo na frente do rei!', 'O cavalo não pode sair: o rei ficaria em xeque.'),
+        pin('8/6R1/8/2P5/K3b3/2r1k3/8/8 w - - 0 1', 'Agora com a torre: crave o bispo!', 'O bispo está preso na frente do rei.'),
+      ] },
+      { id: 't5', name: 'Cravada na fileira', say: 'Use a torre na fileira de trás!', tip: 'A torre crava em linha reta: olhe a fileira e a coluna do rei preto.', type: 'move', items: [
+        pin('k1n5/8/8/8/8/6R1/4n3/6bK w - - 0 1', 'Crave o cavalo na fileira do rei!', 'Cravado! Agora dá para atacar o cavalo de novo.'),
+        pin('3K4/7R/5n2/8/8/8/1r6/1k3n2 w - - 0 1', 'O rei preto está na primeira fileira. Crave o cavalo!', 'O cavalo ficou preso na fileira.'),
+        pin('6b1/4P3/4r2R/8/8/2K5/8/k4n2 w - - 0 1', 'Mais uma cravada na fileira!', 'Você viu a linha certa!'),
+      ] },
+      { id: 't6', name: 'Cravada na rainha', say: 'Também dá para cravar uma peça na frente da rainha!', tip: 'Atrás da peça cravada pode estar o rei, a rainha ou uma torre.', type: 'move', items: [
+        pin('4n1q1/8/8/1P3K2/1q6/8/2R5/5k2 w - - 0 1', 'Crave o cavalo na frente da rainha!', 'Se o cavalo sair, a rainha fica atacada.'),
+        pin('3r4/8/3n4/1q6/8/8/K1R5/6k1 w - - 0 1', 'Crave o cavalo na frente da torre preta!', 'O cavalo protege a torre: ele não pode sair.'),
+        pin('4k3/5r1P/3b4/8/8/3B3K/8/8 w - - 0 1', 'Use o bispo para cravar a torre no rei!', 'A torre ficou presa na frente do rei. Cravada de campeão!'),
+      ] },
+    ],
+  },
+  {
+    id: 'duplo', extra: true, tactic: true, name: 'Ataque duplo', hero: 'q', char: 'Rita, a Rainha', color: '#ff6b8a', sticker: 'Rita do ataque duplo',
+    intro: ['O terceiro truque é o ATAQUE DUPLO!', 'Com uma jogada só, você ameaça duas peças que estão sozinhas, sem proteção.', 'Eu, a rainha, ando para todo lado: sou ótima nisso!'],
+    levels: [
+      { id: 't7', name: 'Duas ameaças', say: 'Ameace duas peças soltas de uma vez!', tip: 'Peça solta é a que nenhuma peça preta protege.', type: 'move', items: [
+        dbl('K7/Q7/8/4n3/8/3k4/5n2/8 w - - 0 1', 'Ameace os dois cavalos ao mesmo tempo!', 'Os dois cavalos estão atacados: um vai ser seu.'),
+        dbl('2n5/8/1R4b1/1b3k2/8/8/2K5/8 w - - 0 1', 'Com a torre: ameace duas peças!', 'A torre ataca pela fileira e pela coluna.'),
+      ] },
+      { id: 't8', name: 'Xeque e ameaça', say: 'Dê xeque e ameace uma peça solta junto!', tip: 'Depois do xeque, o outro time não tem tempo de salvar a peça.', type: 'move', items: [
+        dbl('8/2k5/8/8/2p5/8/K2Q4/4r3 w - - 0 1', 'Xeque e ataque na torre!', 'O rei foge e a torre fica para você.'),
+        dbl('8/n7/2Q3n1/6k1/8/4K3/1r6/8 w - - 0 1', 'Xeque e ataque num cavalo!', 'Ataque duplo com xeque: perfeito!'),
+        dbl('8/8/2r5/8/8/k6p/4Q3/K7 w - - 0 1', 'Encontre o xeque que ataca a torre!', 'A rainha alcança o rei e a torre ao mesmo tempo.'),
+      ] },
+      { id: 't9', name: 'Desafio da rainha', say: 'O desafio final da Escola de Táticas!', tip: 'Procure as diagonais e as linhas que passam pelo rei preto.', type: 'move', items: [
+        dbl('1r6/6Q1/4P3/8/8/8/4k1K1/3q4 w - - 0 1', 'Xeque e ataque na torre!', 'A rainha deu xeque pela coluna e atacou a torre pela diagonal.'),
+        dbl('1b6/7K/1k6/8/8/5q2/3Q4/8 w - - 0 1', 'Xeque e ataque no bispo!', 'Mais um ataque duplo!'),
+        dbl('2K4k/8/8/5P2/6p1/6Q1/3r4/1r6 w - - 0 1', 'O último: xeque na diagonal grande e ataque numa torre!', 'Você terminou a Escola de Táticas!'),
+      ] },
+    ],
+  },
+);
+
 /** Trilha (dez/2026, issue #34): em cada mundo, como a peça anda, como ela captura e a mini-partida.
  *  No rei: anda, captura e xeque-mate; depois vem a partida completa. As outras fases ficam guardadas fora da trilha;
  *  as bônus (armadilhas) continuam como extra. Mate e Jogadas Especiais viraram mundos extras (`extra`). */
@@ -266,7 +337,9 @@ for (const w of WORLDS) {
 WORLDS.sort((a, b) => +!!a.extra - +!!b.extra);
 /** Mundos da trilha (o mapa) e os extras (abrem depois da partida completa). */
 export const TRAIL = WORLDS.filter(w => !w.extra);
-export const EXTRAS = WORLDS.filter(w => w.extra);
+export const EXTRAS = WORLDS.filter(w => w.extra && !w.tactic);
+/** Escola de Táticas: um mundo abre o outro, depois da partida completa. */
+export const TACTICS = WORLDS.filter(w => w.tactic);
 /** Liga dos Robôs, escolha do estilo, Caminho do Mestre e extras abrem depois deste mundo. */
 export const LEAGUE_AFTER = 'amigo';
 
