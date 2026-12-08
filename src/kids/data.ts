@@ -237,13 +237,18 @@ const ORDER: Record<string, string[]> = {
   mate: ['m1', 'm4', 'm2', 'm5', 'm6', 'm3'],
   especiais: ['e1', 'e2', 'e3', 'e4', 'e5'],
 };
-for (const w of WORLDS) {
-  w.levels.push(...(NEW_LEVELS[w.id] ?? []));
-  const o = ORDER[w.id]; if (o) w.levels.sort((a, b) => o.indexOf(a.id) - o.indexOf(b.id));
-}
 /** As fases que cada mundo tinha antes das novas: quem já tinha terminado continua com o mundo feito. */
 export const LEGACY_CORE: Record<string, string[]> = { peao: ['p1', 'p2', 'p3'], torre: ['r1', 'r2', 'r3'], bispo: ['b1', 'b2', 'b3'], cavalo: ['n1', 'n2', 'n3'], rainha: ['q1', 'q2', 'q3'], rei: ['k1', 'k2', 'k3'], mate: ['m1', 'm2', 'm3'], especiais: ['e1', 'e2', 'e3'], amigo: ['g1'] };
 export const LEGACY_BEFORE = Date.UTC(2026, 11, 7);
+/** Trilha curta (dez/2026): cada mundo fica só com as 3 fases principais (as originais, do fácil ao difícil)
+ *  e a bônus, para a criança chegar logo nos confrontos. As outras de `NEW_LEVELS` ficam guardadas fora da trilha. */
+export const SHORT_TRAIL = true;
+for (const w of WORLDS) {
+  w.levels.push(...(NEW_LEVELS[w.id] ?? []));
+  const o = ORDER[w.id]; if (o) w.levels.sort((a, b) => o.indexOf(a.id) - o.indexOf(b.id));
+  const core = LEGACY_CORE[w.id];
+  if (SHORT_TRAIL && core) w.levels = w.levels.filter(l => l.bonus || core.includes(l.id));
+}
 
 // Uma faixa por mundo, na ordem da trilha.
 const BELT_OF: Record<string, number> = { peao: 0, torre: 1, bispo: 2, cavalo: 3, rainha: 4, rei: 5, mate: 6, especiais: 7, amigo: 8 };
