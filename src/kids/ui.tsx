@@ -45,6 +45,9 @@ export type Cell = { kind?: Kind; color?: 'w' | 'b'; star?: boolean; rock?: bool
 type Trap = { kind: 'hole' | 'portal' | 'ice'; at: string; to: string } | null | undefined;
 
 /** Tabuleiro pequeno (n×n) de toque. As casas entram em onda, o herói desliza e reage, e as armadilhas se mexem. */
+/** Camada que ocupa a casa inteira, com o desenho no meio. */
+const CENTER = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center' as const, justifyContent: 'center' as const };
+
 export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTap, onDrop, flash, last, trap, heroMood, hint, gaze, say, moods }: {
   n: number; px: number; cells: Record<string, Cell>; hero?: { kind: Kind; at: string; color?: 'w' | 'b' } | null;
   dots?: string[]; danger?: string[]; sel?: string | null; onTap: (s: string) => void; flash?: 'ok' | 'bad' | null;
@@ -177,16 +180,17 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
           {danger.includes(a) ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: K.danger }} /> : null}
           {sel === a || drag?.from === a ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(124,200,255,0.45)' }} /> : null}
           {drag?.over === a && drag.from !== a ? <View style={{ position: 'absolute', left: 2, top: 2, right: 2, bottom: 2, borderRadius: 10, borderWidth: 4, borderColor: dots.includes(a) ? K.ok : '#ffffff' }} /> : null}
-          {c?.hole ? <Hole size={s * 0.86} /> : null}
-          {c?.portal ? <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}><Portal size={s * 0.86} /></Animated.View> : null}
-          {c?.rock ? <Rock size={s * 0.8} /> : null}
-          {c?.star ? <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-8deg', '8deg', '-8deg'] }) }] }}><Star size={s * 0.62} /></Animated.View> : null}
+          {/* Cada camada fica centralizada por cima da outra (antes elas se empilhavam e a bolinha ia para baixo do buraco). */}
+          {c?.hole ? <View pointerEvents="none" style={CENTER}><Hole size={s * 0.86} /></View> : null}
+          {c?.portal ? <View pointerEvents="none" style={CENTER}><Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}><Portal size={s * 0.86} /></Animated.View></View> : null}
+          {c?.rock ? <View pointerEvents="none" style={CENTER}><Rock size={s * 0.8} /></View> : null}
+          {c?.star ? <View pointerEvents="none" style={CENTER}><Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-8deg', '8deg', '-8deg'] }) }] }}><Star size={s * 0.62} /></Animated.View></View> : null}
           {c?.kind ? (last && last.to === a
             ? <MoveFx key={`${last.from}${last.to}${last.n}`} skin={skinById(skinSet[c.color ?? 'b'])} size={s} dx={(xy(last.from)[0] - x) * s} dy={(y - xy(last.from)[1]) * s} ms={260}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} /></MoveFx>
             : <View style={{ opacity: drag?.from === a ? 0.25 : c.shield ? 0.95 : 1 }}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} mood={moods?.[c.color ?? 'b'] ?? (capturable ? 'perigo' : 'feliz')} /></View>) : null}
           {dots.includes(a) ? (c?.kind || c?.star
             ? <View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, right: 3, bottom: 3, borderRadius: s, borderWidth: 4, borderColor: K.yellow }} />
-            : <View pointerEvents="none" style={{ width: s * 0.3, height: s * 0.3, borderRadius: s, backgroundColor: K.yellow, borderWidth: 3, borderColor: K.ink }} />) : null}
+            : <View pointerEvents="none" style={CENTER}><View style={{ width: s * 0.3, height: s * 0.3, borderRadius: s, backgroundColor: c?.hole ? K.bad : K.yellow, borderWidth: 3, borderColor: K.ink }} /></View>) : null}
         </View>
       </Animated.View>,
     );
