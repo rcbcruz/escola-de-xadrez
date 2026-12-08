@@ -1,8 +1,10 @@
 // Confere a Arena dos Robôs: cada robô ganha do anterior na maioria das partidas, e o treinador
 // percebe peça sem proteção, xeque-mate perdido e captura boa.  npx tsx scripts/arena-test.ts
 import { Chess } from 'chess.js';
-import { afterKidMove, botById, botMove, BotId, BOTS, freeCapture, nextTrainLevel, points, PREP, TRAIN_MAX, trainBot, trainCfg } from '../src/kids/arena';
-import { MENTORS } from '../src/kids/mentors';
+import { afterKidMove, bookMove, botById, botMove, BotId, BOTS, freeCapture, nextTrainLevel, points, PREP, TRAIN_MAX, trainBot, trainCfg } from '../src/kids/arena';
+import { MENTORS, progressOf, stepOpen } from '../src/kids/mentors';
+import { mentorComment } from '../src/kids/mentorTalk';
+import { POS } from '../src/kids/masterGames';
 
 let seed = 7;
 const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -101,5 +103,45 @@ for (let L = 2; L <= TRAIN_MAX; L++) { const a = trainCfg(L - 1), b = trainCfg(L
 for (const L of [1, 15, TRAIN_MAX]) { const c = new Chess(); const t0 = Date.now(); const m = botMove(c.fen(), 'treino', rnd, L); check(!!m && c.moves().includes(m!.san), `robô do nível ${L} sem lance legal`); check(Date.now() - t0 < 4000, `robô do nível ${L} demorou`); check(trainBot(L).level === L, 'nível do robô'); }
 check(nextTrainLevel(5, 'win', 3) === 7 && nextTrainLevel(5, 'win', 1) === 6 && nextTrainLevel(1, 'loss', 0) === 1 && nextTrainLevel(TRAIN_MAX, 'win', 3) === TRAIN_MAX, 'sobe e desce do torneio');
 console.log('ok torneio sem fim');
+// 5) Partidas reais (masterGames.ts): toda jogada aceita é legal; a última de cada sequência com # dá mate mesmo.
+for (const [id, steps] of Object.entries(POS)) steps.forEach(([fen, acc], i) => {
+  const c = new Chess(fen); const all = c.moves();
+  check(acc.length > 0 && acc.every(x => all.includes(x)), `partida ${id}.${i}: jogada aceita ilegal`);
+  for (const x of acc.filter(x => x.endsWith('#'))) { const t = new Chess(fen); t.move(x); check(t.isCheckmate(), `partida ${id}.${i}: ${x} não é mate`); }
+});
+// 6) Aberturas dos mestres: o robô responde 1.e4 com a abertura dele.
+{
+  const after = (line: string) => { const c = new Chess(); line.split(' ').forEach(m => c.move(m)); return c.fen(); };
+  check(bookMove(after('e4'), 'fischer', () => 0)?.san === 'c5', 'Fischer responde 1.e4 com a Siciliana');
+  check(bookMove(after('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3'), 'kasparov', () => 0)?.san === 'a6', 'Kasparov joga a Najdorf');
+  check(bookMove(after('d4'), 'judit', () => 0)?.san === 'Nf6', 'Judit responde 1.d4 com Cf6');
+  check(bookMove(after('e4'), 'magnus', () => 0)?.san === 'e5', 'Magnus responde 1.e4 com e5');
+  check(!bookMove(after('e4'), 'bop'), 'robôs comuns não têm livro');
+  const m = botMove(after('e4'), 'mequinho', rnd) as any; check(m?.san === 'c5' && !!m.book, 'robô Mequinho usa o livro e diz o nome');
+}
+// 7) O mestre comenta do jeito dele.
+{
+  const start = new Chess();
+  check(/dormindo/.test(mentorComment(start, 'kasparov', true)?.text ?? ''), 'Kasparov fala de tirar as peças de casa');
+  // Cavalo branco em e5 atacado pelo peão d6: Mequinho e Fischer avisam (com seta, no treinador).
+  const hang = new Chess('rnbqkb1r/ppp2ppp/3p1n2/4N3/8/8/PPPPPPPP/RNBQKB1R w KQkq - 0 4');
+  const mq = mentorComment(hang, 'mequinho', true); check(/atacad/.test(mq?.text ?? '') && !!mq?.arrow, 'Mequinho avisa da peça atacada');
+  check(/proteja/.test(mentorComment(hang, 'fischer', true)?.text ?? ''), 'Fischer avisa da peça solta');
+  check(!mentorComment(hang, 'fischer', false)?.arrow, 'nos chefões o mestre não mostra a casa');
+  check(/xeque/.test(mentorComment(new Chess('4k3/8/8/8/8/8/8/R3K3 w - - 0 1'), 'judit', true)?.text ?? ''), 'Judit procura os xeques');
+  check(/troca|final|rei para o meio/.test(mentorComment(new Chess('4k3/8/8/8/8/8/8/R3K2Q w - - 0 1'), 'magnus', true)?.text ?? ''), 'Magnus fala de final/trocas');
+  check(mentorComment(start, 'judit', true)?.by === 'judit', 'comentário marca quem fala');
+}
+// 8) Nível no caminho: desafio vencido = Mestre, mesmo com aulas novas por fazer; 3 passos = Aprendiz.
+{
+  check(progressOf({ mentor: 'judit', switched: true, path: { judit1: 3, judit2: 3, judit3: 3, judit4: 3, judit5: 3 }, belts: [] }).stage === 3, 'desafio vencido é Mestre');
+  check(progressOf({ mentor: 'judit', switched: true, path: { judit1: 3, judit2: 3, judit3: 3 }, belts: [] }).stage === 1, '3 passos é Aprendiz');
+  check(progressOf({ mentor: 'judit', switched: true, path: { judit1: 3, judit2: 3, judit3: 3, judit4: 3, judit6: 3, judit7: 3, judit8: 3 }, belts: [] }).stage === 2, 'sem o desafio no máximo Craque');
+}
+{
+  const j = MENTORS.find(m => m.id === 'judit')!;
+  check(stepOpen(j, { judit1: 3, judit2: 3, judit3: 3, judit4: 3, judit5: 3 }, j.path.length - 1), 'quem já venceu o desafio pode jogar de novo');
+  check(!stepOpen(j, { judit1: 3 }, j.path.length - 1), 'desafio tranca sem as aulas');
+}
 console.log(fails ? `${fails} problema(s)` : 'tudo certo');
 process.exit(fails ? 1 : 0);
