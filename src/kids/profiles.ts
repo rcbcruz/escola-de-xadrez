@@ -13,6 +13,7 @@ export type Kid = {
   /** Liga dos Robôs: vitórias, partidas e melhores estrelas contra cada robô. */ arena?: Partial<Record<string, { wins: number; games: number; stars: number }>>;
   /** Ajustes da engrenagem: cores para daltonismo e peças clássicas do xadrez no tabuleiro. */ colorblind?: boolean; classic?: boolean;
   /** Como foi cada fase (só no aparelho, para os pais verem onde a criança trava): vezes que entrou, terminou, saiu sem terminar e tempo total. */ stats?: Record<string, LevelStat>;
+  /** Partidas jogadas com alguém de casa (no mesmo aparelho). */ home?: { games: number };
   /** Desafio do dia: estrelas de cada dia feito (data → estrelas). Faltar um dia não tira nada. */ challenge?: Record<string, number>;
   stars: Record<string, number>; seen: string[]; minutes: Record<string, number>; belts: { name: string; at: number }[]; created: number;
 };
