@@ -1,5 +1,5 @@
 // Mapa do Xequinho: uma trilha que sobe pelos mundos. Cada mundo é uma ilha redonda com o personagem;
-// o mundo da vez pulsa e o avatar da criança espera ao lado dele.
+// o mundo da vez pulsa e o herói dele chama com um balão "Vamos!" (um personagem só, sem o avatar repetido).
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -136,10 +136,10 @@ export function TrailMap({ kid, width, onOpen, onFinale }: { kid: Kid; width: nu
               </View>
             </View>
             {here ? (
-              <View pointerEvents="box-none" style={{ position: 'absolute', top: -20, [left ? 'left' : 'right']: NODE + 2, alignItems: 'center' }}>
-                <View style={{ backgroundColor: K.yellow, borderRadius: 12, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ fontFamily: KF.title, fontSize: 14, color: K.ink }}>Vamos!</Text></View>
-                <KidPiece kind={kid.avatar} size={64} mood="animado" tickle />
-                <View pointerEvents="none" style={{ position: 'absolute', top: -34, right: -26 }}><Faisca size={34} /></View>
+              // Um personagem só: o herói da ilha fala "Vamos!" num balão, e a Faísca voa do lado.
+              <View pointerEvents="none" style={{ position: 'absolute', top: -14, [left ? 'left' : 'right']: NODE - 26, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                <View style={{ backgroundColor: K.yellow, borderRadius: 14, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 10, paddingVertical: 3 }}><Text style={{ fontFamily: KF.title, fontSize: 15, color: K.ink }}>Vamos!</Text></View>
+                <Faisca size={30} />
               </View>
             ) : null}
           </View>
