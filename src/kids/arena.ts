@@ -2,8 +2,9 @@
 // que comenta cada lance da criança. Os níveis são aproximados, no estilo dos bots de 250 a 700 do chess.com.
 import { Chess, Move, Square } from 'chess.js';
 import type { MoveL } from './data';
+import { isSeason, SEASONS, SeasonId, seasonById } from './season';
 
-export type BotId = 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca' | 'treino' | MentorBotId;
+export type BotId = 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca' | 'treino' | SeasonId | MentorBotId;
 /** Robôs treinados em cada estilo de jogador (desafio final do Caminho do Mestre). */
 export type MentorBotId = 'judit' | 'kasparov' | 'mequinho' | 'magnus' | 'fischer';
 /** Desenho do adversário: robozinho, pirata, dragão ou o Lorde Bagunça. */
@@ -61,7 +62,16 @@ export const BOTS: Bot[] = [
 ];
 /** Nomes antigos dos robôs (antes dos chefões), para o progresso não se perder. */
 export const OLD_IDS: Record<string, BotId> = { zuca: 'ferrugem', tico: 'dragao', mega: 'bagunca' };
-export const botById = (id: string) => BOTS.find(b => b.id === id)!;
+export const botById = (id: string): Bot => BOTS.find(b => b.id === id) ?? (isSeason(id) ? seasonBot(id) : BOTS[0]);
+
+/** Chefão do evento da época (Natal, Páscoa...): força do Torneio sem fim no nível da criança (mínimo 6). */
+export function seasonBot(id: SeasonId, level = 8): Bot {
+  const s = seasonById(id)!; const L = Math.max(6, level);
+  return { id, name: s.boss, short: s.short, rating: 200 + L * 25, color: s.color, look: 'robo', boss: 1, coach: L < 8, level: L, art: s.art,
+    style: s.about, lesson: 'É um chefão de festa: jogue com calma, proteja as suas peças e procure o xeque-mate.',
+    tip: 'antes de cada jogada, veja se alguma peça sua está atacada e se dá para capturar uma peça solta.', taunts: s.taunts };
+}
+export const SEASON_BOTS = SEASONS.map(s => s.id);
 
 // ---------- Torneio sem fim ----------
 // Um robô que acompanha a criança: ganhou, o próximo fica um nível mais forte; perdeu, um nível mais fraco.
@@ -194,8 +204,8 @@ export function botMove(fen: string, id: BotId, rnd: () => number = Math.random,
     const checks = ms.filter(m => m.san.includes('+'));
     return checks.length && rnd() < 0.3 ? pickRandom(checks, rnd) : pickRandom(ms, rnd);
   }
-  const cfg = { ferrugem: { depth: 2, noise: 140, blunder: 0.15 }, dragao: { depth: 2, noise: 60, blunder: 0.08 }, bagunca: { depth: 3, noise: 30, blunder: 0.04 },
-    treino: trainCfg(level), judit: { depth: 2, noise: 110, blunder: 0.14 }, magnus: { depth: 2, noise: 70, blunder: 0.10 }, mequinho: { depth: 2, noise: 90, blunder: 0.12 }, kasparov: { depth: 2, noise: 90, blunder: 0.12 }, fischer: { depth: 2, noise: 80, blunder: 0.11 } }[id];
+  const cfg = isSeason(id) ? trainCfg(level) : { ferrugem: { depth: 2, noise: 140, blunder: 0.15 }, dragao: { depth: 2, noise: 60, blunder: 0.08 }, bagunca: { depth: 3, noise: 30, blunder: 0.04 },
+    treino: trainCfg(level), judit: { depth: 2, noise: 110, blunder: 0.14 }, magnus: { depth: 2, noise: 70, blunder: 0.10 }, mequinho: { depth: 2, noise: 90, blunder: 0.12 }, kasparov: { depth: 2, noise: 90, blunder: 0.12 }, fischer: { depth: 2, noise: 80, blunder: 0.11 } }[id as Exclude<BotId, SeasonId | 'bip' | 'bop'>];
   const mate = mateIn1(c); if (mate) return mate;
   if (rnd() < cfg.blunder) return pickRandom(ms, rnd);
   const style = STYLE[id as MentorBotId];

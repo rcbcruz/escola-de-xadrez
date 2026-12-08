@@ -249,6 +249,7 @@ function CapStars({ s, piece, skin }: CapProps) {
 const CAP: Record<SkinId, (p: CapProps) => React.ReactElement> = {
   turma: CapStars, bip: CapZap, bop: CapFly, ferrugem: CapSplash, dragao: CapFire, bagunca: CapTwister, monstros: CapBoo, gelo: CapCrack, espaco: CapBeam,
   judit: CapFire, kasparov: CapBolt, mequinho: CapLeaves, magnus: CapCrack, fischer: CapTarget,
+  natal: CapCrack, ferias: CapSplash, pascoa: CapStars, junina: CapStars, criancas: CapStars, saci: CapTwister,
 };
 /** Conjunto que decide o efeito da captura: o da peça capturada, menos quando quem captura joga com as peças
  *  de um mestre (aí vale o do mestre: fogo da Judit, raio do Kasparov...). */
@@ -384,6 +385,7 @@ function MvWarp({ s, dx, dy, ms, children }: MoveProps) {
 const MOVE: Record<SkinId, (p: MoveProps) => React.ReactElement> = {
   turma: MvHop, bip: MvRoll, bop: MvFly, ferrugem: MvSail, dragao: MvFire, bagunca: MvSpin, monstros: MvGhost, gelo: MvSkate, espaco: MvWarp,
   judit: MvFire, kasparov: MvWarp, mequinho: MvHop, magnus: MvSkate, fischer: MvHop,
+  natal: MvSkate, ferias: MvSail, pascoa: MvHop, junina: MvHop, criancas: MvHop, saci: MvSpin,
 };
 /** A peça indo de (dx, dy) até a casa dela, do jeito do conjunto. */
 export function MoveFx({ skin, size, dx, dy, ms = 190, children }: { skin: Skin; size: number; dx: number; dy: number; ms?: number; children: React.ReactNode }) {
