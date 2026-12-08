@@ -137,16 +137,17 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { on
           </View>
         </Pressable> : null}
         {edit ? <Text style={{ fontFamily: F.body, fontSize: 14, color: KIDS_ONLY ? K.ink : t.mute }}>Toque no nome para mudar. Apagar remove o perfil e o progresso da criança deste aparelho.</Text> : null}
-        {kids.length ? (
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+        {/* A Área dos pais aparece sempre, até no primeiro acesso (sem nenhuma criança ainda); "Editar perfis" só quando há perfis. */}
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+          {kids.length ? (
             <Pressable onPress={() => { if (edit) { setEdit(false); setDel(null); } else { setGateFor('edit'); setGate(true); } }} style={KIDS_ONLY ? pill : { padding: 12 }}>
               <Text style={{ fontFamily: F.semi, fontSize: 15, color: KIDS_ONLY ? K.ink : edit ? t.accent : t.mute }}>{edit ? 'Pronto' : 'Editar perfis'}</Text>
             </Pressable>
-            <Pressable onPress={() => { setGateFor('parents'); setGate(true); }} style={KIDS_ONLY ? pill : { padding: 12 }}>
-              <Text style={{ fontFamily: F.semi, fontSize: 15, color: KIDS_ONLY ? K.ink : t.mute }}>Área dos pais</Text>
-            </Pressable>
-          </View>
-        ) : null}
+          ) : null}
+          <Pressable onPress={() => { setGateFor('parents'); setGate(true); }} style={KIDS_ONLY ? pill : { padding: 12 }}>
+            <Text style={{ fontFamily: F.semi, fontSize: 15, color: KIDS_ONLY ? K.ink : t.mute }}>Área dos pais</Text>
+          </Pressable>
+        </View>
         {KIDS_ONLY && onWhy ? (
           <Pressable onPress={onWhy} style={[pill, { alignSelf: 'center' }]} accessibilityRole="button">
             <Text style={{ fontFamily: F.semi, fontSize: 15, color: K.ink }}>Por que xadrez? (para os pais)</Text>
