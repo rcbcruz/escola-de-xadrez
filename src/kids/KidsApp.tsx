@@ -7,6 +7,8 @@ import { BELTS, EXTRAS, Level, MAX_STARS, TRAIL, World, WORLDS } from './data';
 import { PieceCard } from './PieceCard';
 import { BottomBar, BulbIcon, Gear, Icons, PlayButton, SettingsSheet, SpeakerIcon } from './Chrome';
 import { setPrefs } from './prefs';
+import { DailyCard, DailyDone, DAILY_BONUS, doneToday } from './DailyScreens';
+import { dailyLevel, dayKey } from './daily';
 import { CollectGame, EscapeGame, FriendlyGame, MateGame, MoveGame, QuizGame, RaceGame, BattleGame } from './Levels';
 import { Kid, today, totalStars, unlocked, useKids, worldDone, worldStars, syncBelts, dailyOf, MISSIONS, firstGameDone, trailDone, nextLevel, LevelStat } from './profiles';
 import { setCalm, useCalm } from './motion';
@@ -32,6 +34,7 @@ import { Bubble, Coin, Dots, K, KBtn, KCard, KF, KidPiece, speak, Star, Lock, Di
 
 type View_ = { k: 'map' } | { k: 'story' } | { k: 'colecao' } | { k: 'loja' } | { k: 'party' } | { k: 'league' } | { k: 'leagueGame'; bot: BotId; run: number } | { k: 'leagueWin'; bot: BotId; stars: number; note?: string; first: boolean } | { k: 'leaguePrep'; bot: BotId; run: number } | { k: 'leaguePrepDone'; bot: BotId; stars: number; note?: string } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string; prev: number; now: number; note?: string; evolve?: number }
   | { k: 'album' } | { k: 'rest' }
+  | { k: 'daily'; run: number } | { k: 'dailyDone'; stars: number; coins: number }
   | { k: 'mentorPick' } | { k: 'mentor' } | { k: 'path' } | { k: 'pathStep'; i: number; run: number } | { k: 'pathDone'; i: number; stars: number; note?: string; evolve?: number } | { k: 'duel'; run: number } | { k: 'duelWin'; stars: number; note?: string; first: boolean };
 
 const REST_AFTER = 20; // minutos
@@ -312,7 +315,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         <View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: K.yellow, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={kid.avatar} size={40} tickle /></View>
       )}
       <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }} numberOfLines={1}>{v.k === 'map' ? kid.name : v.k === 'colecao' ? 'Coleção' : v.k === 'loja' ? 'Loja' : v.k === 'album' ? 'Meu álbum' : v.k === 'mentorPick' ? 'Escolha seu estilo' : v.k === 'mentor' ? 'Meu estilo' : v.k === 'path' ? 'Caminho do Mestre' : v.k === 'level' ? world(v.w).levels.find(x => x.id === v.l)?.name ?? '' : ''}</Text>
+        <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }} numberOfLines={1}>{v.k === 'map' ? kid.name : v.k === 'colecao' ? 'Coleção' : v.k === 'loja' ? 'Loja' : v.k === 'album' ? 'Meu álbum' : v.k === 'mentorPick' ? 'Escolha seu estilo' : v.k === 'mentor' ? 'Meu estilo' : v.k === 'path' ? 'Caminho do Mestre' : v.k === 'daily' || v.k === 'dailyDone' ? 'Desafio do dia' : v.k === 'level' ? world(v.w).levels.find(x => x.id === v.l)?.name ?? '' : ''}</Text>
         {/* Topo apertado (estrelas, moedas e Sair): só o nome e o nível no caminho até Mestre. */}
         {v.k === 'map' ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }} numberOfLines={1}>{mentor ? stageName(mentor, kidStage(kid)) : `${TRAIL.filter(w => worldDone(kid, w.id)).length}/${TRAIL.length} mundos`}</Text> : null}
       </View>
@@ -348,6 +351,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         {/* O caminho óbvio: um botão grande que leva direto para a próxima fase. */}
         {nl && nw ? <PlayButton hero={nw.hero} color={nw.color} sub={nl.name} onPress={goNext} />
           : firstGameDone(kid) ? <PlayButton hero="k" color="#8e9bff" sub="Liga dos Robôs" onPress={() => setV({ k: 'league' })} /> : null}
+        {firstGameDone(kid) ? <DailyCard kid={kid} onOpen={() => setV({ k: 'daily', run: Date.now() })} /> : null}
         {totalStars(kid) > 0 ? (
           <Missions kid={kid} onChest={() => {
             update(kid.id, k => ({ ...k, daily: { ...dailyOf(k), claimed: true }, coins: coinsOf(k) + COINS.chest }));
@@ -356,6 +360,26 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         ) : null}
         <TrailMap kid={kid} width={mw} onOpen={(w) => { const seen = kid.seen.includes(w.id); setV({ k: 'world', w: w.id, step: seen ? 99 : 0 }); if (!seen) say(w.intro[0]); }} onFinale={() => setV({ k: 'party' })} />
         {firstGameDone(kid) ? <ExtrasCard kid={kid} onOpen={w => { const seen = kid.seen.includes(w.id); setV({ k: 'world', w: w.id, step: seen ? 99 : 0 }); if (!seen) say(w.intro[0]); }} /> : null}
+      </View>
+    );
+  } else if (v.k === 'daily') {
+    // Desafio do dia: 3 problemas (capturar a peça solta, salvar a sua peça, xeque-mate), iguais para todos no dia.
+    body = (
+      <View style={{ gap: 12 }}>
+        <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink, textAlign: 'center', backgroundColor: K.card, borderRadius: 14, borderWidth: 3, borderColor: K.ink, padding: 8 }}>Três problemas novos todo dia. Amanhã tem outros!</Text>
+        <MoveGame key={v.run} level={dailyLevel()} px={px} onDone={(stars) => {
+          const first = !doneToday(kid); const coins = first ? stars * COINS.star + DAILY_BONUS : 0;
+          update(kid.id, k => ({ ...k, challenge: { ...(k.challenge ?? {}), [dayKey()]: Math.max(k.challenge?.[dayKey()] ?? 0, stars) }, coins: coinsOf(k) + coins }));
+          sfx('win'); setV({ k: 'dailyDone', stars, coins });
+        }} />
+      </View>
+    );
+  } else if (v.k === 'dailyDone') {
+    body = <DailyDone kid={kid} stars={v.stars} coins={v.coins} />;
+    footer = (
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <KBtn small kind="white" title="Fazer de novo" onPress={() => setV({ k: 'daily', run: Date.now() })} style={{ flex: 1 }} />
+        <KBtn small title="Mapa" onPress={() => setV({ k: 'map' })} style={{ flex: 1 }} />
       </View>
     );
   } else if (v.k === 'league') {
@@ -667,7 +691,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       <View style={{ height: ins.top }} />
       {top}
       {/* Cada tela começa do topo (sem herdar a rolagem da tela anterior). */}
-      <ScrollView key={v.k === 'level' || v.k === 'world' ? `${v.k}-${v.w}` : v.k} contentContainerStyle={{ padding: pad, paddingBottom: ins.bottom + (v.k === 'map' ? 110 : v.k === 'result' ? 150 : 32), width: '100%', maxWidth: W, alignSelf: 'center' }}>{body}</ScrollView>
+      <ScrollView key={v.k === 'level' || v.k === 'world' ? `${v.k}-${v.w}` : v.k} contentContainerStyle={{ padding: pad, paddingBottom: ins.bottom + (v.k === 'map' ? 110 : v.k === 'result' || v.k === 'dailyDone' ? 150 : 32), width: '100%', maxWidth: W, alignSelf: 'center' }}>{body}</ScrollView>
       {footer ? <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 10, paddingBottom: ins.bottom + 10, backgroundColor: '#ffffff', borderTopWidth: 3, borderColor: K.ink }}><View style={{ maxWidth: 528, width: '100%', alignSelf: 'center' }}>{footer}</View></View> : null}
       {v.k === 'map' ? <BottomBar bottom={ins.bottom} items={[
         { id: 'estilo', label: 'Estilo', icon: mentor ? <MentorArt id={mentor.id} size={36} stage={kidStage(kid)} /> : <MentorArt id={MENTORS[0].id} size={36} />, locked: !kid.mentor && !firstGameDone(kid) ? 'Escolha seu campeão depois da primeira partida completa.' : undefined, onPress: () => setV(kid.mentor ? { k: 'mentor' } : { k: 'mentorPick' }) },

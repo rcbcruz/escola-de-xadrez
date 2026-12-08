@@ -1,6 +1,7 @@
 // Confere as fases do Kids: par mínimo das coletas, rodadas de fuga possíveis, quiz e mates.
 import { Chess } from 'chess.js';
 import { CORE, TRAIL, WORLDS } from '../src/kids/data';
+import { dailyLevel } from '../src/kids/daily';
 import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, Board, danger, heroMoves, riskyMove, VALUE, warnAfter } from '../src/kids/engine';
 let bad = 0; const fail = (m: string) => { console.log('ERRO', m); bad++; };
 for (const w of WORLDS) for (const l of w.levels) {
@@ -76,6 +77,15 @@ for (const w of WORLDS) for (const l of w.levels) {
   const t = battleStart(6, [P('p', 'c3'), P('p', 'b3')], [P('p', 'd5'), P('p', 'f6')]);
   if (riskyMove(t, battleMoves(t, 'w').find(m => m.from === 'c3' && m.to === 'c4')!)) fail('peão protegido em c4 não é arriscado');
   console.log('ok casas perigosas e aviso da Faísca');
+}
+// Desafio do dia: 60 dias seguidos, cada problema com resposta e sem aceitar qualquer jogada.
+{
+  const d0 = new Date(2026, 11, 8); let n = 0;
+  for (let i = 0; i < 60; i++) {
+    const d = new Date(d0); d.setDate(d0.getDate() + i); const day = d.toLocaleDateString('sv-SE');
+    for (const it of dailyLevel(day).items) { const all = new Chess(it.fen).moves(); if (!it.accept.length || it.accept.some(m => !all.includes(m)) || it.accept.length >= all.length) fail(`desafio ${day}: ${it.fen}`); n++; }
+  }
+  console.log('ok desafio do dia:', n, 'problemas');
 }
 // Trilha: cada mundo com as fases do CORE, terminando na partida completa.
 for (const w of TRAIL) { const ids = w.levels.filter(l => !l.bonus).map(l => l.id).join(); if (ids !== (CORE[w.id] ?? []).join()) fail(`trilha de ${w.id}: ${ids}`); }
