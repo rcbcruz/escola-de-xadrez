@@ -5,6 +5,8 @@ import { dailyLevel } from '../src/kids/daily';
 import { activeSeason, easter, SEASONS } from '../src/kids/season';
 import { SKINS } from '../src/kids/skins';
 import { botById } from '../src/kids/arena';
+import { BADGES, badgesOf } from '../src/kids/badges';
+import { unlockAll } from '../src/kids/testKid';
 import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, Board, danger, heroMoves, riskyMove, VALUE, warnAfter } from '../src/kids/engine';
 let bad = 0; const fail = (m: string) => { console.log('ERRO', m); bad++; };
 for (const w of WORLDS) for (const l of w.levels) {
@@ -93,6 +95,15 @@ console.log('ok escola de táticas');
   if (e(2025) !== '2025-04-20' || e(2026) !== '2026-04-05' || e(2027) !== '2027-03-28') fail('data da Páscoa');
   for (const s of SEASONS) { if (!SKINS.some(k => k.from === s.id && k.season === s.id)) fail(`evento ${s.id} sem peças`); if (botById(s.id).name !== s.boss) fail(`evento ${s.id} sem chefão`); }
   console.log('ok eventos da época');
+}
+// Conquistas: ids únicos, perfil novo sem nenhuma, perfil com tudo liberado com as de fases, Liga, táticas, evento e mestre.
+{
+  const blank: any = { id: 'x', name: 'T', avatar: 'p', age: 'medio', voice: false, stars: {}, seen: [], minutes: {}, belts: [], created: 0 };
+  if (new Set(BADGES.map(b => b.id)).size !== BADGES.length) fail('conquistas com id repetido');
+  if (badgesOf(blank).length) fail('perfil novo já tem conquista');
+  const all = badgesOf(unlockAll(blank)).map(b => b.id);
+  for (const id of ['primeira', 'trilha', 'tres10', 'liga1', 'chefoes', 'taticas', 'evento', 'mestre']) if (!all.includes(id)) fail(`conquista ${id} não sai com tudo liberado`);
+  console.log('ok conquistas:', BADGES.length);
 }
 // Desafio do dia: 60 dias seguidos, cada problema com resposta e sem aceitar qualquer jogada.
 {
