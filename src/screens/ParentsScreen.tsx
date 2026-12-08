@@ -9,6 +9,7 @@ import { KIDS_ONLY } from '../kidsOnly';
 import { BOTS } from '../kids/arena';
 import WhyChessScreen from './WhyChessScreen';
 import VoiceStudio from './VoiceStudio';
+import { testLink, unlockAll } from '../kids/testKid';
 import { KidPiece } from '../kids/ui';
 import { useNav } from '../nav';
 import { F, useTheme } from '../theme';
@@ -16,17 +17,26 @@ import { Btn, Card, Header, Progress, Row, Screen, Section, Segmented, T } from 
 
 export default function ParentsScreen() {
   const t = useTheme(); const nav = useNav();
-  const { kids, update, remove } = useKids();
+  const { kids, add, update, remove } = useKids();
   const [del, setDel] = useState<string | null>(null);
   const [why, setWhy] = useState(false);
   const [studio, setStudio] = useState(false);
+  // Modo teste escondido: link com ?teste ou 5 toques no texto do topo.
+  const [taps, setTaps] = useState(0); const test = testLink() || taps >= 5;
   if (why) return <WhyChessScreen onBack={() => setWhy(false)} backText="Área dos pais" />;
   if (studio) return <VoiceStudio onBack={() => setStudio(false)} />;
   return (
     <Screen>
       {KIDS_ONLY ? <View style={{ alignItems: 'flex-start', marginBottom: -4 }}><XLogo height={34} /></View> : null}
       <Header title="Área dos pais" onBack={nav.pop} backText={KIDS_ONLY ? 'Voltar' : undefined} />
-      <T muted>O progresso de cada criança no Xequinho. Os perfis guardam só o primeiro nome e ficam neste aparelho.</T>
+      <Pressable onPress={() => setTaps(n => n + 1)}><T muted>O progresso de cada criança no Xequinho. Os perfis guardam só o primeiro nome e ficam neste aparelho.</T></Pressable>
+      {test ? (
+        <Card style={{ gap: 8, borderWidth: 2, borderColor: t.accent }}>
+          <T v="strong">Modo teste</T>
+          <T muted>Perfil com tudo liberado: todas as fases com 3 estrelas, a Liga vencida, todos os mestres e todas as peças, e 9999 moedas. Só para testar.</T>
+          <Btn title="Criar perfil de teste (tudo liberado)" onPress={() => { const k = add({ name: 'Teste', avatar: 'q', age: 'grande', voice: false }); update(k.id, unlockAll); }} />
+        </Card>
+      ) : null}
       <Pressable accessibilityRole="button" onPress={() => setWhy(true)}>
         <Card style={{ gap: 4, borderWidth: 2, borderColor: t.primary }}>
           <T v="strong">Por que xadrez?</T>
@@ -134,6 +144,7 @@ export default function ParentsScreen() {
                   style={{ fontFamily: F.body, fontSize: 16, color: t.ink, backgroundColor: t.bg, borderRadius: 12, borderWidth: 1, borderColor: t.line, paddingHorizontal: 14, minHeight: 46 }} />
               </View>
               <Row gap={8} style={{ flexWrap: 'wrap' }}>
+                {test ? <Btn small kind="secondary" title="Liberar tudo (teste)" onPress={() => update(k.id, unlockAll)} /> : null}
                 <Btn small kind={del === k.id ? 'danger' : 'ghost'} title={del === k.id ? 'Toque de novo para apagar' : 'Apagar perfil'} onPress={() => { if (del === k.id) { remove(k.id); setDel(null); } else setDel(k.id); }} />
               </Row>
             </Card>
