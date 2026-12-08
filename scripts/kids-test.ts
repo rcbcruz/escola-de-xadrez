@@ -78,6 +78,9 @@ for (const w of WORLDS) for (const l of w.levels) {
   if (riskyMove(t, battleMoves(t, 'w').find(m => m.from === 'c3' && m.to === 'c4')!)) fail('peão protegido em c4 não é arriscado');
   console.log('ok casas perigosas e aviso da Faísca');
 }
+// Escola de Táticas: toda posição tem resposta e nem toda jogada serve.
+for (const w of WORLDS.filter(x => x.tactic)) for (const l of w.levels) if (l.type === 'move') l.items.forEach((q, i) => { const all = new Chess(q.fen).moves(); if (!q.accept.length || q.accept.length * 3 > all.length) fail(`${l.id}.${i} tática sem resposta ou fácil demais`); });
+console.log('ok escola de táticas');
 // Desafio do dia: 60 dias seguidos, cada problema com resposta e sem aceitar qualquer jogada.
 {
   const d0 = new Date(2026, 11, 8); let n = 0;

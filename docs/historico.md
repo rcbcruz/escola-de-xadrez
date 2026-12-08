@@ -57,6 +57,7 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 - **Visual (#44, 08/12):** missões numa faixa fina, tela de vitória em partes com botões fixos, ícones desenhados, textos maiores e tabuleiro que se ajusta ao celular pequeno e ao tablet.
 - **Desafio do dia (#48, 08/12):** 3 problemas novos por dia (capturar, salvar, mate), gerados e conferidos pelo app, com a semana em bolinhas e sem punição por faltar.
 - **Jogar em casa (#50, 08/12):** duas pessoas no mesmo celular, da Guerra dos Peões à partida completa, com ajuda da Faísca para quem está aprendendo e revanche.
+- **Escola de Táticas (#52, 08/12):** Garfo, Cravada e Ataque duplo, 3 fases cada, com jogadas calculadas e conferidas.
 
 ## Pendente (está nas Issues)
 
