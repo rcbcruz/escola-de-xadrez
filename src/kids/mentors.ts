@@ -241,15 +241,15 @@ export const pathDone = (m: Mentor, path?: Record<string, number>) => m.path.fil
 /** Nível de quem trocou de mestre: pelos passos do caminho (2 = Aprendiz, 4 = Craque, desafio vencido = Mestre). */
 export const PATH_STAGES = [0, 2, 4, 5];
 export const pathStage = (n: number) => PATH_STAGES.reduce((s, x, i) => (n >= x ? i : s), 0);
-/** Troca de mestre: o novo começa do zero (os passos dele são apagados); o prêmio de quem já venceu o desafio final fica. */
+/** Troca de mestre: cada mestre guarda os próprios passos (quem nunca jogou com ele começa do zero; voltar para um mestre
+ *  continua de onde parou). O prêmio de quem já venceu o desafio final fica. */
 export function switchMentor<T extends { mentor?: string; switched?: boolean; masters?: string[]; path?: Record<string, number> }>(k: T, id: MentorId): T {
   if (k.mentor === id) return k;
   const masters = [...(k.masters ?? [])];
   for (const m of MENTORS) if ((k.path?.[m.id + '5'] ?? 0) > 0 && !masters.includes(m.id)) masters.push(m.id);
-  const path = Object.fromEntries(Object.entries(k.path ?? {}).filter(([s]) => !s.startsWith(id)));
-  // Primeira escolha: nada a zerar. Troca: daí em diante o nível de qualquer mestre conta só pelos passos do caminho.
+  // Primeira escolha: nada muda. Troca: daí em diante o nível de qualquer mestre conta só pelos passos do caminho dele.
   if (!k.mentor) return { ...k, mentor: id };
-  return { ...k, mentor: id, switched: true, masters, path };
+  return { ...k, mentor: id, switched: true, masters };
 }
 /** Passo aberto: o primeiro, ou o anterior já tem estrela. */
 export const stepOpen = (m: Mentor, done: Record<string, number> | undefined, i: number) => i === 0 || (done?.[m.path[i - 1].id] ?? 0) > 0;
