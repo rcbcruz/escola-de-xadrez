@@ -15,7 +15,7 @@ import { skinById, SkinId, useBoardSkin, useSkinSet } from './skins';
 import { CaptureFx, captureSkin, MoveFx } from './SkinMoves';
 
 export const K = {
-  bg: '#e3f4ff', card: '#ffffff', ink: '#26324d', mute: '#55627e', line: '#c9dcec',
+  bg: '#e3f4ff', card: '#ffffff', ink: '#26324d', mute: '#46526c', line: '#c9dcec',
   yellow: '#ffc93c', yellowEdge: '#d9a21c', light: '#fff4dc', dark: '#5cb86a',
   ok: '#3fae5e', bad: '#ff6b6b', sky: '#7cc8ff', dot: 'rgba(38,50,77,0.32)', danger: 'rgba(255,107,107,0.5)',
   frame: '#26324d', uva: '#6b4fa0',

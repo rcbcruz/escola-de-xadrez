@@ -107,7 +107,7 @@ export default function ParentsScreen() {
                     <T v="label" muted>Como está indo</T>
                     <T>{all.length} {all.length === 1 ? 'fase jogada' : 'fases jogadas'}, {all.reduce((a, x) => a + x.wins, 0)} terminadas, uns {mins} min no total.</T>
                     {hard.length ? hard.map(x => (
-                      <T key={x.id} v="small">• <T v="small" style={{ fontWeight: '700' }}>{x.lv!.name}</T> ({WORLDS.find(w => w.id === (x.lv as any).world)?.name}): entrou {x.plays}×, terminou {x.wins}×, saiu sem terminar {x.quits}×, uns {avg(x)} min por vez. {x.wins ? 'Vale jogar junto.' : 'Ainda não conseguiu: experimente a dica (💡) e a ajuda da Faísca juntos.'}</T>
+                      <T key={x.id} v="small">• <T v="small" style={{ fontWeight: '700' }}>{x.lv!.name}</T> ({WORLDS.find(w => w.id === (x.lv as any).world)?.name}): entrou {x.plays}×, terminou {x.wins}×, saiu sem terminar {x.quits}×, uns {avg(x)} min por vez. {x.wins ? 'Vale jogar junto.' : 'Ainda não conseguiu: experimente juntos a lâmpada de dica e a ajuda da Faísca.'}</T>
                     )) : <T v="small" muted>Nenhuma fase travando por enquanto.</T>}
                   </View>
                 );

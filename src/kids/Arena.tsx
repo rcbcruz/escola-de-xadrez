@@ -73,14 +73,14 @@ export function ArenaList({ kid, onPlay, onPrep }: { kid: Kid; onPlay: (id: BotI
             <View style={{ flex: 1, gap: 3 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <Text style={{ fontFamily: KF.title, fontSize: 19, color: ink }}>{open || !b.boss ? b.name : '???'}</Text>
-                {b.boss ? <View style={{ backgroundColor: b.boss === 2 ? '#ffc93c' : '#ff5a5a', borderRadius: 10, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 7, paddingVertical: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 12, color: b.boss === 2 ? K.ink : '#fff' }}>{b.boss === 2 ? 'Chefão final' : 'Chefão'}</Text></View> : null}
-                <View style={{ backgroundColor: open ? b.color : '#c9d6e3', borderRadius: 10, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 7, paddingVertical: 1 }}><Text style={{ fontFamily: KF.semi, fontSize: 12, color: K.ink }}>nível {b.rating}</Text></View>
+                {b.boss ? <View style={{ backgroundColor: b.boss === 2 ? '#ffc93c' : '#ff5a5a', borderRadius: 10, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 7, paddingVertical: 1 }}><Text style={{ fontFamily: KF.title, fontSize: 14, color: b.boss === 2 ? K.ink : '#fff' }}>{b.boss === 2 ? 'Chefão final' : 'Chefão'}</Text></View> : null}
+                <View style={{ backgroundColor: open ? b.color : '#c9d6e3', borderRadius: 10, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 7, paddingVertical: 1 }}><Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>nível {b.rating}</Text></View>
               </View>
               <Text style={{ fontFamily: KF.med, fontSize: 14, lineHeight: 19, color: ink }}>
                 {!open ? (b.boss ? `Um chefão escondido... ganhe do ${BOTS[i - 1].name} para descobrir quem é!` : `Ganhe do ${BOTS[i - 1].name} para abrir.`) : beat && b.boss ? 'Virou seu amigo! Quer jogar de novo?' : b.style}
               </Text>
               {open && skinOfBot(b.id) ? <PrizeTag skin={skinOfBot(b.id)!} won={beat} dark={dark} /> : null}
-              {rec?.wins ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ flexDirection: 'row' }}>{[0, 1, 2].map(x => <Star key={x} size={16} on={x < rec.stars} />)}</View><Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.mute }}>{rec.wins} {rec.wins === 1 ? 'vitória' : 'vitórias'}</Text></View> : null}
+              {rec?.wins ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ flexDirection: 'row' }}>{[0, 1, 2].map(x => <Star key={x} size={16} on={x < rec.stars} />)}</View><Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute }}>{rec.wins} {rec.wins === 1 ? 'vitória' : 'vitórias'}</Text></View> : null}
             </View>
           </Pressable>
           {prep && open ? (
@@ -88,7 +88,7 @@ export function ArenaList({ kid, onPlay, onPrep }: { kid: Kid; onPlay: (id: BotI
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: 26, backgroundColor: '#fffbea', borderRadius: 16, borderWidth: 2.5, borderColor: K.ink, paddingVertical: 8, paddingHorizontal: 12, transform: [{ translateY: pressed ? 2 : 0 }] })}>
               <Faisca size={30} />
               <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{prep.name}</Text>
-              {prepStars ? <View style={{ flexDirection: 'row' }}>{[0, 1, 2].map(x => <Star key={x} size={14} on={x < prepStars} />)}</View> : <Text style={{ fontFamily: KF.title, fontSize: 13, color: K.ink }}>Treinar</Text>}
+              {prepStars ? <View style={{ flexDirection: 'row' }}>{[0, 1, 2].map(x => <Star key={x} size={14} on={x < prepStars} />)}</View> : <Text style={{ fontFamily: KF.title, fontSize: 14, color: K.ink }}>Treinar</Text>}
             </Pressable>
           ) : null}
           </View>
@@ -259,7 +259,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }} numberOfLines={1}>{bot.name}</Text>
           <View style={{ alignSelf: 'flex-start', backgroundColor: K.card, borderRadius: 12, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 3 }}>
-            <Text style={{ fontFamily: KF.semi, fontSize: 13, lineHeight: 17, color: K.ink }}>{think ? 'Hmm… deixa eu pensar…' : taunt}</Text>
+            <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 18, color: K.ink }}>{think ? 'Hmm… deixa eu pensar…' : taunt}</Text>
           </View>
         </View>
         <View style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -299,7 +299,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
 
 const Score = ({ label, n }: { label: string; n: number }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 12, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 2 }}>
-    <Text style={{ fontFamily: KF.semi, fontSize: 12, color: K.mute }}>{label}</Text>
+    <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute }}>{label}</Text>
     <Text style={{ fontFamily: KF.title, fontSize: 15, color: K.ink }}>{n}</Text>
   </View>
 );

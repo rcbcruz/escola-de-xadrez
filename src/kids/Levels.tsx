@@ -76,7 +76,7 @@ function Bench({ total, out }: { total: number; out: Kind[] }) {
           : <View key={i} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'flex-end' }}><View style={{ width: 26, height: 8, borderRadius: 6, backgroundColor: 'rgba(38,50,77,0.15)' }} /></View>)}
       </View>
       <View style={{ height: 12, alignSelf: 'stretch', marginHorizontal: 24, borderRadius: 6, backgroundColor: '#c98a52', borderWidth: 3, borderColor: K.ink }} />
-      <Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.ink }}>Banquinho dos Uvinhas</Text>
+      <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>Banquinho dos Uvinhas</Text>
     </View>
   );
 }
