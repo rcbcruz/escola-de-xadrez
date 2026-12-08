@@ -17,6 +17,7 @@ export type Kid = {
   /** Torneio sem fim: nível atual, partidas, vitórias e o maior nível alcançado. */ train?: { level: number; games: number; wins: number; best: number };
   /** Partidas jogadas com alguém de casa (no mesmo aparelho). */ home?: { games: number };
   /** Desafio do dia: estrelas de cada dia feito (data → estrelas). Faltar um dia não tira nada. */ challenge?: Record<string, number>;
+  /** O que já sabia ao criar o perfil (ver `skipBasics`). */ start?: Start;
   stars: Record<string, number>; seen: string[]; minutes: Record<string, number>; belts: { name: string; at: number }[]; created: number;
 };
 export type LevelStat = { plays: number; wins: number; quits: number; ms: number };
@@ -39,8 +40,8 @@ export function useKids() {
   return {
     kids,
     get: (id: string) => kids.find(k => k.id === id) ?? null,
-    add: (k: Omit<Kid, 'id' | 'stars' | 'seen' | 'minutes' | 'belts' | 'created'>) => {
-      const kid: Kid = { ...k, id: 'k' + Date.now().toString(36), stars: {}, seen: [], minutes: {}, belts: [], created: Date.now() };
+    add: (k: Omit<Kid, 'id' | 'stars' | 'seen' | 'minutes' | 'belts' | 'created'>, start: Start = 'zero') => {
+      const kid: Kid = skipBasics({ ...k, id: 'k' + Date.now().toString(36), stars: {}, seen: [], minutes: {}, belts: [], created: Date.now() }, start);
       save([...kids, kid]); return kid;
     },
     update: (id: string, fn: (k: Kid) => Kid) => save(getJSON<Kid[]>('kids', []).map(k => (k.id === id ? fn(k) : k))),
@@ -66,6 +67,17 @@ export const nextLevel = (k: Kid) => {
   const pool = w ? ALL_LEVELS.filter(l => l.world === w.id) : ALL_LEVELS;
   return pool.find(l => !l.bonus && !(k.stars[l.id] > 0)) ?? ALL_LEVELS.find(l => !(k.stars[l.id] > 0)) ?? null;
 };
+/** O que a criança já sabe, escolhido ao criar o perfil: 'zero' começa a trilha do início; 'pecas' (já sabe como as peças andam)
+ *  pula as fases de andar e capturar e começa pelas mini-partidas; 'joga' (já joga partidas) pula a trilha toda e vai direto
+ *  para a escolha do mestre e a Liga dos Robôs. As fases puladas ficam com 1 estrela (dá para jogar de novo) e as moedas começam em 0. */
+export type Start = 'zero' | 'pecas' | 'joga';
+export const PLAY_TYPES = ['race', 'battle', 'mate', 'game'];
+export function skipBasics(k: Kid, start: Start): Kid {
+  if (start === 'zero') return k;
+  const stars = { ...k.stars };
+  for (const w of TRAIL) for (const l of w.levels) if (!l.bonus && (start === 'joga' || !PLAY_TYPES.includes(l.type))) stars[l.id] = Math.max(stars[l.id] ?? 0, 1);
+  return { ...k, stars, coins: k.coins ?? 0, start };
+}
 export const weekMinutes = (k: Kid) => {
   let m = 0; const d = new Date();
   for (let i = 0; i < 7; i++) { const x = new Date(d); x.setDate(d.getDate() - i); m += k.minutes[x.toLocaleDateString('sv-SE')] ?? 0; }
