@@ -45,7 +45,7 @@ const move = (items: MoveL['items']): MoveL => ({ type: 'move', items });
 
 export const MENTORS: Mentor[] = [
   {
-    id: 'judit', name: 'Judit', full: 'Judit Polgár', initials: 'JP', country: 'Hungria', icon: 'chama', style: 'Ataque', color: '#ff7a3d', dark: '#d9532b', art: 'a',
+    id: 'judit', name: 'Judit', full: 'Judit Polgár', initials: 'JP', country: 'Hungria', icon: 'chama', style: 'Ataque', color: '#e0442b', dark: '#a82a18', art: 'a',
     intro: 'A Judit Polgár atacava o rei desde o começo e não tinha medo de entregar peças. Jogando como ela, você aprende xeques, sacrifícios e xeques-mates.',
     motto: 'Procure o xeque!',
     legends: [
