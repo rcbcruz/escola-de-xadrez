@@ -150,7 +150,7 @@ export function MentorPick({ kid, kidName, current, onPick, onBack, say }: { kid
 
       {isCur
         ? (onBack ? <KBtn kind="white" title={`Ficar com ${withArt(m)}`} onPress={() => { sfx('pop'); onBack(); }} /> : null)
-        : <KBtn title={`Jogar como ${withArt(m)}!`} onPress={() => { sfx('magic'); setDone(true); say(`Agora você joga no estilo ${daDo(m)}!`); }} />}
+        : <KBtn title={`Jogar como ${withArt(m)}!`} onPress={() => { sfx('magic'); say(`Agora você joga no estilo ${daDo(m)}!`); if (current) onPick(m.id); else setDone(true); }} />}
       {current && !isCur && onBack ? <KBtn small kind="white" title="Voltar" onPress={() => { sfx('pop'); onBack(); }} /> : null}
     </View>
   );
@@ -221,7 +221,6 @@ export function MentorHome({ kid, onPath, onChange, say }: { kid: Kid; onPath: (
   const pr = progressOf(kid); const s = pr.stage; const open = pathOpen(kid);
   const lastWorld = WORLDS.find(w => w.id === PATH_AFTER)!;
   const [mood, setMood] = useState<MentorMood>('feliz');
-  const [ask, setAsk] = useState(false);
   return (
     <View style={{ gap: 12 }}>
       <KCard style={{ alignItems: 'center', gap: 6, backgroundColor: soft(m.color, 0.85) }}>
@@ -267,17 +266,8 @@ export function MentorHome({ kid, onPath, onChange, say }: { kid: Kid; onPath: (
 
       <MasterPrize m={m} won={masterWon(kid, m.id)} />
 
-      {/* Trocar de mestre: cada mestre guarda o próprio progresso; o prêmio já ganho fica. */}
-      {ask ? (
-        <KCard style={{ gap: 10, backgroundColor: '#fff7d6' }}>
-          <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink, textAlign: 'center' }}>Trocar de mestre?</Text>
-          <Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink, textAlign: 'center' }}>Cada mestre guarda o seu progresso: se voltar {m.art === 'a' ? 'para a' : 'para o'} {m.name}, continua de onde parou.{open ? ' Como você já terminou os mundos, o caminho do novo mestre abre na hora.' : ''}{masterWon(kid, m.id) ? ` As peças do ${masterSkin(m.id)?.name} continuam suas.` : ''}</Text>
-          <KBtn small title="Escolher outro mestre" onPress={() => { sfx('pop'); onChange(); }} />
-          <KBtn small kind="white" title={`Ficar com ${withArt(m)}`} onPress={() => { sfx('pop'); setAsk(false); }} />
-        </KCard>
-      ) : (
-        <KBtn small kind="white" title="Trocar de mestre" onPress={() => { sfx('pop'); setAsk(true); }} />
-      )}
+      {/* Trocar de mestre: vai direto para a escolha (cada mestre guarda o próprio progresso, então não precisa confirmar). */}
+      <KBtn small kind="white" title="Trocar de mestre" onPress={() => { sfx('pop'); onChange(); }} />
     </View>
   );
 }
