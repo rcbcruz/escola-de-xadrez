@@ -83,13 +83,27 @@ const Shirt = ({ color }: { color: string }) => <Path d="M22 86 Q50 74 78 86 L80
 
 /** Caricaturas carinhosas no traço das peças do Xequinho. Cada um tem formato de rosto, nariz, boca e cabelo
  *  próprios, para dar para reconhecer até pequeno (o que mais pesa é a silhueta do cabelo). */
+/** Fundo de fogo da Judit: vinho escuro com labaredas grandes subindo dos dois lados e por trás. */
+const FLAME = (x: number, y: number, w: number, h: number) => `M${x} ${y} Q${x - w} ${y - h * 0.45} ${x - w * 0.35} ${y - h * 0.75} Q${x - w * 0.2} ${y - h * 0.55} ${x} ${y - h} Q${x + w * 0.25} ${y - h * 0.6} ${x + w * 0.4} ${y - h * 0.72} Q${x + w} ${y - h * 0.4} ${x} ${y} Z`;
+function FireBg() {
+  const big: [number, number, number, number][] = [[18, 92, 16, 62], [82, 92, 16, 62], [32, 62, 12, 44], [68, 62, 12, 44], [50, 52, 14, 34], [40, 46, 8, 22], [60, 46, 8, 22]];
+  return (
+    <G>
+      <Path d="M0 100 Q50 60 100 100 Z" fill="#8a2414" />
+      {big.map(([x, y, w, h], i) => <Path key={'o' + i} d={FLAME(x, y, w, h)} fill="#ff6a2b" stroke={I} strokeWidth={2.2} strokeLinejoin="round" />)}
+      {big.map(([x, y, w, h], i) => <Path key={'y' + i} d={FLAME(x, y - 4, w * 0.55, h * 0.6)} fill="#ffc93c" />)}
+      {[[14, 36], [86, 36], [28, 22], [72, 22], [50, 14]].map(([x, y], i) => <Circle key={'b' + i} cx={x} cy={y} r={1.8} fill="#ffe38a" />)}
+    </G>
+  );
+}
 function Judit({ mood }: { mood: MentorMood }) {
-  const h = '#dd6a3d', hd = '#a8452a', hl = '#f6a877';
+  // Cabelo acobreado (mais escuro que as chamas do fundo) e um pouco mais estreito, para o fogo aparecer dos lados.
+  const h = '#b8452a', hd = '#7a2a18', hl = '#e07a4e';
   return (
     <G>
       {/* juba ruiva bem cheia: a silhueta que reconhece a Judit */}
-      <Path d="M50 16 Q20 14 16 42 Q12 60 8 74 Q14 80 12 90 Q26 96 34 88 L66 88 Q74 96 88 90 Q86 80 92 74 Q88 60 84 42 Q80 14 50 16 Z" fill={h} stroke={I} strokeWidth={W} strokeLinejoin="round" />
-      <Path d="M18 56 q6 8 -2 16 M82 56 q-6 8 2 16 M22 40 q5 6 0 12 M78 40 q-5 6 0 12 M14 80 q6 2 8 -4 M86 80 q-6 2 -8 -4" stroke={hd} strokeWidth={2} fill="none" strokeLinecap="round" />
+      <Path d="M50 18 Q26 16 22 42 Q19 60 16 74 Q20 80 19 88 Q30 94 36 88 L64 88 Q70 94 81 88 Q80 80 84 74 Q81 60 78 42 Q74 16 50 18 Z" fill={h} stroke={I} strokeWidth={W} strokeLinejoin="round" />
+      <Path d="M24 56 q5 8 -2 16 M76 56 q-5 8 2 16 M27 40 q4 6 0 12 M73 40 q-4 6 0 12" stroke={hd} strokeWidth={2} fill="none" strokeLinecap="round" />
       <Shirt color="#2f6fb5" />
       {/* rosto redondo e bochechudo */}
       <Circle cx={50} cy={58} r={20} fill={SKIN} stroke={I} strokeWidth={W} />
@@ -222,9 +236,9 @@ export function MentorArt({ id, size = 90, mood = 'feliz', stage = 0 }: { id: Me
       {/* medalha */}
       <Circle cx={50} cy={56} r={38} fill={m.color} stroke={I} strokeWidth={3} />
       {stage >= 1 ? <Circle cx={50} cy={56} r={35.5} fill="none" stroke="#fff8e6" strokeWidth={2.4} strokeDasharray={stage >= 3 ? undefined : '5 4'} /> : null}
-      <Circle cx={50} cy={56} r={33} fill="#fff8e6" />
+      <Circle cx={50} cy={56} r={33} fill={id === 'judit' ? '#4a1208' : '#fff8e6'} />
       <ClipPath id={`clip-${id}`}><Circle cx={50} cy={56} r={33} /></ClipPath>
-      <G clipPath={`url(#clip-${id})`}><G transform="translate(50 58) scale(0.9) translate(-50 -56)"><Face mood={mood} /></G></G>
+      <G clipPath={`url(#clip-${id})`}>{id === 'judit' ? <FireBg /> : null}<G transform={id === 'judit' ? 'translate(50 66) scale(0.7) translate(-50 -56)' : 'translate(50 58) scale(0.9) translate(-50 -56)'}><Face mood={mood} /></G></G>
       <Circle cx={50} cy={56} r={33} fill="none" stroke={I} strokeWidth={2.4} />
       {/* ícone do estilo embaixo */}
       <Circle cx={82} cy={84} r={11} fill={m.dark} stroke={I} strokeWidth={2.4} />
