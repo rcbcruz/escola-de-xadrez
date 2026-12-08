@@ -49,7 +49,7 @@ export default function ParentsScreen() {
           <T muted>Grave as falas do jogo (com a voz de vocês ou de uma criança) para substituir a voz automática.</T>
         </Card>
       </Pressable>
-      {!kids.length ? <Card><T>Nenhuma criança ainda. Na tela "Quem vai jogar?", toque em {KIDS_ONLY ? 'Começar a aventura' : 'Modo Kids'} para criar um perfil.</T></Card> : null}
+      {!kids.length ? <Card><T>Nenhuma criança ainda neste aparelho. Na tela "Quem vai jogar?", toque em {KIDS_ONLY ? 'Começar a aventura' : 'Modo Kids'} para criar um perfil.</T></Card> : null}
       {kids.map(k => {
         const a = AVATARS.find(x => x.kind === k.avatar)!;
         const done = WORLDS.filter(w => worldDone(k, w.id));
