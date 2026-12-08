@@ -4,8 +4,8 @@ import { Chess, Move, Square } from 'chess.js';
 import type { MoveL } from './data';
 
 export type BotId = 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca' | MentorBotId;
-/** Os mentores também jogam (duelo do Caminho do Mestre), cada um com o seu estilo. */
-export type MentorBotId = 'brasa' | 'onda' | 'casco' | 'zape';
+/** Robôs treinados em cada estilo de jogador (desafio final do Caminho do Mestre). */
+export type MentorBotId = 'judit' | 'kasparov' | 'mequinho' | 'magnus' | 'fischer';
 /** Desenho do adversário: robozinho, pirata, dragão ou o Lorde Bagunça. */
 export type BotLook = 'robo' | 'pirata' | 'dragao' | 'lorde';
 /** Falas do adversário durante a partida. */
@@ -121,20 +121,27 @@ function deepScores(c: Chess, depth: number, ms: number) {
 const dist = (a: string, b: string) => Math.max(Math.abs(a.charCodeAt(0) - b.charCodeAt(0)), Math.abs(+a[1] - +b[1]));
 const kingSq = (c: Chess, color: 'w' | 'b') => { for (const row of c.board()) for (const p of row) if (p && p.type === 'k' && p.color === color) return p.square; return 'e1'; };
 const centrality = (s: string) => 7 - (Math.abs(s.charCodeAt(0) - 100.5) + Math.abs(+s[1] - 4.5));
-/** O jeito de cada mentor: um bônus na escolha do lance, por cima da busca. */
+/** O jeito de cada estilo: um bônus na escolha do lance, por cima da busca. */
 const STYLE: Record<MentorBotId, (c: Chess, m: Move) => number> = {
-  // Fogo: adora xeque, captura e chegar perto do rei inimigo.
-  brasa: (c, m) => (m.san.includes('+') ? 45 : 0) + (m.captured ? 20 : 0) + (m.piece !== 'k' && m.piece !== 'p' ? (dist(m.from, kingSq(c, m.color === 'w' ? 'b' : 'w')) - dist(m.to, kingSq(c, m.color === 'w' ? 'b' : 'w'))) * 12 : 0),
-  // Água: peças no centro, com calma.
-  onda: (_c, m) => (m.piece !== 'k' ? (centrality(m.to) - centrality(m.from)) * 9 : 0),
-  // Pedra: roque, peças protegidas e nada de peça solta.
-  casco: (c, m) => {
+  // Judit: adora xeque, captura e chegar perto do rei inimigo.
+  judit: (c, m) => (m.san.includes('+') ? 45 : 0) + (m.captured ? 20 : 0) + (m.piece !== 'k' && m.piece !== 'p' ? (dist(m.from, kingSq(c, m.color === 'w' ? 'b' : 'w')) - dist(m.to, kingSq(c, m.color === 'w' ? 'b' : 'w'))) * 12 : 0),
+  // Kasparov: tira as peças de casa rápido, faz o roque, não sai cedo com a rainha e gosta de xeque.
+  kasparov: (c, m) => (m.isKingsideCastle() || m.isQueensideCastle() ? 55 : 0) + ((m.piece === 'n' || m.piece === 'b') && (m.from[1] === '1' || m.from[1] === '8') ? 35 : 0) + (m.piece === 'q' && c.moveNumber() < 8 ? -50 : 0) + (m.san.includes('+') ? 15 : 0),
+  // Mequinho: roque, peças protegidas e nada de peça solta.
+  mequinho: (c, m) => {
     if (m.isKingsideCastle() || m.isQueensideCastle()) return 70;
     c.move(m); const foe = c.turn(); const hit = c.isAttacked(m.to, foe); const guard = c.isAttacked(m.to, m.color); c.undo();
     return hit && !guard ? -CP[m.piece] * 0.6 : guard ? 15 : 0;
   },
-  // Raio: tira as peças de casa rápido, faz o roque e não sai cedo com a rainha.
-  zape: (c, m) => (m.isKingsideCastle() || m.isQueensideCastle() ? 55 : 0) + ((m.piece === 'n' || m.piece === 'b') && (m.from[1] === '1' || m.from[1] === '8') ? 35 : 0) + (m.piece === 'q' && c.moveNumber() < 8 ? -50 : 0),
+  // Magnus: peças no centro, com calma.
+  magnus: (_c, m) => (m.piece !== 'k' ? (centrality(m.to) - centrality(m.from)) * 9 : 0),
+  // Fischer: centro, peças para fora e nenhuma peça solta.
+  fischer: (c, m) => {
+    let v = (m.piece !== 'k' ? (centrality(m.to) - centrality(m.from)) * 5 : 0) + ((m.piece === 'n' || m.piece === 'b') && (m.from[1] === '1' || m.from[1] === '8') ? 20 : 0);
+    c.move(m); const foe = c.turn(); const hit = c.isAttacked(m.to, foe); const guard = c.isAttacked(m.to, m.color); c.undo();
+    if (hit && !guard) v -= CP[m.piece] * 0.5;
+    return v;
+  },
 };
 
 const pickRandom = <T,>(xs: T[], rnd: () => number) => xs[Math.floor(rnd() * xs.length)];
@@ -159,7 +166,7 @@ export function botMove(fen: string, id: BotId, rnd: () => number = Math.random)
     return checks.length && rnd() < 0.3 ? pickRandom(checks, rnd) : pickRandom(ms, rnd);
   }
   const cfg = { ferrugem: { depth: 2, noise: 140, blunder: 0.15 }, dragao: { depth: 2, noise: 60, blunder: 0.08 }, bagunca: { depth: 3, noise: 30, blunder: 0.04 },
-    brasa: { depth: 2, noise: 110, blunder: 0.14 }, onda: { depth: 2, noise: 70, blunder: 0.10 }, casco: { depth: 2, noise: 90, blunder: 0.12 }, zape: { depth: 2, noise: 90, blunder: 0.12 } }[id];
+    judit: { depth: 2, noise: 110, blunder: 0.14 }, magnus: { depth: 2, noise: 70, blunder: 0.10 }, mequinho: { depth: 2, noise: 90, blunder: 0.12 }, kasparov: { depth: 2, noise: 90, blunder: 0.12 }, fischer: { depth: 2, noise: 80, blunder: 0.11 } }[id];
   const mate = mateIn1(c); if (mate) return mate;
   if (rnd() < cfg.blunder) return pickRandom(ms, rnd);
   const style = STYLE[id as MentorBotId];

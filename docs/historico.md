@@ -18,12 +18,12 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
   - Robôs em JS, sem Stockfish, para a força ser previsível (níveis de uns 250 a 700).
   - A Faísca comenta as jogadas e deixa voltar a jogada nos primeiros robôs.
   - Há um treino antes de cada chefão.
-- **Mentores** (ideia do Rodrigo, estilo "escolher o inicial" do Pokémon): 4 personagens originais inspirados no estilo de jogadores reais.
-  - Brasa (ataque), Onda (estratégia), Casco (defesa) e Zape (velocidade).
-  - A criança escolhe depois da história. O mentor evolui a cada 3 faixas.
-  - Caminho do Mestre (depois das Jogadas Especiais): aberturas e táticas do estilo, uma lição de Lenda e um duelo contra o mentor.
-- **Jogadores reais só como "Lendas"** (cartões com fatos), nunca como personagem jogável, por direitos de nome e imagem.
-- **Personagens próprios** (SVG no código), evitando parecer Pokémon: Onda virou polvo (era lontra) e Zape ficou lilás (era amarelo).
+- **Estilos de jogadores reais** (dez/2026, issue #12, substituiu os mentores bichinhos que o Rodrigo achou fracos): a criança escolhe jogar como um campeão de verdade e aprende como ele, como um espelho.
+  - Judit Polgár (ataque), Garry Kasparov (energia), Mequinho (contra-ataque), Magnus Carlsen (paciência e finais) e Bobby Fischer (precisão).
+  - Nome real e fatos verdadeiros, caricatura carinhosa em estilo emoji (nunca foto) e sem falas inventadas.
+  - Autorização de nome e imagem antes de lançar: o Rodrigo já marcou reunião para conseguir todas (no caso do Fischer, com os herdeiros).
+  - A criança sobe de nível no estilo a cada 3 faixas. Caminho do Mestre com aberturas e táticas de cada um e um desafio final contra o robô do estilo.
+- **Personagens próprios** (SVG no código) para as peças, a Faísca e os robôs.
 - **Linguagem infantil:** "jogada" (não "lance"), "capturar" (não "comer"), "Voltar jogada".
 - **Legibilidade:** nada de texto solto ou transparente sobre o cenário. Tudo em cartão sólido; o que está trancado usa cadeado.
 - **Tela "Por que xadrez?"** para os pais: a história dos Polgár e o que as pesquisas dizem, sem exagero (Sala e Gobet).
@@ -38,7 +38,7 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
   - Missões do dia e baú.
   - Meu Castelo com enfeites (removido em dez/2026, ver #13).
   - Telas de vitória e de "tenta de novo".
-- **Mentores completos:** escolha, evolução, dicas, Lendas no álbum, Caminho do Mestre e duelo.
+- **Estilos completos** (antes eram mentores): escolha, evolução, dicas, fatos no álbum, Caminho do Mestre e desafio final.
 - **Personagens no tabuleiro grande; jogo** com tocar ou arrastar e diálogos com "Pular".
 - **Área dos pais** e "Por que xadrez?".
 - **Testes automáticos:** `test:kids`, `test:arena` e `test:review`.
@@ -54,19 +54,17 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 | Issue | O que | Depende do Rodrigo? |
 | --- | --- | --- |
 | #1 | Contas e sincronização (Supabase) | Sim: URL e chave pública (anon) |
-| #2 | Marca no INPI (Xequinho e rcpolgar) | Sim |
+| #2 | Marca no INPI (Xequinho e rcpolgar) e autorização dos nomes dos estilos | Sim |
 | #3 | Política de privacidade e LGPD infantil | Revisar |
 | #4 | Android na Play Store | Sim: conta Google Play e login no Expo |
 | #5 | iOS na App Store | Sim: conta Apple Developer |
 | #6 | Narração gravada | Sim: quem grava |
-| #7 | Ilustrador (personagens e mentores) | Sim: contratar |
+| #7 | Ilustrador (personagens e emblemas) | Sim: contratar |
 | #8 | Teste com crianças reais | Sim: as sessões |
 | #9 | Atualizar o doc "O que falta" | Não |
 
 ## Ideias que ficaram para depois
 
-- Mentor com falas próprias ao longo dos mundos (hoje ele dá as dicas das fases e aparece no mapa).
-- Estágios de evolução dos mentores mais diferentes entre si (de longe eles se parecem; ver #7).
 
 ## Onde está cada coisa
 
