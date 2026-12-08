@@ -14,6 +14,8 @@ import { Robot, RobotArt, RobotMood } from './Robot';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
 import { K, KBtn, KCard, KF, KidPiece, Lock, Star } from './ui';
+import { goldToday, kidSkin, SkinCtx, skinOfBot } from './skins';
+import { PrizeTag } from './Pieces';
 
 const ND = Platform.OS !== 'web';
 export type ArenaRec = { wins: number; games: number; stars: number };
@@ -77,6 +79,7 @@ export function ArenaList({ kid, onPlay, onPrep }: { kid: Kid; onPlay: (id: BotI
               <Text style={{ fontFamily: KF.med, fontSize: 14, lineHeight: 19, color: ink }}>
                 {!open ? (b.boss ? `Um chefão escondido... ganhe do ${BOTS[i - 1].name} para descobrir quem é!` : `Ganhe do ${BOTS[i - 1].name} para abrir.`) : beat && b.boss ? 'Virou seu amigo! Quer jogar de novo?' : b.style}
               </Text>
+              {open && skinOfBot(b.id) ? <PrizeTag skin={skinOfBot(b.id)!} won={beat} dark={dark} /> : null}
               {rec?.wins ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ flexDirection: 'row' }}>{[0, 1, 2].map(x => <Star key={x} size={16} on={x < rec.stars} />)}</View><Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.mute }}>{rec.wins} {rec.wins === 1 ? 'vitória' : 'vitórias'}</Text></View> : null}
             </View>
           </Pressable>
@@ -142,6 +145,7 @@ export function BossIntro({ bot, onAccept, onLeave, onSay, onPrep }: { bot: Bot;
         <Faisca size={40} />
         <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: '#e6dcff' }}>Não tenha medo! {bot.lesson}</Text>
       </View>
+      {skinOfBot(bot.id) ? <PrizeTag skin={skinOfBot(bot.id)!} won={false} dark /> : null}
       <KBtn title="Aceitar o desafio!" onPress={onAccept} style={{ alignSelf: 'stretch' }} />
       {onPrep ? <KBtn small kind="white" title="Treinar antes com a Faísca" onPress={onPrep} style={{ alignSelf: 'stretch' }} /> : null}
       <KBtn small kind="white" title="Agora não" onPress={onLeave} style={{ alignSelf: 'stretch' }} />
@@ -263,11 +267,14 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
           <Score label={bot.short} n={pts.bot} />
         </View>
       </View>
+      {/* O adversário joga com o tabuleiro e as peças dele; a criança, com as que escolheu. */}
+      <SkinCtx.Provider value={{ w: kidSkin(kid).id, b: skinOfBot(bot.id)?.id ?? 'turma', board: skinOfBot(bot.id)?.id ?? kidSkin(kid).id, gold: goldToday(kid) }}>
       <KidChess>
         <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: over === 'win' ? K.ok : bot.color }}>
           <Board fx fen={fen} size={px} coords last={last} movable={think || over || ask ? null : 'w'} onMove={onMove} arrows={arrow ? [{ ...arrow, color: say.tone === 'bad' ? 'rgba(255,90,90,0.85)' : 'rgba(47,174,108,0.9)' }] : []} />
         </View>
       </KidChess>
+      </SkinCtx.Provider>
       <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, backgroundColor: say.tone === 'bad' ? '#fff1ef' : say.tone === 'ok' ? '#effbf1' : K.card }}>
         <Faisca size={44} />
         <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink }}>{say.text}</Text>

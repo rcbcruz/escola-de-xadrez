@@ -5,7 +5,7 @@ import { Kind } from './engine';
 
 export type Kid = {
   id: string; name: string; avatar: Kind; age: 'pequeno' | 'medio' | 'grande'; voice: boolean; sound?: boolean; calm?: boolean;
-  /** Meu Castelo: item escolhido em cada cantinho e itens ganhos de presente. */ castle?: Record<string, string>; gifts?: string[]; giftDay?: string;
+  /** Conjunto de peças e tabuleiro escolhido na Coleção, conjuntos comprados na Loja e moedas (ver skins.ts). */ skin?: string; owned?: string[]; coins?: number;
   /** Missões do dia: o que já fez hoje e se o baú foi aberto. */ daily?: Daily;
   /** Treinos antes dos chefões: melhores estrelas de cada um. */ prep?: Record<string, number>;
   /** Mentor escolhido e estrelas de cada passo do Caminho do Mestre (por id do passo). */ mentor?: string; path?: Record<string, number>;

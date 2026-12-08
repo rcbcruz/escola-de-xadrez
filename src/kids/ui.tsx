@@ -8,6 +8,8 @@ import { Faisca } from './Faisca';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
 import { Kind, xy } from './engine';
+import { skinById, SkinId, useBoardSkin, useSkinSet } from './skins';
+import { CaptureFx, MoveFx } from './SkinMoves';
 
 export const K = {
   bg: '#e3f4ff', card: '#ffffff', ink: '#26324d', mute: '#55627e', line: '#c9dcec',
@@ -19,8 +21,8 @@ export const KF = { title: 'Fredoka_700Bold', semi: 'Fredoka_600SemiBold', med: 
 const ND = Platform.OS !== 'web';
 
 /** Personagem do Kids (Pepe, Teca, Bia, Caco, Rita, Beto; pretos = Uvinhas). Vivo: respira, pisca e reage ao humor. */
-export const KidPiece = memo(function KidPiece({ kind, color = 'w', size, happy = true, mood, still, tickle, gaze }: { kind: Kind; color?: 'w' | 'b'; size: number; happy?: boolean; mood?: Mood; still?: boolean; tickle?: boolean; gaze?: [number, number] | null }) {
-  return <Character kind={kind} color={color} size={size} mood={mood ?? (happy ? 'feliz' : 'ops')} still={still} tickle={tickle} gaze={gaze} />;
+export const KidPiece = memo(function KidPiece({ kind, color = 'w', size, happy = true, mood, still, tickle, gaze, skin, gold }: { kind: Kind; color?: 'w' | 'b'; size: number; happy?: boolean; mood?: Mood; still?: boolean; tickle?: boolean; gaze?: [number, number] | null; skin?: SkinId; gold?: boolean }) {
+  return <Character kind={kind} color={color} size={size} mood={mood ?? (happy ? 'feliz' : 'ops')} still={still} tickle={tickle} gaze={gaze} skin={skin} gold={gold} />;
 });
 
 export const Star = ({ size, on = true }: { size: number; on?: boolean }) => (
@@ -59,6 +61,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
   /** Fala do herói num balãozinho em cima dele. */ say?: { t: string; n: number } | null;
 }) {
   const s = px / n;
+  const bd = useBoardSkin(); const skinSet = useSkinSet();
   // Efeitos: peça capturada fica tonta e some com estrelinhas; estrela pega sobe e some.
   const prev = useRef<{ cells: Record<string, Cell>; hero?: string }>({ cells, hero: hero?.at });
   const [fx, setFx] = useState<{ id: number; sq: string; cell: Cell; star?: boolean }[]>([]);
@@ -169,7 +172,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
     const capturable = !!c?.kind && c.color !== 'w' && dots.includes(a);
     squares.push(
       <Animated.View key={a} style={{ position: 'absolute', left: x * s, top: (n - 1 - y) * s, width: s, height: s, opacity: sc, transform: [{ scale: sc }] }}>
-        <View accessibilityLabel={a} style={{ width: s, height: s, backgroundColor: light ? K.light : K.dark, alignItems: 'center', justifyContent: 'center' }}>
+        <View accessibilityLabel={a} style={{ width: s, height: s, backgroundColor: light ? bd.board.light : bd.board.dark, alignItems: 'center', justifyContent: 'center' }}>
           {c?.ice ? <View style={{ position: 'absolute', left: 0, top: 0 }}><Ice size={s} /></View> : null}
           {danger.includes(a) ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: K.danger }} /> : null}
           {sel === a || drag?.from === a ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(124,200,255,0.45)' }} /> : null}
@@ -179,7 +182,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
           {c?.rock ? <Rock size={s * 0.8} /> : null}
           {c?.star ? <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-8deg', '8deg', '-8deg'] }) }] }}><Star size={s * 0.62} /></Animated.View> : null}
           {c?.kind ? (last && last.to === a
-            ? <Slide key={`${last.from}${last.to}${last.n}`} dx={(xy(last.from)[0] - x) * s} dy={(y - xy(last.from)[1]) * s} ms={260}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} /></Slide>
+            ? <MoveFx key={`${last.from}${last.to}${last.n}`} skin={skinById(skinSet[c.color ?? 'b'])} size={s} dx={(xy(last.from)[0] - x) * s} dy={(y - xy(last.from)[1]) * s} ms={260}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} /></MoveFx>
             : <View style={{ opacity: drag?.from === a ? 0.25 : c.shield ? 0.95 : 1 }}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} mood={moods?.[c.color ?? 'b'] ?? (capturable ? 'perigo' : 'feliz')} /></View>) : null}
           {dots.includes(a) ? (c?.kind || c?.star
             ? <View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, right: 3, bottom: 3, borderRadius: s, borderWidth: 4, borderColor: K.yellow }} />
@@ -198,7 +201,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
         ); })() : null}
         {fx.map(f => { const [fx_, fy] = xy(f.sq); return (
           <View key={f.id} pointerEvents="none" style={{ position: 'absolute', left: fx_ * s, top: (n - 1 - fy) * s, width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 3 }}>
-            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <Captured size={s} burst colors={[K.yellow, K.bad, K.ok, '#ffffff', K.sky, K.uva]}><KidPiece kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></Captured>}
+            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <CaptureFx skin={skinById(skinSet[f.cell.color ?? 'b'])} size={s}><KidPiece kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></CaptureFx>}
           </View>
         ); })}
         {hero ? (
@@ -316,4 +319,13 @@ export const KCard = ({ children, style }: { children: React.ReactNode; style?: 
 
 export const BeltIcon = ({ color, tip, size = 40 }: { color: string; tip?: string; size?: number }) => (
   <Svg width={size} height={size * 0.6} viewBox="0 0 50 30"><Rect x={1} y={9} width={48} height={10} rx={3} fill={color} stroke="#26324d" strokeWidth={1.5} />{tip ? <><Rect x={4} y={10.5} width={5} height={7} fill={tip} /><Rect x={41} y={10.5} width={5} height={7} fill={tip} /></> : null}<Path d="M20 19l-5 10M30 19l5 10" stroke="#26324d" strokeWidth={6} strokeLinecap="round" /><Path d="M20 19l-5 10M30 19l5 10" stroke={color} strokeWidth={3.5} strokeLinecap="round" />{tip ? <Path d="M15.5 28l1-2M34.5 28l-1-2" stroke={tip} strokeWidth={3} strokeLinecap="round" /> : null}<Rect x={19} y={7} width={12} height={14} rx={3} fill={color} stroke="#26324d" strokeWidth={1.5} /></Svg>
+);
+
+/** Moeda do Xequinho (ganha nas partidas, gasta na Loja). */
+export const Coin = ({ size }: { size: number }) => (
+  <Svg width={size} height={size} viewBox="-12 -12 24 24">
+    <Circle r={10} fill="#ffc93c" stroke={K.ink} strokeWidth={2} />
+    <Circle r={6.5} fill="none" stroke="#d9a21c" strokeWidth={1.6} />
+    <Path d="M-2.5 -3.5 L0 -5 L2.5 -3.5 V3.5 L0 5 L-2.5 3.5 Z" fill="#fff4dc" stroke={K.ink} strokeWidth={1.2} strokeLinejoin="round" />
+  </Svg>
 );
