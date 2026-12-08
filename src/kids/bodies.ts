@@ -343,7 +343,95 @@ const monstros: Bodies = {
   ], fx: 50, fy: 48, es: 6.6, gap: 9, plain: true, main: -1, top: [50, 14] }),
 };
 
-export const BODIES: Record<string, Bodies> = { bip, bop, ferrugem, dragao, bagunca, gelo, espaco, monstros };
+// =====================================================================================
+// Conjuntos dos mestres (prêmio do Caminho do Mestre): o cavalo e mais uma peça com desenho próprio.
+// As outras peças são os personagens de sempre com a pintura do mestre.
+// =====================================================================================
+const PAWN = 'M31 83 C33 63 40 54 50 54 C60 54 67 63 69 83 Z';
+const ROYAL = { morango: '#ff6b6b', azul: '#4f86ff' };
+const judit: Bodies = {
+  // Dragão de fogo: focinho comprido, crista de espinhos e asa.
+  n: P => ({ back: [{ d: 'M64 46 Q86 20 100 40 Q90 40 92 50 Q84 46 82 58 Q76 50 70 62 Z', fill: P.dress, sw: 3.5 }],
+    shapes: [{ d: 'M30 83 L33 62 C18 60 8 50 14 42 L34 28 C38 16 47 11 55 13 C72 17 79 37 74 58 L72 83 Z', fill: P.body },
+      { d: 'M58 13 L68 6 L66 16 L78 13 L72 24 L82 26 L74 34 L82 40 L74 44', fill: P.acc },
+      line('M14 46 Q22 50 30 46'), dot(18, 41, 1.8, P.face, 1), base(P.body)],
+    fx: 46, fy: 31, es: 6.4, gap: 6.5, main: 0, top: [50, 12] }),
+  // Torre-vulcão em erupção, com lava escorrendo.
+  r: P => ({ back: [{ d: 'M34 28 Q20 12 34 10 Q32 -6 48 0 Q54 -10 64 2 Q80 2 68 28 Z', fill: P.acc, sw: 3 }, { d: 'M42 26 Q38 14 46 14 Q48 6 54 12 Q62 12 58 26 Z', fill: '#ffe38a', sw: 0 }],
+    shapes: [{ d: 'M20 83 L38 26 H62 L80 83 Z', fill: P.body },
+      { d: 'M38 26 H62 L58 34 Q54 30 50 36 Q46 30 42 34 Z', fill: P.acc, sw: 2.6 },
+      { d: 'M57 33 Q63 44 60 52 Q65 56 66 64 L69 64 Q68 54 64 50 Q66 42 60 31 Z', fill: P.acc, sw: 2.4 },
+      { d: 'M40 35 Q36 44 38 50 L35 50 Q34 42 38 33 Z', fill: P.acc, sw: 2.4 },
+      line('M30 72 Q40 68 46 74 M56 70 Q64 68 70 72', 2.4), base(P.body)],
+    fx: 50, fy: 52, es: 6.8, gap: 8.5, main: 0, deco: false }),
+};
+const kasparov: Bodies = {
+  // Corcel de raio: crina em zigue-zague e um raio no peito.
+  n: P => ({ shapes: [{ d: KNIGHT, fill: P.body }, { d: 'M44 16 L41 4 L53 12 Z', fill: P.body },
+      { d: 'M54 12 L66 2 L63 13 L78 8 L70 21 L84 20 L74 32 L86 36 L74 42 L80 50 L72 50', fill: P.acc, sw: 3.5 },
+      { d: 'M46 58 L38 70 H45 L40 80 L53 65 H46 L51 58 Z', fill: P.acc, sw: 2.8 }, dot(25.5, 44, 1.6, P.face, 1), base(P.body)],
+    fx: 46, fy: 33, es: 6.4, gap: 6.5, main: 0, top: [48, 6] }),
+  // Rei de coroa de raio: pontas em zigue-zague e um raio no lugar da cruz.
+  k: P => ({ back: [{ d: 'M22 46 C10 62 12 82 18 88 L82 88 C88 82 90 62 78 46 Z', fill: P.cape }],
+    shapes: [{ d: KING, fill: P.body }, { d: 'M26 60 Q50 72 74 60 L74 67 Q50 79 26 67 Z', fill: WHITE, sw: 3 },
+      { d: 'M32 22 Q50 2 68 22 Z', fill: P.cape, sw: 3.5 },
+      { d: 'M27 34 L28 14 L35 24 L40 8 L46 20 L50 4 L54 20 L60 8 L65 24 L72 14 L73 34 Q50 40 27 34 Z', fill: P.acc },
+      { d: 'M55 -8 L44 4 H50 L46 14 L58 1 H52 Z', fill: P.acc, sw: 2.4 },
+      dot(39, 29, 2.6, ROYAL.morango), dot(61, 29, 2.6, ROYAL.azul)],
+    fx: 50, fy: 47, es: 6.6, gap: 9, main: 0, deco: false }),
+};
+const mequinho: Bodies = {
+  // Onça-pintada de frente; as pretas são pantera.
+  n: (P, white) => {
+    const fur = white ? '#f4b942' : P.body, sh = white ? '#dc9a28' : P.shade, spot = white ? '#6b3f17' : P.acc;
+    return { back: [{ d: 'M66 80 Q86 78 84 58 Q90 64 90 72 Q88 88 66 88 Z', fill: fur, sw: 3.5 }],
+      shapes: [{ d: 'M31 83 C31 66 38 58 50 58 C62 58 69 66 69 83 Z', fill: fur },
+        { d: 'M31 24 L28 6 L44 15 Z', fill: fur }, { d: 'M69 24 L72 6 L56 15 Z', fill: fur }, { d: 'M32 20 L31 11 L39 16 Z M68 20 L69 11 L61 16 Z', fill: sh, sw: 0 },
+        { d: circ(50, 36, 22), fill: fur },
+        { d: 'M41 46 Q50 41 59 46 Q60 53 50 54 Q40 53 41 46 Z', fill: white ? '#fff3d6' : sh, sw: 2.4 }, { d: 'M46 44 L54 44 L50 48 Z', fill: '#c94a4a', sw: 1.8 },
+        ...[[34, 30], [64, 28], [30, 44], [70, 44], [42, 70], [58, 72], [50, 64]].map(([x, y]) => dot(x, y, 2.6, spot, 0)), base(fur)],
+      fx: 50, fy: 34, es: 6.2, gap: 8.5, main: -1, top: [50, 14] };
+  },
+  // Peão de chuteira, com a bola do lado.
+  p: P => ({ shapes: [{ d: PAWN, fill: P.body }, { d: circ(50, 34, 20), fill: P.body },
+      { d: 'M34 52 Q50 60 66 52 L66 58 Q50 66 34 58 Z', fill: P.scarf }, { d: 'M60 58 L70 72 L62 73 Z', fill: P.scarf }, base(P.body),
+      { d: 'M28 80 H46 Q48 87 44 88 H26 Q24 84 28 80 Z', fill: INK, sw: 2.6 }, { d: 'M54 80 H72 Q76 84 74 88 H56 Q52 87 54 80 Z', fill: INK, sw: 2.6 },
+      line('M29 83 H43 M57 83 H71', 1.6), dot(84, 80, 9, WHITE, 2.6), { d: 'M84 76 L87.5 78.5 L86 82.5 H82 L80.5 78.5 Z', fill: INK, sw: 1.2 }],
+    fx: 50, fy: 35, es: 7, gap: 8.5, main: 0, top: [50, 14] }),
+};
+const magnus: Bodies = {
+  // Alce de cachecol.
+  n: P => ({ back: [{ d: 'M46 18 Q36 6 26 8 Q28 2 34 1 Q30 -5 38 -5 Q40 0 43 -2 Q42 -8 49 -7 Q50 2 52 14 Z', fill: '#c89b63', sw: 3 },
+      { d: 'M58 15 Q62 0 72 -2 Q70 -8 77 -7 Q78 -2 82 -4 Q86 2 80 4 Q86 6 82 10 Q72 10 64 18 Z', fill: '#c89b63', sw: 3 }],
+    shapes: [{ d: 'M30 83 L33 62 C20 60 14 50 17 41 C20 34 30 32 38 26 C40 16 47 11 55 13 C72 17 79 37 74 58 L72 83 Z', fill: P.body },
+      line('M17 44 Q16 52 24 54'), dot(21, 42, 1.8, P.face, 1),
+      { d: 'M34 62 Q54 70 72 60 L72 67 Q54 77 34 69 Z', fill: P.scarf, sw: 3 }, { d: 'M64 68 L72 82 L64 82 Z', fill: P.scarf, sw: 2.6 }, base(P.body)],
+    fx: 47, fy: 32, es: 6.2, gap: 6.5, main: 0, deco: false }),
+  // Rainha viking: capacete com chifres e tranças loiras.
+  q: P => ({ back: [{ d: 'M33 36 Q24 50 28 66 Q32 70 34 64 Q30 50 38 40 Z', fill: '#ffd36b', sw: 3 }, { d: 'M67 36 Q76 50 72 66 Q68 70 66 64 Q70 50 62 40 Z', fill: '#ffd36b', sw: 3 }],
+    shapes: [{ d: QUEEN, fill: P.body }, { d: 'M24 78 Q50 86 76 78 L80 86 L20 86 Z', fill: P.dress, sw: 3.5 }, { d: 'M38 58 Q50 64 62 58 L60 63 Q50 69 40 63 Z', fill: P.dress, sw: 3 },
+      { d: 'M33 28 Q33 10 50 10 Q67 10 67 28 Q50 32 33 28 Z', fill: '#c7ced9' }, line('M33 26 Q50 30 67 26 M50 10 V29', 2),
+      { d: 'M34 20 Q20 18 18 2 Q26 10 36 14 Z', fill: '#fff3d6', sw: 3 }, { d: 'M66 20 Q80 18 82 2 Q74 10 64 14 Z', fill: '#fff3d6', sw: 3 }],
+    fx: 50, fy: 41, es: 6.6, gap: 8, main: 0, deco: false }),
+};
+const fischer: Bodies = {
+  // Águia: bico curvo amarelo e topete de penas.
+  n: P => ({ back: [{ d: 'M60 52 Q84 54 84 82 Q72 76 62 66 Z', fill: P.shade, sw: 3.5 }],
+    shapes: [{ d: 'M30 83 L33 60 C26 52 26 38 34 28 C42 16 60 14 70 24 C80 36 78 58 72 83 Z', fill: P.body },
+      { d: 'M60 18 L72 8 L69 19 L82 15 L75 26 L84 30 L76 34', fill: P.shade },
+      { d: 'M33 32 C20 31 13 39 15 49 C19 44 24 44 28 46 L36 41 Z', fill: P.acc, sw: 3 },
+      line('M36 62 Q52 68 68 62', 2.4), line('M38 70 Q52 76 66 70', 2.4), base(P.body)],
+    fx: 47, fy: 31, es: 6.4, gap: 7, main: 0, top: [56, 14] }),
+  // Rainha Liberdade: coroa de raios e tocha erguida.
+  q: P => ({ back: [{ d: 'M76 58 L80 22 L86 22 L84 58 Z', fill: '#c89b63', sw: 2.6 }, { d: 'M76 22 Q74 14 80 14 H86 Q92 14 90 22 Z', fill: GOLD, sw: 2.6 },
+      { d: 'M83 13 Q76 4 82 -2 Q83 4 86 2 Q90 8 83 13 Z', fill: '#ff9a3d', sw: 2.4 }],
+    shapes: [{ d: QUEEN, fill: P.body }, { d: 'M24 78 Q50 86 76 78 L80 86 L20 86 Z', fill: P.dress, sw: 3.5 }, line('M38 64 Q44 74 40 84 M62 64 Q56 74 60 84', 2.2),
+      { d: 'M34 28 L28 12 L38 22 L40 6 L46 20 L50 2 L54 20 L60 6 L62 22 L72 12 L66 28 Q50 32 34 28 Z', fill: P.acc },
+      dot(50, 24, 2.4, '#7cc8ff', 2)],
+    fx: 50, fy: 41, es: 6.6, gap: 8, main: 0, arms: [38, 62, 66, 60], deco: false }),
+};
+
+export const BODIES: Record<string, Bodies> = { bip, bop, ferrugem, dragao, bagunca, gelo, espaco, monstros, judit, kasparov, mequinho, magnus, fischer };
 /** Asas atrás da rainha e do rei dragão. */
 export const WINGS: Record<string, (P: Paint) => Shape[]> = {
   dragao: P => [

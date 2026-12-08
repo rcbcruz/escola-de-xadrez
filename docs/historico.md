@@ -22,6 +22,8 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
   - Judit Polgár (ataque), Garry Kasparov (energia), Mequinho (contra-ataque), Magnus Carlsen (paciência e finais) e Bobby Fischer (precisão).
   - Nome real e fatos verdadeiros, caricatura carinhosa em estilo emoji (nunca foto) e sem falas inventadas.
   - Autorização de nome e imagem antes de lançar: o Rodrigo já marcou reunião para conseguir todas (no caso do Fischer, com os herdeiros).
+  - Mestre único: a criança escolhe um só. Vencendo o desafio final, abre o baú com tabuleiro e peças do tema dele (#16): dragão de fogo (Judit), tempestade de raios (Kasparov), floresta do Brasil (Mequinho), vikings do fiorde (Magnus) e noite das estrelas (Fischer), cada um com efeito próprio na captura.
+  - Caricaturas no traço das peças, com rosto próprio de cada um (#18). Fotos reais só com licença e autorização.
   - A criança sobe de nível no estilo a cada 3 faixas. Caminho do Mestre com aberturas e táticas de cada um e um desafio final contra o robô do estilo.
 - **Personagens próprios** (SVG no código) para as peças, a Faísca e os robôs.
 - **Linguagem infantil:** "jogada" (não "lance"), "capturar" (não "comer"), "Voltar jogada".

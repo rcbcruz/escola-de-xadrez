@@ -9,7 +9,7 @@ import { useCalm } from './motion';
 import { sfx } from './sfx';
 import { Kind, xy } from './engine';
 import { skinById, SkinId, useBoardSkin, useSkinSet } from './skins';
-import { CaptureFx, MoveFx } from './SkinMoves';
+import { CaptureFx, captureSkin, MoveFx } from './SkinMoves';
 
 export const K = {
   bg: '#e3f4ff', card: '#ffffff', ink: '#26324d', mute: '#55627e', line: '#c9dcec',
@@ -201,7 +201,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
         ); })() : null}
         {fx.map(f => { const [fx_, fy] = xy(f.sq); return (
           <View key={f.id} pointerEvents="none" style={{ position: 'absolute', left: fx_ * s, top: (n - 1 - fy) * s, width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 3 }}>
-            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <CaptureFx skin={skinById(skinSet[f.cell.color ?? 'b'])} size={s}><KidPiece kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></CaptureFx>}
+            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <CaptureFx skin={captureSkin(skinSet, f.cell.color ?? 'b', skinById)} size={s}><KidPiece kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></CaptureFx>}
           </View>
         ); })}
         {hero ? (
