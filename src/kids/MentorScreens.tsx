@@ -7,7 +7,7 @@ import { Mentor as MentorAnim, MentorArt, MentorMood } from './Mentor';
 import { daDo, Legend, masterTitle, Mentor, MentorId, MENTORS, mastered, mentorBot, mentorById, PATH_AFTER, progressOf, STAGES, stageName, stageOf, stepOpen, withArt } from './mentors';
 export { progressOf };
 import type { Kid } from './profiles';
-import { worldDone } from './profiles';
+import { firstGameDone, worldDone } from './profiles';
 import { SkinRow } from './Pieces';
 import { masterSkin, masterWon } from './skins';
 import { PrizeChest } from './Chest';
@@ -99,6 +99,20 @@ export function MentorPick({ kidName, current, onPick, say }: { kidName: string;
 /** Cartão do estilo no mapa (ou o convite para escolher). */
 export function MentorCard({ kid, onOpen }: { kid: Kid; onOpen: () => void }) {
   const m = mentorById(kid.mentor);
+  if (!m && !firstGameDone(kid)) {
+    // O estilo é escolhido depois da primeira partida completa, quando a criança já sabe jogar.
+    return (
+      <View accessibilityLabel="Escolha seu estilo: abre depois da partida completa"
+        style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#eef3f8', borderRadius: 20, borderWidth: 3, borderColor: '#9fb0c4', padding: 10 }}>
+        <View style={{ flexDirection: 'row' }}>{MENTORS.slice(0, 3).map((x, i) => <View key={x.id} style={{ marginLeft: i ? -14 : 0 }}><MentorArt id={x.id} size={40} /></View>)}</View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: KF.title, fontSize: 17, color: K.mute }}>Jogue como um campeão</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute }}>Abre depois da sua primeira partida completa.</Text>
+        </View>
+        <Lock size={20} color="#9fb0c4" />
+      </View>
+    );
+  }
   if (!m) {
     return (
       <Pressable accessibilityLabel="Escolha seu estilo" onPress={() => { sfx('pop'); onOpen(); }}

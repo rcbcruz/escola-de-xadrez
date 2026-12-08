@@ -1,6 +1,6 @@
 // Perfis infantis: só o primeiro nome e um personagem como avatar (nada de e-mail ou dado pessoal).
 import { useStore } from '../store';
-import { ALL_LEVELS, BELTS, WORLDS, LEGACY_BEFORE, LEGACY_CORE } from './data';
+import { ALL_LEVELS, BELTS, WORLDS, TRAIL, LEAGUE_AFTER, LEGACY_CORE } from './data';
 import { Kind } from './engine';
 
 export type Kid = {
@@ -42,16 +42,20 @@ export function useKids() {
 }
 
 export const totalStars = (k: Kid) => Object.values(k.stars).reduce((a, b) => a + b, 0);
-/** Mundo feito: todas as fases (menos as bônus). Quem criou o perfil antes das fases novas e já tinha feito as antigas continua com o mundo feito. */
+/** Mundo feito: todas as fases (menos as bônus). Quem já tinha feito as fases da trilha anterior (`LEGACY_CORE`) continua com o mundo feito. */
 export const worldDone = (k: Kid, wid: string) =>
   WORLDS.find(w => w.id === wid)!.levels.every(l => l.bonus || (k.stars[l.id] ?? 0) > 0) ||
-  (k.created < LEGACY_BEFORE && (LEGACY_CORE[wid] ?? []).length > 0 && LEGACY_CORE[wid].every(id => (k.stars[id] ?? 0) > 0));
+  ((LEGACY_CORE[wid] ?? []).length > 0 && LEGACY_CORE[wid].every(id => (k.stars[id] ?? 0) > 0));
 export const worldStars = (k: Kid, wid: string) => WORLDS.find(w => w.id === wid)!.levels.reduce((a, l) => a + (k.stars[l.id] ?? 0), 0);
-export const unlocked = (k: Kid, i: number) => i === 0 || worldDone(k, WORLDS[i - 1].id);
+/** Mundo `i` da trilha aberto; os extras abrem depois da partida completa. */
+export const unlocked = (k: Kid, i: number) => i === 0 || worldDone(k, TRAIL[i - 1].id);
+export const firstGameDone = (k: Kid) => worldDone(k, LEAGUE_AFTER);
+/** Trilha terminada (os extras não contam): abre a Festa da Coroação. */
+export const trailDone = (k: Kid) => TRAIL.every(w => worldDone(k, w.id));
 export const currentBelt = (k: Kid) => [...BELTS].reverse().find(b => k.belts.some(x => x.name === b.name)) ?? null;
 /** Próxima fase: a primeira sem estrela no primeiro mundo ainda não feito (depois, qualquer uma que falte). */
 export const nextLevel = (k: Kid) => {
-  const w = WORLDS.find(x => !worldDone(k, x.id));
+  const w = TRAIL.find(x => !worldDone(k, x.id)) ?? WORLDS.find(x => !worldDone(k, x.id));
   const pool = w ? ALL_LEVELS.filter(l => l.world === w.id) : ALL_LEVELS;
   return pool.find(l => !l.bonus && !(k.stars[l.id] > 0)) ?? ALL_LEVELS.find(l => !(k.stars[l.id] > 0)) ?? null;
 };

@@ -1,7 +1,7 @@
 // Confere as fases do Kids: par mínimo das coletas, rodadas de fuga possíveis, quiz e mates.
 import { Chess } from 'chess.js';
-import { WORLDS } from '../src/kids/data';
-import { afterMove, Board, danger, heroMoves } from '../src/kids/engine';
+import { CORE, TRAIL, WORLDS } from '../src/kids/data';
+import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, Board, danger, heroMoves, VALUE } from '../src/kids/engine';
 let bad = 0; const fail = (m: string) => { console.log('ERRO', m); bad++; };
 for (const w of WORLDS) for (const l of w.levels) {
   if (l.type === 'collect') {
@@ -33,5 +33,37 @@ for (const w of WORLDS) for (const l of w.levels) {
     const c = new Chess(f); const m = c.moves().filter(s => { const d = new Chess(f); d.move(s); return d.isCheckmate(); });
     if (!m.length) fail(`${l.id}.${i} sem mate`); else console.log('ok', `${l.id}.${i}`, m.join(' '));
   });
+  if (l.type === 'battle') {
+    // Mini-partidas: casas sem repetir, as duas cores com jogada, e uma criança cuidadosa (não deixa peça de graça)
+    // ganha ou empata pelo menos metade das vezes, com o jogo acabando dentro do limite de jogadas.
+    const all = [...l.w, ...l.b].map(p => p.at);
+    if (new Set(all).size !== all.length) fail(`${l.id} duas peças na mesma casa`);
+    const g0 = battleStart(l.size, l.w, l.b);
+    if (!battleMoves(g0, 'w').length || !battleMoves({ ...g0, turn: 'b' }, 'b').length) fail(`${l.id} sem jogada no começo`);
+    // Sorteio com semente: o teste dá sempre o mesmo resultado.
+    let seed = 12345; const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const careful = (g: Battle) => {
+      let best = battleMoves(g, 'w')[0], bs = -1e9;
+      for (const m of battleMoves(g, 'w')) {
+        const a = battlePlay(g, m); if (battleWinner(a, l.limit) === 'w') return m;
+        const kind = g.w.find(p => p.at === m.from)!.kind; const hit = battleMoves(a, 'b').some(r => r.to === m.to);
+        const sc = (m.cap ? VALUE[m.cap] : 0) - (hit ? VALUE[kind] : 0) + rnd() * 1.5;
+        if (sc > bs) { bs = sc; best = m; }
+      }
+      return best;
+    };
+    let ok = 0; const N = 60;
+    for (let i = 0; i < N; i++) {
+      let g = battleStart(l.size, l.w, l.b), win = null, guard = 0;
+      while (!(win = battleWinner(g, l.limit)) && guard++ < 200) g = battlePlay(g, g.turn === 'w' ? careful(g) : battleBot(g, l.limit, undefined, rnd)!);
+      if (!win) { fail(`${l.id} partida sem fim`); break; }
+      if (win !== 'b') ok++;
+    }
+    if (ok < N * 0.45) fail(`${l.id} difícil demais: criança cuidadosa ganhou ou empatou ${ok} de ${N}`); else console.log('ok', l.id, `criança cuidadosa ganhou ou empatou ${ok} de ${N}`);
+  }
 }
+// Trilha: cada mundo com as fases do CORE, terminando na partida completa.
+for (const w of TRAIL) { const ids = w.levels.filter(l => !l.bonus).map(l => l.id).join(); if (ids !== (CORE[w.id] ?? []).join()) fail(`trilha de ${w.id}: ${ids}`); }
+if (TRAIL[TRAIL.length - 1]?.id !== 'amigo') fail('a trilha não termina na partida completa');
+console.log('trilha:', TRAIL.map(w => `${w.id}(${w.levels.filter(l => !l.bonus).length})`).join(' → '), '=', TRAIL.reduce((a, w) => a + w.levels.filter(l => !l.bonus).length, 0), 'fases');
 console.log(bad ? `${bad} problema(s)` : 'tudo certo'); process.exit(bad ? 1 : 0);

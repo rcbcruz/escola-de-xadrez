@@ -235,7 +235,7 @@ export const daDo = (m: Mentor) => `d${m.art} ${m.name}`;
 /** Título de quem vence o desafio final. */
 export const masterTitle = (m: Mentor) => ({ judit: 'Mestre do Ataque', kasparov: 'Mestre da Energia', mequinho: 'Mestre da Defesa', magnus: 'Mestre da Paciência', fischer: 'Mestre da Precisão' })[m.id];
 /** O Caminho do Mestre abre depois do mundo das jogadas especiais. */
-export const PATH_AFTER = 'especiais';
+export const PATH_AFTER = 'amigo'; // abre junto com a Liga, depois da partida completa (LEAGUE_AFTER)
 /** Passos do Caminho do Mestre já feitos. */
 export const pathDone = (m: Mentor, path?: Record<string, number>) => m.path.filter(s => (path?.[s.id] ?? 0) > 0).length;
 /** Nível de quem trocou de mestre: pelos passos do caminho (2 = Aprendiz, 4 = Craque, desafio vencido = Mestre). */

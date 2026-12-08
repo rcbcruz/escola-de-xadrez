@@ -3,9 +3,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { BELTS, Level, MAX_STARS, World, WORLDS } from './data';
-import { CollectGame, EscapeGame, FriendlyGame, MateGame, MoveGame, QuizGame, RaceGame } from './Levels';
-import { Kid, today, totalStars, unlocked, useKids, worldDone, worldStars, syncBelts, dailyOf, MISSIONS } from './profiles';
+import { BELTS, EXTRAS, Level, MAX_STARS, TRAIL, World, WORLDS } from './data';
+import { PieceCard } from './PieceCard';
+import { CollectGame, EscapeGame, FriendlyGame, MateGame, MoveGame, QuizGame, RaceGame, BattleGame } from './Levels';
+import { Kid, today, totalStars, unlocked, useKids, worldDone, worldStars, syncBelts, dailyOf, MISSIONS, firstGameDone, trailDone } from './profiles';
 import { setCalm, useCalm } from './motion';
 import { setSfx, sfx } from './sfx';
 import type { Mood } from './Character';
@@ -99,9 +100,9 @@ function Chest({ ready, open }: { ready: boolean; open: boolean }) {
 }
 
 /** As três missões do dia e o baú. */
-/** Entrada da Liga dos Robôs no mapa. Abre depois do mundo do xeque-mate. */
+/** Entrada da Liga dos Robôs no mapa. Abre depois da partida completa. */
 function LeagueCard({ kid, onOpen }: { kid: Kid; onOpen: () => void }) {
-  const open = worldDone(kid, 'mate');
+  const open = firstGameDone(kid);
   const wins = BOTS.filter(b => (kid.arena?.[b.id]?.wins ?? 0) > 0).length;
   return (
     <Pressable accessibilityLabel="Liga dos Robôs" disabled={!open} onPress={() => { sfx('pop'); onOpen(); }}
@@ -112,10 +113,39 @@ function LeagueCard({ kid, onOpen }: { kid: Kid; onOpen: () => void }) {
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: KF.title, fontSize: 19, color: open ? K.ink : K.mute }}>Liga dos Robôs</Text>
-        <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: open ? K.ink : K.mute }}>{open ? (wins ? `Você já venceu ${wins} de ${BOTS.length}. Lá no alto tem chefões!` : 'Partidas de verdade contra robôs e chefões!') : 'Abre quando você terminar a Arena do Xeque-mate.'}</Text>
+        <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: open ? K.ink : K.mute }}>{open ? (wins ? `Você já venceu ${wins} de ${BOTS.length}. Lá no alto tem chefões!` : 'Partidas de verdade contra robôs e chefões!') : 'Abre depois da sua primeira partida completa.'}</Text>
       </View>
       {open ? null : <Lock size={20} color="#9fb0c4" />}
     </Pressable>
+  );
+}
+
+/** Mundos extras (mais xeque-mates e jogadas especiais): fora da trilha, abrem depois da partida completa. */
+function ExtrasCard({ kid, onOpen }: { kid: Kid; onOpen: (w: World) => void }) {
+  const open = firstGameDone(kid);
+  return (
+    <View style={{ alignSelf: 'stretch', gap: 8, backgroundColor: open ? K.card : '#eef3f8', borderRadius: 20, borderWidth: 3, borderColor: open ? K.ink : '#9fb0c4', padding: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={{ flex: 1, fontFamily: KF.title, fontSize: 18, color: open ? K.ink : K.mute }}>Mais desafios</Text>
+        {open ? null : <Lock size={18} color="#9fb0c4" />}
+      </View>
+      {!open ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute }}>Abre depois da sua primeira partida completa.</Text> : null}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {EXTRAS.map(w => {
+          const done = worldDone(kid, w.id); const st = worldStars(kid, w.id);
+          return (
+            <Pressable key={w.id} accessibilityLabel={w.name} disabled={!open} onPress={() => { sfx('pop'); onOpen(w); }}
+              style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: open ? w.color : '#dbe5ef', borderRadius: 16, borderWidth: 3, borderColor: open ? K.ink : '#9fb0c4', padding: 6, transform: [{ translateY: pressed ? 2 : 0 }] })}>
+              <KidPiece kind={w.hero} size={36} still />
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={2} style={{ fontFamily: KF.title, fontSize: 14, lineHeight: 17, color: open ? K.ink : K.mute }}>{w.name}</Text>
+                {open ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Star size={12} on={done || st > 0} /><Text style={{ fontFamily: KF.semi, fontSize: 12, color: K.ink }}>{st}</Text></View> : null}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
@@ -177,7 +207,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   const kid = get(kidId);
   const ins = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const [v, setV] = useState<View_>(() => (!get(kidId)?.seen.includes('historia') ? { k: 'story' } : get(kidId)?.mentor ? { k: 'map' } : { k: 'mentorPick' }));
+  const [v, setV] = useState<View_>(() => (!get(kidId)?.seen.includes('historia') ? { k: 'story' } : !get(kidId)?.mentor && get(kidId) && firstGameDone(get(kidId)!) ? { k: 'mentorPick' } : { k: 'map' }));
   const [gate, setGate] = useState<null | 'exit' | 'more'>(null);
   const [goldPop, setGoldPop] = useState(false);
   const session = useRef({ min: 0, rested: false });
@@ -254,7 +284,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }} numberOfLines={1}>{v.k === 'map' ? kid.name : v.k === 'colecao' ? 'Coleção' : v.k === 'loja' ? 'Loja' : v.k === 'album' ? 'Meu álbum' : v.k === 'mentorPick' ? 'Escolha seu estilo' : v.k === 'mentor' ? 'Meu estilo' : v.k === 'path' ? 'Caminho do Mestre' : ''}</Text>
         {/* Topo apertado (estrelas, moedas e Sair): só o nome e o nível no caminho até Mestre. */}
-        {v.k === 'map' ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }} numberOfLines={1}>{mentor ? stageName(mentor, kidStage(kid)) : `${kid.belts.length}/${BELTS.length} mundos`}</Text> : null}
+        {v.k === 'map' ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }} numberOfLines={1}>{mentor ? stageName(mentor, kidStage(kid)) : `${TRAIL.filter(w => worldDone(kid, w.id)).length}/${TRAIL.length} mundos`}</Text> : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 11, paddingVertical: 6 }}>
         <Star size={20} /><Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }}>{totalStars(kid)}</Text>
@@ -289,6 +319,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         <MentorCard kid={kid} onOpen={() => setV(kid.mentor ? { k: 'mentor' } : { k: 'mentorPick' })} />
         <TrailMap kid={kid} width={mw} onOpen={(w) => { const seen = kid.seen.includes(w.id); setV({ k: 'world', w: w.id, step: seen ? 99 : 0 }); if (!seen) say(w.intro[0]); }} onFinale={() => setV({ k: 'party' })} />
         <LeagueCard kid={kid} onOpen={() => setV({ k: 'league' })} />
+        <ExtrasCard kid={kid} onOpen={w => { const seen = kid.seen.includes(w.id); setV({ k: 'world', w: w.id, step: seen ? 99 : 0 }); if (!seen) say(w.intro[0]); }} />
         <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
           <BigTile title="Coleção" sub={`${skinsOf(kid).length} de ${skinsShown(kid).length} conjuntos`} onPress={() => setV({ k: 'colecao' })} art={<KidPiece kind="n" size={46} still />} />
           <BigTile title="Loja" sub={`${coinsOf(kid)} moedas`} onPress={() => setV({ k: 'loja' })} art={<Coin size={40} />} />
@@ -424,6 +455,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     const game = l.type === 'collect' ? <CollectGame level={l} px={px} onDone={done} />
       : l.type === 'escape' ? <EscapeGame level={l} px={px} onDone={done} />
       : l.type === 'race' ? <RaceGame level={l} px={px} onDone={done} />
+      : l.type === 'battle' ? <BattleGame level={l} px={px} onDone={done} />
       : l.type === 'quiz' ? <QuizGame level={l} px={Math.min(px, 360)} onDone={done} />
       : l.type === 'move' ? <MoveGame level={l} px={Math.min(px, 380)} onDone={done} />
       : l.type === 'game' ? <FriendlyGame px={Math.min(px, 400)} onDone={done} />
@@ -446,7 +478,9 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     );
   } else if (v.k === 'result') {
     const w = world(v.w); const i = w.levels.findIndex(x => x.id === v.l); const next = w.levels[i + 1];
-    const wi = WORLDS.findIndex(x => x.id === w.id); const nextWorld = !next ? WORLDS[wi + 1] : null;
+    const ti = TRAIL.findIndex(x => x.id === w.id); const nextWorld = !next && ti >= 0 ? TRAIL[ti + 1] ?? null : null;
+    const after = { ...kid, stars: { ...kid.stars, [v.l]: Math.max(kid.stars[v.l] ?? 0, v.stars) } };
+    const pickStyle = !next && !nextWorld && !kid.mentor && firstGameDone(after);
     const bt = v.belt ? BELTS.find(b => b.name === v.belt) : null;
     body = (
       <View style={{ gap: 18, alignItems: 'stretch', paddingTop: 10 }}>
@@ -457,7 +491,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
             <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, textAlign: 'center' }}>Mundo completo!</Text>
             <View style={{ width: 90, height: 90, borderRadius: 45, backgroundColor: w.color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={w.hero} size={74} mood="vitoria" /></View>
             <Text style={{ fontFamily: KF.semi, fontSize: 17, color: K.ink, textAlign: 'center' }}>Nova figurinha: {w.sticker}!</Text>
-            <MasterTrack kid={kid} />
+            {kid.mentor ? <MasterTrack kid={kid} /> : null}
           </View></Pop>
         ) : !next ? (
           <Pop delay={2400}><View style={{ backgroundColor: K.card, borderRadius: 24, padding: 16, alignItems: 'center', gap: 8 }}>
@@ -465,10 +499,12 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
             <View style={{ width: 90, height: 90, borderRadius: 45, backgroundColor: w.color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={w.hero} size={74} /></View>
           </View></Pop>
         ) : null}
+        {!next && !w.extra ? <Pop delay={2800}><PieceCard kind={w.id === 'amigo' ? null : w.hero} /></Pop> : null}
         {v.evolve ? <Pop delay={3200}><EvolveCard kid={kid} stage={v.evolve} /></Pop> : null}
         {next ? <KBtn title={`Próxima: ${next.name}`} onPress={() => { setV({ k: 'level', w: w.id, l: next.id, run: Date.now() }); say(next.say); }} />
           : nextWorld ? <KBtn title={`Ir para ${nextWorld.name}`} onPress={() => { setV({ k: 'world', w: nextWorld.id, step: kid.seen.includes(nextWorld.id) ? 99 : 0 }); if (!kid.seen.includes(nextWorld.id)) say(nextWorld.intro[0]); }} />
-          : WORLDS.every(x => worldDone({ ...kid, stars: { ...kid.stars, [v.l]: Math.max(kid.stars[v.l] ?? 0, v.stars) } }, x.id)) ? <KBtn title="Ir para a Festa da Coroação!" onPress={() => setV({ k: 'party' })} />
+          : pickStyle ? <KBtn title="Escolher meu estilo de campeão!" onPress={() => setV({ k: 'mentorPick' })} />
+          : trailDone(after) && !kid.seen.includes('coroacao') ? <KBtn title="Ir para a Festa da Coroação!" onPress={() => setV({ k: 'party' })} />
           : <KBtn title="Ver meu álbum" onPress={() => setV({ k: 'album' })} />}
         <KBtn kind="white" title="Jogar de novo" onPress={() => setV({ k: 'level', w: w.id, l: v.l, run: Date.now() })} />
         <KBtn kind="white" title="Voltar ao mapa" onPress={() => setV({ k: 'map' })} />
@@ -537,7 +573,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       </View>
     );
   } else if (v.k === 'colecao') {
-    body = <CollectionScreen kid={kid} onPick={id => update(kid.id, k => ({ ...k, skin: id }))} onShop={() => setV({ k: 'loja' })} onLeague={() => setV(worldDone(kid, 'mate') ? { k: 'league' } : { k: 'map' })} />;
+    body = <CollectionScreen kid={kid} onPick={id => update(kid.id, k => ({ ...k, skin: id }))} onShop={() => setV({ k: 'loja' })} onLeague={() => setV(firstGameDone(kid) ? { k: 'league' } : { k: 'map' })} />;
   } else if (v.k === 'loja') {
     body = <ShopScreen kid={kid} onCollection={() => setV({ k: 'colecao' })} onUse={id => update(kid.id, k => ({ ...k, skin: id }))}
       onBuy={sk => update(kid.id, k => coinsOf(k) < (sk.price ?? 0) || (k.owned ?? []).includes(sk.id) ? k : ({ ...k, coins: coinsOf(k) - (sk.price ?? 0), owned: [...(k.owned ?? []), sk.id] }))} />;
@@ -579,7 +615,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     return <Coronation name={kid.name} voice={!!kid.voice} onDone={() => { update(kid.id, k => ({ ...k, seen: k.seen.includes('coroacao') ? k.seen : [...k.seen, 'coroacao'] })); setV({ k: 'map' }); }} />;
   }
   if (v.k === 'story') {
-    return <Story name={kid.name} voice={!!kid.voice} onDone={() => { update(kid.id, k => ({ ...k, seen: k.seen.includes('historia') ? k.seen : [...k.seen, 'historia'] })); setV(kid.mentor ? { k: 'map' } : { k: 'mentorPick' }); }} />;
+    return <Story name={kid.name} voice={!!kid.voice} onDone={() => { update(kid.id, k => ({ ...k, seen: k.seen.includes('historia') ? k.seen : [...k.seen, 'historia'] })); setV(kid.mentor || !firstGameDone(kid) ? { k: 'map' } : { k: 'mentorPick' }); }} />;
   }
 
   return (

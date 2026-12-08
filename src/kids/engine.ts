@@ -178,3 +178,68 @@ export function bestStep(b: Board, maxDepth = 10): string | null {
   }
   return null;
 }
+
+// ---------- Mini-partidas (somando peças) ----------
+// Sem rei e sem xeque: ganha quem levar um peão até o outro lado, capturar todas as peças do outro
+// ou deixar o outro sem jogada. Se acabarem as jogadas (`limit` de cada lado), ganha quem tiver mais pontos.
+export const VALUE: Record<Kind, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+export type Battle = { size: number; w: Piece[]; b: Piece[]; turn: 'w' | 'b'; ply: number; pts: { w: number; b: number } };
+export type BMove = { from: string; to: string; cap: Kind | null };
+export const battleStart = (size: number, w: Piece[], b: Piece[]): Battle => ({ size, w: w.map(p => ({ ...p })), b: b.map(p => ({ ...p })), turn: 'w', ply: 0, pts: { w: 0, b: 0 } });
+
+export function battleMoves(g: Battle, c: 'w' | 'b'): BMove[] {
+  const mine = c === 'w' ? g.w : g.b, theirs = c === 'w' ? g.b : g.w, n = g.size, d = c === 'w' ? 1 : -1;
+  const own = new Set(mine.map(p => p.at)); const enemy = new Map(theirs.map(p => [p.at, p.kind] as const));
+  const out: BMove[] = [];
+  for (const p of mine) {
+    const [x, y] = xy(p.at);
+    if (p.kind === 'p') {
+      if (inside(n, x, y + d)) { const f = sq(x, y + d); if (!own.has(f) && !enemy.has(f)) out.push({ from: p.at, to: f, cap: null }); }
+      for (const dx of [-1, 1]) { if (!inside(n, x + dx, y + d)) continue; const s = sq(x + dx, y + d); if (enemy.has(s)) out.push({ from: p.at, to: s, cap: enemy.get(s)! }); }
+      continue;
+    }
+    for (const s of attacks(p, c, n, s2 => own.has(s2) || enemy.has(s2))) if (!own.has(s)) out.push({ from: p.at, to: s, cap: enemy.get(s) ?? null });
+  }
+  return out;
+}
+export function battlePlay(g: Battle, m: BMove): Battle {
+  const w = g.turn === 'w';
+  const mine = (w ? g.w : g.b).map(p => (p.at === m.from ? { ...p, at: m.to } : p));
+  const theirs = (w ? g.b : g.w).filter(p => p.at !== m.to);
+  const pts = { ...g.pts }; if (m.cap) pts[g.turn] += VALUE[m.cap];
+  return { size: g.size, w: w ? mine : theirs, b: w ? theirs : mine, turn: w ? 'b' : 'w', ply: g.ply + 1, pts };
+}
+/** Quem venceu ('d' = empate nos pontos). `limit` = jogadas de cada lado. */
+export function battleWinner(g: Battle, limit: number): 'w' | 'b' | 'd' | null {
+  if (g.w.some(p => p.kind === 'p' && xy(p.at)[1] === g.size - 1) || !g.b.length) return 'w';
+  if (g.b.some(p => p.kind === 'p' && xy(p.at)[1] === 0) || !g.w.length) return 'b';
+  if (!battleMoves(g, g.turn).length) return g.turn === 'w' ? 'b' : 'w';
+  if (g.ply >= limit * 2) return g.pts.w > g.pts.b ? 'w' : g.pts.b > g.pts.w ? 'b' : 'd';
+  return null;
+}
+/** Placar do ponto de vista das pretas: pontos, peças no tabuleiro e peões avançando. */
+function battleEval(g: Battle, limit: number): number {
+  const win = battleWinner(g, limit);
+  if (win === 'b') return 1000; if (win === 'w') return -1000; if (win === 'd') return 0;
+  const mat = (ps: Piece[]) => ps.reduce((a, p) => a + VALUE[p.kind], 0);
+  const adv = (ps: Piece[], c: 'w' | 'b') => ps.filter(p => p.kind === 'p').reduce((a, p) => a + (c === 'w' ? xy(p.at)[1] : g.size - 1 - xy(p.at)[1]), 0);
+  return (mat(g.b) - mat(g.w)) * 10 + (adv(g.b, 'b') - adv(g.w, 'w')) * 1.5 + (g.pts.b - g.pts.w) * 2;
+}
+/** Adversário das mini-partidas: olha a própria jogada e a resposta da criança, e às vezes se distrai
+ *  (`slip` = chance de jogar uma jogada qualquer que não perca na hora), para a criança conseguir ganhar. */
+export function battleBot(g: Battle, limit: number, slip = 0.5, rnd = Math.random): BMove | null {
+  const ms = battleMoves(g, 'b'); if (!ms.length) return null;
+  const scored = ms.map(m => {
+    const a = battlePlay(g, m);
+    if (battleWinner(a, limit) === 'b') return { m, s: 2000 };
+    const replies = battleMoves(a, 'w');
+    let worst = battleEval(a, limit);
+    for (const r of replies) worst = Math.min(worst, battleEval(battlePlay(a, r), limit));
+    return { m, s: worst + rnd() * 3 };
+  }).sort((x, y) => y.s - x.s);
+  if (scored[0].s < 1000 && rnd() < slip) {
+    const ok = scored.filter(x => x.s > -500);
+    if (ok.length) return ok[Math.floor(rnd() * ok.length)].m;
+  }
+  return scored[0].m;
+}

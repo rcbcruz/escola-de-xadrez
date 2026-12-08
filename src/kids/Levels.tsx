@@ -8,8 +8,8 @@ import { DARK, ThemeCtx } from '../theme';
 import { BurstCtx, PieceFxCtx, PieceSkinCtx } from '../components/PieceSkin';
 import { skinById, useBoardSkin, useSkinSet } from './skins';
 import { CaptureFx, captureSkin, MoveFx } from './SkinMoves';
-import { Collect, Escape, Mate, MoveL, Quiz, RaceL } from './data';
-import { afterMove, bestStep, Board as KB, danger, heroMoves, Kind, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner } from './engine';
+import { BattleL, Collect, Escape, Mate, MoveL, PIECE_INFO, Quiz, RaceL } from './data';
+import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, bestStep, BMove, Board as KB, danger, heroMoves, Kind, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner, VALUE } from './engine';
 import { jingle, sfx } from './sfx';
 import { TryAgain } from './Result';
 import { OOPS } from './talk';
@@ -242,6 +242,86 @@ export function RaceGame({ level, px, onDone }: { level: RaceL; px: number; onDo
       <Line text={msg?.t ?? (r.turn === 'b' ? 'O adversário está pensando…' : 'Sua vez!')} tone={msg?.tone} who="p" />
       {end === 'b' ? <KBtn title="Jogar de novo" onPress={again} /> : null}
       {oops ? <TryAgain who="p" title="Os Uvinhas chegaram primeiro." tip="avance o peão que tem o caminho livre e capture na diagonal quando puder." onRetry={again} onLook={() => setOops(false)} /> : null}
+    </View>
+  );
+}
+
+/** "uma torre", "o cavalo"... para as falas das mini-partidas. */
+const umA = (k: Kind) => (k === 'r' || k === 'q' ? 'uma ' : 'um ') + PIECE_INFO[k].name.toLowerCase();
+const suaA = (k: Kind) => (k === 'r' || k === 'q' ? 'sua ' : 'seu ') + PIECE_INFO[k].name.toLowerCase();
+
+/** Mini-partida somando peças: as peças que a criança já conhece, dos dois lados (regras em `battle*`, engine.ts). */
+export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; onDone: Done }) {
+  const start = () => battleStart(level.size, level.w, level.b);
+  const [g, setG] = useState<Battle>(start);
+  const [sel, setSel] = useState<string | null>(null);
+  const [tries, setTries] = useState(1);
+  const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>({ t: 'Você é o branco e começa. Leve um peão até o outro lado ou capture mais pontos!' });
+  const [end, setEnd] = useState<'w' | 'b' | 'd' | null>(null);
+  const [oops, setOops] = useState(false);
+  const [last, setLast] = useState<{ from: string; to: string; n: number } | null>(null);
+  const again = () => { setG(start()); setLast(null); setEnd(null); setOops(false); setSel(null); setTries(t => t + 1); setMsg({ t: 'Você começa. Boa sorte!' }); };
+  const legal = useMemo(() => (g.turn === 'w' ? battleMoves(g, 'w') : []), [g]);
+  const mine = sel ? legal.filter(m => m.from === sel) : [];
+  useEffect(() => {
+    const w = battleWinner(g, level.limit);
+    if (w) {
+      setEnd(w); setSel(null);
+      const why = g.w.some(p => p.kind === 'p' && +p.at.slice(1) === level.size) ? 'Seu peão chegou do outro lado!' : !g.b.length ? 'Você capturou todas as peças!' : `Você fez ${g.pts.w} pontos e os Uvinhas ${g.pts.b}.`;
+      if (w === 'w') { setMsg({ t: `Você venceu! ${why}`, tone: 'ok' }); setTimeout(() => onDone(tries === 1 ? 3 : tries === 2 ? 2 : 1, tries > 1 ? 'vencer logo na primeira tentativa.' : undefined), 1500); }
+      else if (w === 'd') { setMsg({ t: `Empate! ${g.pts.w} a ${g.pts.b} nos pontos. Valeu uma estrela!`, tone: 'ok' }); setTimeout(() => onDone(1, 'vencer a mini-partida.'), 1800); }
+      else { sfx('bad'); setMsg({ t: g.b.some(p => p.kind === 'p' && p.at.endsWith('1')) ? 'Um peão preto chegou do outro lado. Vamos de novo?' : `Os Uvinhas fizeram mais pontos (${g.pts.b} a ${g.pts.w}). Vamos de novo?`, tone: 'bad' }); setOops(true); }
+      return;
+    }
+    if (g.turn === 'b') {
+      const id = setTimeout(() => {
+        const m = battleBot(g, level.limit); if (!m) return;
+        sfx(m.cap ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 }));
+        if (m.cap) setMsg({ t: `Os Uvinhas capturaram ${suaA(m.cap)}: +${VALUE[m.cap]} para eles.`, tone: 'bad' });
+        setG(battlePlay(g, m));
+      }, 700);
+      return () => clearTimeout(id);
+    }
+  }, [g]);
+  const play = (m: BMove) => {
+    sfx(m.cap ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 })); setSel(null);
+    setMsg(m.cap ? { t: `Capturou ${umA(m.cap)}: +${VALUE[m.cap]} ${VALUE[m.cap] === 1 ? 'ponto' : 'pontos'}!`, tone: 'ok' } : null);
+    setG(battlePlay(g, m));
+  };
+  const drop = (from: string, to: string) => {
+    if (end || g.turn !== 'w') return;
+    const m = legal.find(x => x.from === from && x.to === to);
+    if (m) play(m); else { setSel(from); setMsg({ t: 'Essa peça não anda assim. Veja as bolinhas.', tone: 'bad' }); }
+  };
+  const tap = (a: string) => {
+    if (end || g.turn !== 'w') return;
+    const m = mine.find(x => x.to === a);
+    if (m) { play(m); return; }
+    if (g.w.some(p => p.at === a)) { setSel(a); if (!legal.some(x => x.from === a)) setMsg({ t: 'Essa peça está presa. Tente outra!', tone: 'bad' }); return; }
+    setSel(null);
+  };
+  const cells: Record<string, Cell> = {};
+  g.w.forEach(p => (cells[p.at] = { kind: p.kind, color: 'w' }));
+  g.b.forEach(p => (cells[p.at] = { kind: p.kind, color: 'b' }));
+  const turnNo = Math.min(level.limit, Math.floor(g.ply / 2) + 1);
+  const Score = ({ who, n, c }: { who: string; n: number; c: 'w' | 'b' }) => (
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 16, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 10, paddingVertical: 4 }}>
+      <KidPiece kind="p" color={c} size={30} still />
+      <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{who}</Text>
+      <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>{n}</Text>
+    </View>
+  );
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <Score who="Você" n={g.pts.w} c="w" />
+        <Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.ink, textAlign: 'center', backgroundColor: K.card, borderRadius: 12, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 3 }}>{`Jogada\n${turnNo} de ${level.limit}`}</Text>
+        <Score who="Uvinhas" n={g.pts.b} c="b" />
+      </View>
+      <KidBoard n={level.size} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} sel={sel} onTap={tap} onDrop={drop} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} moods={end === 'w' ? { w: 'vitoria', b: 'triste' } : end === 'b' ? { w: 'triste', b: 'vitoria' } : undefined} />
+      <Line text={msg?.t ?? (g.turn === 'b' ? 'Os Uvinhas estão pensando…' : 'Sua vez!')} tone={msg?.tone} who={(level.w.find(p => p.kind === 'q') ?? level.w.find(p => p.kind === 'n') ?? level.w.find(p => p.kind === 'b') ?? level.w.find(p => p.kind === 'r') ?? level.w[0]).kind} />
+      {end === 'b' && !oops ? <KBtn title="Jogar de novo" onPress={again} /> : null}
+      {oops ? <TryAgain who="p" title="Os Uvinhas ganharam desta vez." tip="não deixe peça onde um peão preto pode capturar, e avance o peão que tem caminho livre." onRetry={again} onLook={() => setOops(false)} /> : null}
     </View>
   );
 }

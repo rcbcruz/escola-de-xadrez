@@ -1,7 +1,7 @@
 // Área dos pais: o que cada criança aprendeu, quanto tempo jogou e como ajudar em casa.
 import React, { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { AVATARS, BELTS, MAX_STARS, TIPS_FOR_PARENTS, WORLDS } from '../kids/data';
+import { AVATARS, BELTS, MAX_STARS, TIPS_FOR_PARENTS, TRAIL, WORLDS } from '../kids/data';
 import { mentorById, STAGES, stageOf } from '../kids/mentors';
 import { nextLevel, syncBelts, today, totalStars, useKids, weekMinutes, worldDone } from '../kids/profiles';
 import { XLogo } from '../kids/Logo';
@@ -34,7 +34,7 @@ export default function ParentsScreen() {
       {kids.map(k => {
         const a = AVATARS.find(x => x.kind === k.avatar)!;
         const done = WORLDS.filter(w => worldDone(k, w.id));
-        const cur = WORLDS.find(w => !worldDone(k, w.id));
+        const cur = TRAIL.find(w => !worldDone(k, w.id)) ?? WORLDS.find(w => !worldDone(k, w.id));
         const belts = syncBelts(k); // mundos terminados (registro das antigas faixas), mesmo antes de a criança abrir o jogo de novo
         const nl = nextLevel(k); const st = stageOf(belts.length); const m = mentorById(k.mentor);
         const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); const key = d.toLocaleDateString('sv-SE'); return { key, m: k.minutes[key] ?? 0, l: d.toLocaleDateString('pt-BR', { weekday: 'narrow' }) }; });
@@ -71,7 +71,7 @@ export default function ParentsScreen() {
                 <T>{(() => {
                   const won = BOTS.filter(b => (k.arena?.[b.id]?.wins ?? 0) > 0);
                   const games = BOTS.reduce((a, b) => a + (k.arena?.[b.id]?.games ?? 0), 0);
-                  if (!worldDone(k, 'mate')) return 'Abre quando a criança terminar a Arena do Xeque-mate.';
+                  if (!worldDone(k, 'amigo')) return 'Abre quando a criança jogar a primeira partida completa.';
                   if (!games) return 'Ainda não jogou. Os adversários vão do nível 250 ao 700, como os bots iniciantes do chess.com.';
                   return won.length ? `Venceu ${won.map(b => `${b.name} (nível ${b.rating})`).join(', ')}, em ${games} ${games === 1 ? 'partida' : 'partidas'}.` : `${games} ${games === 1 ? 'partida' : 'partidas'}, ainda sem vitória: o Bip é o primeiro.`;
                 })()}</T>
