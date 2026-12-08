@@ -232,7 +232,7 @@ const NEW_LEVELS: Record<string, Level[]> = {
 // Mini-partidas no fim de cada mundo (dez/2026, issue #34): as mesmas peças dos dois lados, somando a peça nova
 // a cada mundo, num tabuleiro 6×6. Ganha quem levar um peão até o outro lado ou capturar tudo; se acabarem as
 // jogadas, ganha quem tiver mais pontos (peão 1, cavalo e bispo 3, torre 5, rainha 9).
-const army = (back: string): { w: Piece[]; b: Piece[] } => {
+export const army = (back: string): { w: Piece[]; b: Piece[] } => {
   const w: Piece[] = [], b: Piece[] = [];
   'abcdef'.split('').forEach((f, i) => {
     w.push(e('p', f + 2)); b.push(e('p', f + 5));
