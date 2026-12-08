@@ -1,7 +1,7 @@
 // Confere as fases do Kids: par mínimo das coletas, rodadas de fuga possíveis, quiz e mates.
 import { Chess } from 'chess.js';
 import { CORE, TRAIL, WORLDS } from '../src/kids/data';
-import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, Board, danger, heroMoves, VALUE } from '../src/kids/engine';
+import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, Board, danger, heroMoves, riskyMove, VALUE, warnAfter } from '../src/kids/engine';
 let bad = 0; const fail = (m: string) => { console.log('ERRO', m); bad++; };
 for (const w of WORLDS) for (const l of w.levels) {
   if (l.type === 'collect') {
@@ -61,6 +61,21 @@ for (const w of WORLDS) for (const l of w.levels) {
     }
     if (ok < N * 0.45) fail(`${l.id} difícil demais: criança cuidadosa ganhou ou empatou ${ok} de ${N}`); else console.log('ok', l.id, `criança cuidadosa ganhou ou empatou ${ok} de ${N}`);
   }
+}
+// Casas perigosas e aviso da Faísca nas mini-partidas.
+{
+  const P = (kind: any, at: string) => ({ kind, at });
+  const g = battleStart(6, [P('r', 'a1'), P('p', 'd2'), P('p', 'c3')], [P('p', 'b5'), P('p', 'e5'), P('p', 'd6')]);
+  const mv = (from: string, to: string) => battleMoves(g, 'w').find(m => m.from === from && m.to === to)!;
+  if (!riskyMove(g, mv('a1', 'a4'))) fail('torre em a4 (peão b5 captura) devia ser arriscada');
+  if (riskyMove(g, mv('a1', 'a3'))) fail('torre em a3 é segura');
+  if (riskyMove(g, mv('d2', 'd3'))) fail('peão em d3 é seguro');
+  if (warnAfter(g, mv('a1', 'a3'))) fail('a3 não devia ter aviso');
+  const w = warnAfter(g, mv('a1', 'a4')); if (!w || w.kind !== 'r' || w.by !== 'p') fail('aviso de a4 devia ser torre atacada por peão');
+  // Troca justa (peão protegido contra peão) não é arriscada.
+  const t = battleStart(6, [P('p', 'c3'), P('p', 'b3')], [P('p', 'd5'), P('p', 'f6')]);
+  if (riskyMove(t, battleMoves(t, 'w').find(m => m.from === 'c3' && m.to === 'c4')!)) fail('peão protegido em c4 não é arriscado');
+  console.log('ok casas perigosas e aviso da Faísca');
 }
 // Trilha: cada mundo com as fases do CORE, terminando na partida completa.
 for (const w of TRAIL) { const ids = w.levels.filter(l => !l.bonus).map(l => l.id).join(); if (ids !== (CORE[w.id] ?? []).join()) fail(`trilha de ${w.id}: ${ids}`); }

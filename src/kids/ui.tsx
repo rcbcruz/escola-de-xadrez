@@ -48,9 +48,9 @@ type Trap = { kind: 'hole' | 'portal' | 'ice'; at: string; to: string } | null |
 /** Camada que ocupa a casa inteira, com o desenho no meio. */
 const CENTER = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center' as const, justifyContent: 'center' as const };
 
-export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTap, onDrop, flash, last, trap, heroMood, hint, gaze, say, moods }: {
+export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [], sel, onTap, onDrop, flash, last, trap, heroMood, hint, gaze, say, moods }: {
   n: number; px: number; cells: Record<string, Cell>; hero?: { kind: Kind; at: string; color?: 'w' | 'b' } | null;
-  dots?: string[]; danger?: string[]; sel?: string | null; onTap: (s: string) => void; flash?: 'ok' | 'bad' | null;
+  dots?: string[]; danger?: string[]; /** Bolinhas vermelhas: lá a peça pode ser capturada (mini-partidas). */ risky?: string[]; sel?: string | null; onTap: (s: string) => void; flash?: 'ok' | 'bad' | null;
   /** Peça arrastada de `from` até `to`. Sem isso, soltar numa casa vale como tocar nela (o herói já está escolhido). */
   onDrop?: (from: string, to: string) => void;
   /** Último lance de uma peça das casas (Guerra dos Peões): ela desliza de `from` até `to`. */
@@ -189,8 +189,8 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], sel, onTa
             ? <MoveFx key={`${last.from}${last.to}${last.n}`} skin={skinById(skinSet[c.color ?? 'b'])} size={s} dx={(xy(last.from)[0] - x) * s} dy={(y - xy(last.from)[1]) * s} ms={260}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} /></MoveFx>
             : <View style={{ opacity: drag?.from === a ? 0.25 : c.shield ? 0.95 : 1 }}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} mood={moods?.[c.color ?? 'b'] ?? (capturable ? 'perigo' : 'feliz')} /></View>) : null}
           {dots.includes(a) ? (c?.kind || c?.star
-            ? <View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, right: 3, bottom: 3, borderRadius: s, borderWidth: 4, borderColor: K.yellow }} />
-            : <View pointerEvents="none" style={CENTER}><View style={{ width: s * 0.3, height: s * 0.3, borderRadius: s, backgroundColor: c?.hole ? K.bad : K.yellow, borderWidth: 3, borderColor: K.ink }} /></View>) : null}
+            ? <View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, right: 3, bottom: 3, borderRadius: s, borderWidth: 4, borderColor: risky.includes(a) ? K.bad : K.yellow }} />
+            : <View pointerEvents="none" style={CENTER}><View style={{ width: s * 0.3, height: s * 0.3, borderRadius: s, backgroundColor: c?.hole || risky.includes(a) ? K.bad : K.yellow, borderWidth: 3, borderColor: K.ink }} /></View>) : null}
         </View>
       </Animated.View>,
     );

@@ -243,3 +243,39 @@ export function battleBot(g: Battle, limit: number, slip = 0.5, rnd = Math.rando
   }
   return scored[0].m;
 }
+
+/** Tipos das peças de `by` que atacam a casa `at` (peão ataca na diagonal, linhas param em qualquer peça). */
+export function attackersOf(g: Battle, at: string, by: 'w' | 'b'): Kind[] {
+  const occ = new Set([...g.w, ...g.b].map(p => p.at));
+  return (by === 'w' ? g.w : g.b).filter(p => p.at !== at && attacks(p, by, g.size, s => occ.has(s)).includes(at)).map(p => p.kind);
+}
+/** Quanto a cor `c` perde se o outro capturar a peça da casa `at` (0 = segura ou troca justa). */
+export function lossAt(g: Battle, at: string, c: 'w' | 'b'): { loss: number; by: Kind | null } {
+  const p = (c === 'w' ? g.w : g.b).find(x => x.at === at); if (!p) return { loss: 0, by: null };
+  const att = attackersOf(g, at, c === 'w' ? 'b' : 'w'); if (!att.length) return { loss: 0, by: null };
+  const by = att.reduce((a, k) => (VALUE[k] < VALUE[a] ? k : a));
+  const defended = attackersOf(g, at, c).length > 0;
+  const loss = defended ? Math.max(0, VALUE[p.kind] - VALUE[by]) : VALUE[p.kind];
+  return { loss, by: loss ? by : null };
+}
+/** Jogada arriscada: depois dela, o outro captura e a criança sai perdendo pontos (já descontando o que ela capturou). */
+export function riskyMove(g: Battle, m: BMove): boolean {
+  const a = battlePlay(g, m);
+  if (battleWinner(a, Infinity) === g.turn) return false;
+  return lossAt(a, m.to, g.turn).loss > (m.cap ? VALUE[m.cap] : 0);
+}
+/** O aviso da Faísca depois da jogada: a peça que ficou em perigo (a que mexeu ou outra que ficou desprotegida). */
+export function warnAfter(g: Battle, m: BMove): { at: string; kind: Kind; by: Kind } | null {
+  const c = g.turn, a = battlePlay(g, m);
+  if (battleWinner(a, Infinity) === c) return null;
+  const gain = m.cap ? VALUE[m.cap] : 0;
+  let worst: { at: string; kind: Kind; by: Kind; loss: number } | null = null;
+  for (const p of c === 'w' ? a.w : a.b) {
+    const { loss, by } = lossAt(a, p.at, c);
+    if (!by || loss <= gain) continue;
+    // Peça que já estava em perigo antes da jogada não é culpa desta jogada.
+    if (p.at !== m.to && lossAt(g, p.at, c).loss >= loss) continue;
+    if (!worst || loss > worst.loss) worst = { at: p.at, kind: p.kind, by, loss };
+  }
+  return worst ? { at: worst.at, kind: worst.kind, by: worst.by } : null;
+}
