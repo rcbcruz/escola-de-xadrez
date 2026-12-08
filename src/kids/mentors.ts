@@ -5,6 +5,7 @@
 import type { Bot, Taunts } from './arena';
 import { checkMoves, devMoves, fenAfter, mateMoves, safeMoves, safePromotions, stopMateMoves, winningMoves } from './arena';
 import type { MoveL } from './data';
+import { BELTS } from './data';
 
 export type MentorId = 'judit' | 'kasparov' | 'mequinho' | 'magnus' | 'fischer';
 /** Ícone do emblema do estilo. */
@@ -235,7 +236,36 @@ export const daDo = (m: Mentor) => `d${m.art} ${m.name}`;
 export const masterTitle = (m: Mentor) => ({ judit: 'Mestre do Ataque', kasparov: 'Mestre da Energia', mequinho: 'Mestre da Defesa', magnus: 'Mestre da Paciência', fischer: 'Mestre da Precisão' })[m.id];
 /** O Caminho do Mestre abre depois do mundo das jogadas especiais. */
 export const PATH_AFTER = 'especiais';
+/** Passos do Caminho do Mestre já feitos. */
+export const pathDone = (m: Mentor, path?: Record<string, number>) => m.path.filter(s => (path?.[s.id] ?? 0) > 0).length;
+/** Nível de quem trocou de mestre: pelos passos do caminho (2 = Aprendiz, 4 = Craque, desafio vencido = Mestre). */
+export const PATH_STAGES = [0, 2, 4, 5];
+export const pathStage = (n: number) => PATH_STAGES.reduce((s, x, i) => (n >= x ? i : s), 0);
+/** Troca de mestre: o novo começa do zero (os passos dele são apagados); o prêmio de quem já venceu o desafio final fica. */
+export function switchMentor<T extends { mentor?: string; switched?: boolean; masters?: string[]; path?: Record<string, number> }>(k: T, id: MentorId): T {
+  if (k.mentor === id) return k;
+  const masters = [...(k.masters ?? [])];
+  for (const m of MENTORS) if ((k.path?.[m.id + '5'] ?? 0) > 0 && !masters.includes(m.id)) masters.push(m.id);
+  const path = Object.fromEntries(Object.entries(k.path ?? {}).filter(([s]) => !s.startsWith(id)));
+  // Primeira escolha: nada a zerar. Troca: daí em diante o nível de qualquer mestre conta só pelos passos do caminho.
+  if (!k.mentor) return { ...k, mentor: id };
+  return { ...k, mentor: id, switched: true, masters, path };
+}
 /** Passo aberto: o primeiro, ou o anterior já tem estrela. */
 export const stepOpen = (m: Mentor, done: Record<string, number> | undefined, i: number) => i === 0 || (done?.[m.path[i - 1].id] ?? 0) > 0;
 /** Mestre do estilo: venceu o duelo. */
 export const mastered = (m: Mentor, done?: Record<string, number>) => (done?.[m.path[m.path.length - 1].id] ?? 0) > 0;
+
+/** Progresso no mestre atual. Antes de trocar, o mestre sobe pelos mundos terminados (ou pelos passos, o que for mais);
+ *  depois de qualquer troca, cada mestre começa do zero e sobe só pelos passos do Caminho do Mestre. */
+export function progressOf(k: { mentor?: string; switched?: boolean; path?: Record<string, number>; belts: unknown[] }) {
+  const m = mentorById(k.mentor);
+  const steps = m ? pathDone(m, k.path) : 0;
+  const first = !k.switched;
+  const byWorlds = stageOf(k.belts.length), bySteps = pathStage(steps);
+  const useWorlds = first && byWorlds >= bySteps;
+  const stage = Math.max(first ? byWorlds : 0, bySteps);
+  return useWorlds
+    ? { first, stage, unit: 'mundos' as const, have: Math.min(k.belts.length, BELTS.length), total: BELTS.length, need: STAGES.map(x => x.belts) }
+    : { first, stage, unit: 'passos' as const, have: steps, total: m?.path.length ?? 5, need: PATH_STAGES };
+}

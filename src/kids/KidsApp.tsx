@@ -21,7 +21,7 @@ import { ArenaGame, ArenaList } from './Arena';
 import { botById, BotId, BOTS, o, OLD_IDS, PREP } from './arena';
 import { Mentor as MentorAnim, MentorArt } from './Mentor';
 import { EvolveCard, kidStage, soft, LegendCard, MasterTrack, MentorCard, MentorHome, MentorPick, PathList } from './MentorScreens';
-import { MENTORS, mentorBot, mentorById, migrateMentor, stageName, stageOf } from './mentors';
+import { MENTORS, mentorBot, mentorById, migrateMentor, stageName, stageOf, switchMentor } from './mentors';
 import { Robot, RobotArt } from './Robot';
 import { Victory } from './Result';
 import { Faisca } from './Faisca';
@@ -29,7 +29,7 @@ import { Bubble, Coin, K, KBtn, KCard, KF, KidPiece, speak, Star, Lock, DialogBa
 
 type View_ = { k: 'map' } | { k: 'story' } | { k: 'colecao' } | { k: 'loja' } | { k: 'party' } | { k: 'league' } | { k: 'leagueGame'; bot: BotId; run: number } | { k: 'leagueWin'; bot: BotId; stars: number; note?: string; first: boolean } | { k: 'leaguePrep'; bot: BotId; run: number } | { k: 'leaguePrepDone'; bot: BotId; stars: number; note?: string } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string; prev: number; now: number; note?: string; evolve?: number }
   | { k: 'album' } | { k: 'rest' }
-  | { k: 'mentorPick' } | { k: 'mentor' } | { k: 'path' } | { k: 'pathStep'; i: number; run: number } | { k: 'pathDone'; i: number; stars: number; note?: string } | { k: 'duel'; run: number } | { k: 'duelWin'; stars: number; note?: string; first: boolean };
+  | { k: 'mentorPick' } | { k: 'mentor' } | { k: 'path' } | { k: 'pathStep'; i: number; run: number } | { k: 'pathDone'; i: number; stars: number; note?: string; evolve?: number } | { k: 'duel'; run: number } | { k: 'duelWin'; stars: number; note?: string; first: boolean };
 
 const REST_AFTER = 20; // minutos
 
@@ -234,7 +234,9 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     const after = { ...kid.stars, [l.id]: best };
     if (w.belt && w.levels.every(x => x.bonus || (after[x.id] ?? 0) > 0) && !kid.belts.some(b => b.name === w.belt!.name)) earned = w.belt.name;
     // A faixa nova pode subir o nível da criança no estilo (a cada 3 faixas).
-    const evolve = earned && kid.mentor && stageOf(kid.belts.length + 1) > stageOf(kid.belts.length) ? stageOf(kid.belts.length + 1) : undefined;
+    // Só o primeiro mestre sobe de nível pelos mundos (quem trocou sobe pelos passos do caminho).
+    const firstM = !kid.switched;
+    const evolve = earned && kid.mentor && firstM && stageOf(kid.belts.length + 1) > stageOf(kid.belts.length) ? stageOf(kid.belts.length + 1) : undefined;
     const prev = totalStars(kid);
     setV({ k: 'result', w: w.id, l: l.id, stars, best, belt: earned, prev, now: prev - before + best, note, evolve });
     sfx('win');
@@ -473,7 +475,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       </View>
     );
   } else if (v.k === 'mentorPick') {
-    body = <MentorPick kidName={kid.name} current={kid.mentor} say={say} onPick={id => { update(kid.id, k => ({ ...k, mentor: id })); stopSpeak(); setV({ k: 'map' }); }} />;
+    body = <MentorPick kidName={kid.name} current={kid.mentor} say={say} onPick={id => { update(kid.id, k => switchMentor(k, id)); stopSpeak(); setV(kid.mentor ? { k: 'mentor' } : { k: 'map' }); }} />;
   } else if (v.k === 'mentor' && mentor) {
     body = <MentorHome kid={kid} say={say} onPath={() => setV({ k: 'path' })} onChange={() => setV({ k: 'mentorPick' })} />;
   } else if (v.k === 'path' && mentor) {
@@ -493,8 +495,10 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
           <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>{st.say}</Text>
         </KCard>
         <MoveGame key={v.run} level={st.level} px={Math.min(px, 400)} onDone={(stars, note) => {
+          const before = kidStage(kid);
+          const after = stars ? kidStage({ ...kid, path: { ...(kid.path ?? {}), [st.id]: Math.max(kid.path?.[st.id] ?? 0, stars) } }) : before;
           update(kid.id, k => { const d = dailyOf(k); return { ...k, path: { ...(k.path ?? {}), [st.id]: Math.max(k.path?.[st.id] ?? 0, stars) }, daily: { ...d, levels: d.levels + 1, stars: d.stars + stars } }; });
-          sfx('win'); setV({ k: 'pathDone', i: v.i, stars, note });
+          sfx('win'); setV({ k: 'pathDone', i: v.i, stars, note, evolve: after > before ? after : undefined });
         }} />
       </View>
     );
@@ -503,6 +507,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     body = (
       <View style={{ gap: 14 }}>
         <Victory key={`path-${v.i}-${v.stars}`} hero={kid.avatar} avatar={kid.avatar} color={mentor.color} stars={v.stars} note={v.note} onSay={say} partner={<MentorAnim id={mentor.id} size={92} stage={kidStage(kid)} mood="vitoria" />} />
+        {v.evolve ? <Pop delay={2600}><EvolveCard kid={kid} stage={v.evolve} /></Pop> : null}
         {nx ? <KBtn title={nx.kind === 'duel' ? `Desafio: ${mentorBot(mentor).name}!` : `Próximo: ${nx.name}`} onPress={() => { say(nx.say); setV(nx.kind === 'duel' ? { k: 'duel', run: Date.now() } : { k: 'pathStep', i: v.i + 1, run: Date.now() }); }} /> : null}
         <KBtn kind="white" title="Jogar de novo" onPress={() => setV({ k: 'pathStep', i: v.i, run: Date.now() })} />
         <KBtn kind="white" title="Voltar ao caminho" onPress={() => setV({ k: 'path' })} />
