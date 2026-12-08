@@ -8,8 +8,11 @@ export type Quiz = { type: 'quiz'; items: { fen: string; check: boolean }[] };
 export type Mate = { type: 'mate'; fens: string[] };
 export type MoveL = { type: 'move'; items: { fen: string; accept: string[]; ask: string; why: string; wrong?: string }[] };
 export type Game = { type: 'game' };
-export type Level = { id: string; name: string; say: string; tip: string; bonus?: boolean } & (Collect | Escape | RaceL | Quiz | Mate | MoveL | Game);
-export type World = { id: string; name: string; hero: Kind; char: string; color: string; intro: string[]; levels: Level[]; belt?: Belt; sticker: string };
+/** Mini-partida somando peças (ver `battle*` em engine.ts): `limit` = jogadas de cada lado. */
+export type BattleL = { type: 'battle'; size: number; w: Piece[]; b: Piece[]; limit: number };
+export type Level = { id: string; name: string; say: string; tip: string; bonus?: boolean } & (Collect | Escape | RaceL | Quiz | Mate | MoveL | Game | BattleL);
+export type World = { id: string; name: string; hero: Kind; char: string; color: string; intro: string[]; levels: Level[]; belt?: Belt; sticker: string;
+  /** Mundo extra: fora da trilha, abre depois da primeira partida completa (`LEAGUE_AFTER`). */ extra?: boolean };
 export type Belt = { name: string; color: string; ink: string; tip?: string; title: string };
 
 // Registro de cada mundo terminado (eram as faixas; não aparecem mais na tela). `kid.belts` conta os mundos para o nível do mestre.
@@ -30,7 +33,7 @@ const e = (kind: Kind, at: string): Piece => ({ kind, at });
 export const WORLDS: World[] = [
   {
     id: 'peao', name: 'Vila dos Peões', hero: 'p', char: 'Pepe, o Peão', color: '#7ac74f', sticker: 'Pepe corajoso',
-    intro: ['O Vento Bagunça embaralhou a Vila dos Peões! Vamos começar nossa viagem por aqui.', 'Oi! Eu sou o Pepe, o Peão. Sou pequeno, mas muito corajoso!', 'Eu ando só para frente, uma casa de cada vez. No meu primeiro movimento, posso andar duas casas de uma vez!', 'E tem um segredo: para capturar, eu ando uma casa na diagonal, para frente. Capturar é tirar a peça do outro time do tabuleiro e ficar no lugar dela.'],
+    intro: ['O Vento Bagunça embaralhou a Vila dos Peões! Vamos começar nossa viagem por aqui.', 'Oi! Eu sou o Pepe, o Peão. Sou pequeno, mas muito corajoso!', 'Eu ando só para frente, uma casa de cada vez. No meu primeiro movimento, posso andar duas casas de uma vez!', 'E tem um segredo: para capturar, eu ando uma casa na diagonal, para frente. Capturar é tirar a peça do outro time do tabuleiro e ficar no lugar dela.', 'Cada peça vale pontos. Eu valho 1 ponto: sou o menor, mas se chegar do outro lado, eu ganho a Guerra dos Peões!'],
     levels: [
       { id: 'p1', name: 'Passo a passo', say: 'Pegue as estrelas andando para frente!', tip: 'O peão só anda para frente: toque na bolinha.', type: 'collect', size: 5, hero: e('p', 'c1'), stars: ['c2', 'c3', 'c4'], par: 3 },
       { id: 'p2', name: 'Capturar na diagonal', say: 'Tem peões pretos no caminho. Capture-os andando na diagonal!', tip: 'O peão captura uma casa na diagonal, para frente. Em linha reta ele não captura.', type: 'collect', size: 5, hero: e('p', 'b1'), stars: ['c3', 'd5'], enemies: [e('p', 'c2'), e('p', 'd4')], par: 4 },
@@ -39,7 +42,7 @@ export const WORLDS: World[] = [
   },
   {
     id: 'torre', name: 'Torre Fortaleza', hero: 'r', char: 'Teca, a Torre', color: '#4fb3ff', sticker: 'Teca fortaleza',
-    intro: ['Socorro! O vento me deixou presa no alto da Torre Fortaleza! Você me ajuda?', 'Eu sou a Teca, a Torre! Eu ando reto: para frente, para trás e para os lados.', 'Posso andar quantas casas quiser, mas não passo por cima de outras peças.'],
+    intro: ['Socorro! O vento me deixou presa no alto da Torre Fortaleza! Você me ajuda?', 'Eu sou a Teca, a Torre! Eu ando reto: para frente, para trás e para os lados.', 'Posso andar quantas casas quiser, mas não passo por cima de outras peças.', 'Eu valho 5 pontos: bem mais que um peão!'],
     levels: [
       { id: 'r1', name: 'Linhas retas', say: 'Pegue as três estrelas!', tip: 'A torre anda reto, quantas casas quiser.', type: 'collect', size: 5, hero: e('r', 'a1'), stars: ['a4', 'd4', 'd1'], par: 3 },
       { id: 'r2', name: 'Desvie das pedras', say: 'As pedras bloqueiam o caminho. Dê a volta!', tip: 'A torre não passa por cima das pedras.', type: 'collect', size: 5, hero: e('r', 'a1'), stars: ['e1', 'a5', 'e5'], rocks: ['c1', 'c2', 'c4'], par: 3 },
@@ -48,7 +51,7 @@ export const WORLDS: World[] = [
   },
   {
     id: 'bispo', name: 'Floresta do Bispo', hero: 'b', char: 'Bia, a Bispa', color: '#b07cff', sticker: 'Bia na floresta',
-    intro: ['Me perdi na Floresta do Bispo, onde as árvores crescem na diagonal!', 'Eu sou a Bia! Eu ando na diagonal, inclinada, como as linhas de um X.', 'Repare: eu fico sempre nas casas da mesma cor. Que mágica!'],
+    intro: ['Me perdi na Floresta do Bispo, onde as árvores crescem na diagonal!', 'Eu sou a Bia! Eu ando na diagonal, inclinada, como as linhas de um X.', 'Repare: eu fico sempre nas casas da mesma cor. Que mágica!', 'Eu valho 3 pontos, igual ao cavalo.'],
     levels: [
       { id: 'b1', name: 'Diagonais', say: 'Pegue as estrelas andando na diagonal!', tip: 'O bispo anda na diagonal, quantas casas quiser.', type: 'collect', size: 5, hero: e('b', 'c1'), stars: ['e3', 'c5', 'a3'], par: 3 },
       { id: 'b2', name: 'Bispo caçador', say: 'Capture os três peões!', tip: 'Olhe as diagonais de cada peão.', type: 'collect', size: 5, hero: e('b', 'a1'), enemies: [e('p', 'c3'), e('p', 'e1'), e('p', 'a5')], par: 3 },
@@ -61,7 +64,7 @@ export const WORLDS: World[] = [
   },
   {
     id: 'cavalo', name: 'Vale do Cavalo', hero: 'n', char: 'Caco, o Cavalo', color: '#ff9a3d', sticker: 'Caco saltador',
-    intro: ['Upa! No Vale do Cavalo as pontes de nuvem têm forma de L. Vamos pular juntos?', 'Eu sou o Caco! Eu ando em forma de L: duas casas em linha reta e mais uma para o lado.', 'E sou a única peça que pode pular por cima das outras!'],
+    intro: ['Upa! No Vale do Cavalo as pontes de nuvem têm forma de L. Vamos pular juntos?', 'Eu sou o Caco! Eu ando em forma de L: duas casas em linha reta e mais uma para o lado.', 'E sou a única peça que pode pular por cima das outras!', 'Eu valho 3 pontos, igual ao bispo.'],
     levels: [
       { id: 'n1', name: 'Pulo em L', say: 'Pule para pegar as estrelas!', tip: 'Duas casas em linha reta e uma para o lado: um L!', type: 'collect', size: 4, hero: e('n', 'a1'), stars: ['b3', 'd4', 'c2'], par: 3 },
       { id: 'n2', name: 'Cavalo caçador', say: 'Capture os quatro peões!', tip: 'Conte: duas e uma. Repare que o cavalo sempre muda a cor da casa.', type: 'collect', size: 5, hero: e('n', 'b1'), enemies: [e('p', 'c3'), e('p', 'e4'), e('p', 'd2'), e('p', 'b3')], par: 4 },
@@ -70,7 +73,7 @@ export const WORLDS: World[] = [
   },
   {
     id: 'rainha', name: 'Castelo da Rainha', hero: 'q', char: 'Rita, a Rainha', color: '#ff6b8a', sticker: 'Rainha Rita',
-    intro: ['O Vento Bagunça me soprou até o castelo nas nuvens. Que vista linda daqui!', 'Eu sou a Rita, a Rainha! Sou a peça mais forte do tabuleiro.', 'Eu ando reto como a torre e na diagonal como o bispo. Quantas casas quiser!'],
+    intro: ['O Vento Bagunça me soprou até o castelo nas nuvens. Que vista linda daqui!', 'Eu sou a Rita, a Rainha! Sou a peça mais forte do tabuleiro.', 'Eu ando reto como a torre e na diagonal como o bispo. Quantas casas quiser!', 'Eu valho 9 pontos! Cuide bem de mim.'],
     levels: [
       { id: 'q1', name: 'Rainha poderosa', say: 'Pegue as estrelas!', tip: 'A rainha anda reto e na diagonal.', type: 'collect', size: 6, hero: e('q', 'd1'), stars: ['d6', 'a3', 'f3'], par: 3 },
       { id: 'q2', name: 'Banquete', say: 'Capture todos os peões!', tip: 'Procure um caminho em que cada jogada captura um peão.', type: 'collect', size: 6, hero: e('q', 'a1'), enemies: [e('p', 'c3'), e('p', 'c6'), e('p', 'f6'), e('p', 'f1')], par: 4 },
@@ -83,7 +86,7 @@ export const WORLDS: World[] = [
   },
   {
     id: 'rei', name: 'Trono do Rei', hero: 'k', char: 'Beto, o Rei', color: '#ffd25e', sticker: 'Rei Beto',
-    intro: ['Fiquei com tanto medo do vento que me escondi no trono... Me ajuda a sair?', 'Eu sou o Beto, o Rei! Eu ando só uma casinha, para qualquer lado.', 'Eu sou a peça mais importante: nunca posso ficar numa casa atacada.', 'Quando um rei é atacado, chamamos de XEQUE!'],
+    intro: ['Fiquei com tanto medo do vento que me escondi no trono... Me ajuda a sair?', 'Eu sou o Beto, o Rei! Eu ando só uma casinha, para qualquer lado.', 'Eu sou a peça mais importante: nunca posso ficar numa casa atacada.', 'Quando um rei é atacado, chamamos de XEQUE!', 'E quando ele está em xeque e não tem como escapar, é XEQUE-MATE: acabou o jogo!', 'Por isso eu não tenho pontos: eu valho o jogo inteiro.'],
     levels: [
       { id: 'k1', name: 'Um passinho', say: 'Pegue as estrelas, uma casa de cada vez!', tip: 'O rei anda uma casa para qualquer lado.', type: 'collect', size: 5, hero: e('k', 'c1'), stars: ['c2', 'd3', 'e3'], par: 3 },
       { id: 'k2', name: 'Rei cuidadoso', say: 'A torre preta vigia a linha dela. Não pise onde ela ataca!', tip: 'A pedra protege uma casa da torre. Procure o caminho seguro.', type: 'collect', size: 5, hero: e('k', 'a1'), stars: ['b2', 'a4', 'c5'], rocks: ['b3'], guards: [e('r', 'e3')], par: 5 },
@@ -98,7 +101,7 @@ export const WORLDS: World[] = [
     ],
   },
   {
-    id: 'mate', name: 'Arena do Xeque-mate', hero: 'q', char: 'Todos juntos', color: '#3fbf7f', sticker: 'Campeões da arena',
+    id: 'mate', extra: true, name: 'Arena do Xeque-mate', hero: 'q', char: 'Todos juntos', color: '#3fbf7f', sticker: 'Campeões da arena',
     intro: ['Os Uvinhas desafiaram a turma na Arena! Vamos mostrar tudo o que aprendemos?', 'Chegou a hora de ganhar a partida!', 'XEQUE-MATE é quando o rei está atacado e não tem como escapar.', 'Encontre a jogada que dá xeque-mate de uma vez!'],
     levels: [
       { id: 'm1', name: 'Primeiros mates', say: 'Dê xeque-mate em uma jogada!', tip: 'Ataque o rei de um jeito que ele não tenha casa para fugir.', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', '7k/8/6K1/8/8/8/8/Q7 w - - 0 1', 'k7/1R6/2K5/8/8/8/8/7R w - - 0 1'] },
@@ -110,7 +113,7 @@ export const WORLDS: World[] = [
 
 WORLDS.push(
   {
-    id: 'especiais', name: 'Jogadas Especiais', hero: 'p', char: 'Pepe e Beto', color: '#4fc6c0', sticker: 'Pepe coroado',
+    id: 'especiais', extra: true, name: 'Jogadas Especiais', hero: 'p', char: 'Pepe e Beto', color: '#4fc6c0', sticker: 'Pepe coroado',
     intro: ['Chegamos à Ilha das Surpresas, onde moram as jogadas mágicas!', 'O xadrez tem três jogadas mágicas! Vamos aprender?', 'Promoção: quando o peão chega do outro lado, ele vira uma rainha!', 'Roque: o rei e a torre trocam de lugar numa jogada só, para o rei ficar protegido.', 'E o en passant: um jeito especial de um peão capturar outro peão que andou duas casas e parou ao lado dele.'],
     levels: [
       { id: 'e1', name: 'Promoção', say: 'Leve o Pepe até o outro lado: ele vira rainha! Depois pegue as outras estrelas.', tip: 'Quando o peão chega na última fileira, vira rainha.', type: 'collect', size: 5, hero: e('p', 'c3'), stars: ['c5', 'e5', 'e1'], par: 4 },
@@ -125,8 +128,8 @@ WORLDS.push(
     ],
   },
   {
-    id: 'amigo', name: 'Partida com o Amigo', hero: 'k', char: 'Robô Amigo', color: '#8e9bff', sticker: 'Primeira partida',
-    intro: ['Chegou o Grande Torneio da Festa da Coroação! O reino inteiro veio assistir.', 'Você já conhece todas as peças. Hora de jogar uma partida de verdade!', 'O Robô Amigo joga com calma e às vezes erra. Ganhe dando xeque-mate!', 'Se precisar, toque em Dica.'],
+    id: 'amigo', name: 'Partida completa', hero: 'k', char: 'Robô Amigo', color: '#8e9bff', sticker: 'Primeira partida',
+    intro: ['Chegou o Grande Torneio da Festa da Coroação! O reino inteiro veio assistir.', 'Você já conhece todas as peças e quanto cada uma vale. Hora de jogar uma partida de verdade!', 'O Robô Amigo joga com calma e às vezes erra. Ganhe dando xeque-mate!', 'Se precisar, toque em Dica.'],
     levels: [{ id: 'g1', name: 'Partida de verdade', say: 'Você joga com as brancas. Boa partida!', tip: 'Proteja suas peças e procure xeques, capturas e ameaças.', type: 'game' }],
   },
 );
@@ -226,29 +229,56 @@ const NEW_LEVELS: Record<string, Level[]> = {
     ] },
   ],
 };
-// Ordem das fases em cada mundo (as novas entram no meio, para a dificuldade subir aos poucos).
-const ORDER: Record<string, string[]> = {
-  peao: ['p1', 'p4', 'p2', 'p5', 'p6', 'p3'],
-  torre: ['r1', 'r2', 'r5', 'r3', 'r6', 'r7', 'r4'],
-  bispo: ['b1', 'b5', 'b2', 'b6', 'b7', 'b3', 'b4'],
-  cavalo: ['n1', 'n3', 'n5', 'n2', 'n6', 'n7', 'n4'],
-  rainha: ['q1', 'q4', 'q2', 'q5', 'q3', 'q6'],
-  rei: ['k1', 'k4', 'k2', 'k5', 'k3', 'k6'],
-  mate: ['m1', 'm4', 'm2', 'm5', 'm6', 'm3'],
-  especiais: ['e1', 'e2', 'e3', 'e4', 'e5'],
+// Mini-partidas no fim de cada mundo (dez/2026, issue #34): as mesmas peças dos dois lados, somando a peça nova
+// a cada mundo, num tabuleiro 6×6. Ganha quem levar um peão até o outro lado ou capturar tudo; se acabarem as
+// jogadas, ganha quem tiver mais pontos (peão 1, cavalo e bispo 3, torre 5, rainha 9).
+const army = (back: string): { w: Piece[]; b: Piece[] } => {
+  const w: Piece[] = [], b: Piece[] = [];
+  'abcdef'.split('').forEach((f, i) => {
+    w.push(e('p', f + 2)); b.push(e('p', f + 5));
+    const k = back[i] as Kind | '.'; if (k !== '.') { w.push(e(k, f + 1)); b.push(e(k, f + 6)); }
+  });
+  return { w, b };
 };
-/** As fases que cada mundo tinha antes das novas: quem já tinha terminado continua com o mundo feito. */
+const battle = (id: string, name: string, back: string, say: string, tip: string): Level =>
+  ({ id, name, say, tip, type: 'battle', size: 6, limit: 12, ...army(back) });
+NEW_LEVELS.torre.push(battle('r8', 'Mini-partida: torres', 'r....r', 'Peões e torres dos dois lados! Leve um peão até o outro lado ou capture mais pontos.', 'A torre vale 5 pontos: não deixe ela onde um peão preto pode capturar.'));
+NEW_LEVELS.bispo.push(battle('b8', 'Mini-partida: bispos', 'r.bb.r', 'Agora com bispos! Abra caminho com os peões para eles saírem.', 'O bispo vale 3 pontos. Uma torre vale mais que um bispo: troque com cuidado!'));
+NEW_LEVELS.cavalo.push(battle('n8', 'Mini-partida: cavalos', 'rnbbnr', 'Os cavalos chegaram! Eles pulam por cima dos peões logo na primeira jogada.', 'Antes de mexer, veja se a peça vai ficar onde alguém pode capturar.'));
+NEW_LEVELS.rainha.push(battle('q8', 'Mini-partida: rainha', 'rnbqnr', 'Com a rainha, a peça mais forte! Use ela, mas não perca seus 9 pontos.', 'A rainha vale 9 pontos. Nunca deixe ela onde uma peça preta pode capturar.'));
+NEW_LEVELS.rei.push({ id: 'k7', name: 'Xeque-mate!', say: 'Dê xeque-mate: ataque o rei preto de um jeito que ele não tenha para onde fugir!', tip: 'Olhe a última fileira: os peões e o seu rei já prendem o rei preto.', type: 'mate', fens: ['6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', '7k/8/6K1/8/8/8/8/Q7 w - - 0 1'] });
+
+/** Trilha (dez/2026, issue #34): em cada mundo, como a peça anda, como ela captura e a mini-partida.
+ *  No rei: anda, captura e xeque-mate; depois vem a partida completa. As outras fases ficam guardadas fora da trilha;
+ *  as bônus (armadilhas) continuam como extra. Mate e Jogadas Especiais viraram mundos extras (`extra`). */
+export const CORE: Record<string, string[]> = {
+  peao: ['p1', 'p2', 'p3'], torre: ['r1', 'r3', 'r8'], bispo: ['b1', 'b2', 'b8'], cavalo: ['n1', 'n2', 'n8'], rainha: ['q1', 'q2', 'q8'],
+  rei: ['k1', 'k4', 'k7'], amigo: ['g1'], mate: ['m1', 'm2', 'm3'], especiais: ['e1', 'e2', 'e3'],
+};
+/** As fases de cada mundo na trilha anterior: quem já tinha feito todas continua com o mundo feito (`worldDone`). */
 export const LEGACY_CORE: Record<string, string[]> = { peao: ['p1', 'p2', 'p3'], torre: ['r1', 'r2', 'r3'], bispo: ['b1', 'b2', 'b3'], cavalo: ['n1', 'n2', 'n3'], rainha: ['q1', 'q2', 'q3'], rei: ['k1', 'k2', 'k3'], mate: ['m1', 'm2', 'm3'], especiais: ['e1', 'e2', 'e3'], amigo: ['g1'] };
-export const LEGACY_BEFORE = Date.UTC(2026, 11, 7);
-/** Trilha curta (dez/2026): cada mundo fica só com as 3 fases principais (as originais, do fácil ao difícil)
- *  e a bônus, para a criança chegar logo nos confrontos. As outras de `NEW_LEVELS` ficam guardadas fora da trilha. */
-export const SHORT_TRAIL = true;
 for (const w of WORLDS) {
   w.levels.push(...(NEW_LEVELS[w.id] ?? []));
-  const o = ORDER[w.id]; if (o) w.levels.sort((a, b) => o.indexOf(a.id) - o.indexOf(b.id));
-  const core = LEGACY_CORE[w.id];
-  if (SHORT_TRAIL && core) w.levels = w.levels.filter(l => l.bonus || core.includes(l.id));
+  const core = CORE[w.id];
+  if (core) w.levels = [...core.map(id => w.levels.find(l => l.id === id)!), ...w.levels.filter(l => l.bonus)];
 }
+// Ordem: as peças, o rei e a partida completa; depois os extras.
+WORLDS.sort((a, b) => +!!a.extra - +!!b.extra);
+/** Mundos da trilha (o mapa) e os extras (abrem depois da partida completa). */
+export const TRAIL = WORLDS.filter(w => !w.extra);
+export const EXTRAS = WORLDS.filter(w => w.extra);
+/** Liga dos Robôs, escolha do estilo, Caminho do Mestre e extras abrem depois deste mundo. */
+export const LEAGUE_AFTER = 'amigo';
+
+/** O que cada peça faz e quanto vale (cartão no fim de cada mundo). */
+export const PIECE_INFO: Record<Kind, { name: string; value: number; does: string }> = {
+  p: { name: 'Peão', value: 1, does: 'Anda para frente e captura na diagonal. Se chegar do outro lado, vira rainha.' },
+  r: { name: 'Torre', value: 5, does: 'Anda reto, para frente, para trás e para os lados, quantas casas quiser.' },
+  b: { name: 'Bispo', value: 3, does: 'Anda na diagonal, quantas casas quiser, sempre na mesma cor.' },
+  n: { name: 'Cavalo', value: 3, does: 'Anda em L e é o único que pula por cima das outras peças.' },
+  q: { name: 'Rainha', value: 9, does: 'Anda reto e na diagonal: é a peça mais forte.' },
+  k: { name: 'Rei', value: 0, does: 'Anda uma casa para qualquer lado. Não tem pontos: se levar xeque-mate, acabou o jogo.' },
+};
 
 // Uma faixa por mundo, na ordem da trilha.
 const BELT_OF: Record<string, number> = { peao: 0, torre: 1, bispo: 2, cavalo: 3, rainha: 4, rei: 5, mate: 6, especiais: 7, amigo: 8 };

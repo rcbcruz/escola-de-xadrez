@@ -51,6 +51,8 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 - **Coleção, Loja e moedas (#13):** a Coleção mostra todos os conjuntos; a Loja vende conjuntos por moedas ganhas nas partidas (Reino do Gelo, Patrulha Espacial, Monstros da Noite). As skins podem transformar o personagem (cavalo-pesadelo, dragão, cavalo-marinho, torre assombrada...), sem perder a essência da peça.
 - **Skins caprichadas (#13):** as 6 peças de cada conjunto foram redesenhadas, e cada conjunto tem animação própria de captura e de movimento, com som.
 
+- **Aprender jogando (#34, 08/12):** trilha mais curta e sem cansar: em cada peça, como anda, como captura e uma mini-partida somando as peças já aprendidas (peões → torres → bispos → cavalos → rainha), com placar de pontos. Cartão de cada peça com o que faz e quanto vale. No rei, xeque-mate numa fase só e depois a partida completa (19 fases no total). Mate e Jogadas Especiais viraram "Mais desafios"; a Liga, a escolha do estilo e o Caminho do Mestre abrem depois da partida completa.
+
 ## Pendente (está nas Issues)
 
 | Issue | O que | Depende do Rodrigo? |

@@ -3,8 +3,8 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { World, WORLDS } from './data';
-import { Kid, unlocked, worldDone, worldStars } from './profiles';
+import { TRAIL, World } from './data';
+import { Kid, trailDone, unlocked, worldDone, worldStars } from './profiles';
 import { Faisca, Twinkle } from './Faisca';
 import { useCalm } from './motion';
 import { Flower, Tree } from './Scene';
@@ -81,12 +81,12 @@ function WorldProp({ id, s }: { id: string; s: number }) {
 }
 
 export function TrailMap({ kid, width, onOpen, onFinale }: { kid: Kid; width: number; onOpen: (w: World, i: number) => void; onFinale: () => void }) {
-  const n = WORLDS.length + 1; // a última parada é a Festa da Coroação
+  const n = TRAIL.length + 1; // a última parada é a Festa da Coroação
   const xs = Array.from({ length: n }, (_, i) => (i === n - 1 ? 0.5 : i % 2 === 0 ? 0.3 : 0.7) * width);
   const ys = Array.from({ length: n }, (_, i) => 70 + i * ROW);
-  const allDone = WORLDS.every(w => worldDone(kid, w.id));
+  const allDone = trailDone(kid);
   const party = kid.seen.includes('coroacao');
-  const current = WORLDS.findIndex((w, i) => unlocked(kid, i) && !worldDone(kid, w.id));
+  const current = TRAIL.findIndex((w, i) => unlocked(kid, i) && !worldDone(kid, w.id));
   // Estrada: curvas suaves ligando o centro de cada ilha.
   let d = `M${xs[0]} ${ys[0]}`;
   for (let i = 1; i < n; i++) { const my = (ys[i - 1] + ys[i]) / 2; d += ` C${xs[i - 1]} ${my} ${xs[i]} ${my} ${xs[i]} ${ys[i]}`; }
@@ -101,7 +101,7 @@ export function TrailMap({ kid, width, onOpen, onFinale }: { kid: Kid; width: nu
       {[[0.1, 30], [0.86, 210], [0.5, 380], [0.08, 560], [0.92, 740], [0.4, 900], [0.15, 1100], [0.88, 1280]].map(([x, y], i) => (
         <View key={'tw' + i} pointerEvents="none" style={{ position: 'absolute', left: width * x, top: y }}><Twinkle size={14 + (i % 3) * 4} delay={i * 260} color={i % 2 ? '#ffffff' : '#ffe38a'} /></View>
       ))}
-      {WORLDS.map((w, i) => {
+      {TRAIL.map((w, i) => {
         // Enfeites entre as ilhas, do lado oposto ao da ilha.
         return (
           <View key={'deco' + i} pointerEvents="none" style={{ position: 'absolute', left: i % 2 === 0 ? width * 0.62 : width * 0.04, top: ys[i] - 44, flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
@@ -110,7 +110,7 @@ export function TrailMap({ kid, width, onOpen, onFinale }: { kid: Kid; width: nu
           </View>
         );
       })}
-      {WORLDS.map((w, i) => {
+      {TRAIL.map((w, i) => {
         const open = unlocked(kid, i); const done = worldDone(kid, w.id); const st = worldStars(kid, w.id); const max = w.levels.filter(l => !l.bonus).length * 3;
         const here = i === current;
         const left = i % 2 === 0;
