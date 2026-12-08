@@ -2,7 +2,10 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { Captured, Slide, StarPop } from '../components/Fx';
 import { Animated, Easing, PanResponder, Platform, Pressable, Text, View } from 'react-native';
-import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path, Rect, SvgXml } from 'react-native-svg';
+import { PIECES } from '../data/pieces';
+import { toneColors, usePrefs } from './prefs';
+import { playRecorded, stopRecorded } from './voice';
 import { Character, Mood } from './Character';
 import { Faisca } from './Faisca';
 import { useCalm } from './motion';
@@ -24,6 +27,25 @@ const ND = Platform.OS !== 'web';
 export const KidPiece = memo(function KidPiece({ kind, color = 'w', size, happy = true, mood, still, tickle, gaze, skin, gold }: { kind: Kind; color?: 'w' | 'b'; size: number; happy?: boolean; mood?: Mood; still?: boolean; tickle?: boolean; gaze?: [number, number] | null; skin?: SkinId; gold?: boolean }) {
   return <Character kind={kind} color={color} size={size} mood={mood ?? (happy ? 'feliz' : 'ops')} still={still} tickle={tickle} gaze={gaze} skin={skin} gold={gold} />;
 });
+
+/** Peça no tabuleiro: o personagem, ou a peça clássica do xadrez com o ajuste "Peças clássicas" da engrenagem. */
+export function PieceOn({ kind, color = 'w', size, mood, gaze, still }: { kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; gaze?: [number, number] | null; still?: boolean }) {
+  const p = usePrefs();
+  if (p.classic) return <SvgXml xml={PIECES[color + kind.toUpperCase()]} width={size} height={size} />;
+  return <KidPiece kind={kind} color={color} size={size} mood={mood} gaze={gaze} still={still} />;
+}
+
+/** Progresso sem números: uma bolinha por pergunta ou rodada (feitas cheias, a da vez maior). */
+export function Dots({ n, i, label }: { n: number; i: number; label?: string }) {
+  return (
+    <View accessibilityLabel={`${label ?? 'Parte'} ${i + 1} de ${n}`} style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
+      {Array.from({ length: n }, (_, k) => {
+        const big = k === i;
+        return <View key={k} style={{ width: big ? 22 : 16, height: big ? 22 : 16, borderRadius: 11, borderWidth: 3, borderColor: K.ink, backgroundColor: k < i ? '#5cb86a' : big ? K.yellow : '#ffffff' }} />;
+      })}
+    </View>
+  );
+}
 
 export const Star = ({ size, on = true }: { size: number; on?: boolean }) => (
   <Svg width={size} height={size} viewBox="-12 -12 24 24"><Path d="M0 -10 L3 -3 L10 -3 L4.5 1.5 L6.5 9 L0 4.5 L-6.5 9 L-4.5 1.5 L-10 -3 L-3 -3 Z" fill={on ? K.yellow : '#dfe7ee'} stroke={on ? K.ink : '#c3cfdb'} strokeWidth={1.8} strokeLinejoin="round" /></Svg>
@@ -48,7 +70,7 @@ type Trap = { kind: 'hole' | 'portal' | 'ice'; at: string; to: string } | null |
 /** Camada que ocupa a casa inteira, com o desenho no meio. */
 const CENTER = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center' as const, justifyContent: 'center' as const };
 
-export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [], sel, onTap, onDrop, flash, last, trap, heroMood, hint, gaze, say, moods }: {
+export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [], sel, onTap, onDrop, flash, last, trap, heroMood, hint, gaze, say, moods, demo }: {
   n: number; px: number; cells: Record<string, Cell>; hero?: { kind: Kind; at: string; color?: 'w' | 'b' } | null;
   dots?: string[]; danger?: string[]; /** Bolinhas vermelhas: lá a peça pode ser capturada (mini-partidas). */ risky?: string[]; sel?: string | null; onTap: (s: string) => void; flash?: 'ok' | 'bad' | null;
   /** Peça arrastada de `from` até `to`. Sem isso, soltar numa casa vale como tocar nela (o herói já está escolhido). */
@@ -62,7 +84,9 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
   /** Casa da dica: a Faísca voa até ela. */ hint?: string | null;
   /** Casa para onde o herói olha (a jogada boa). */ gaze?: string | null;
   /** Fala do herói num balãozinho em cima dele. */ say?: { t: string; n: number } | null;
+  /** Peça fantasma: uma cópia clarinha do herói desliza até esta casa e volta (mostra o movimento sem texto). */ demo?: string | null;
 }) {
+  const prefs = usePrefs(); const tc = toneColors(prefs);
   const s = px / n;
   const bd = useBoardSkin(); const skinSet = useSkinSet();
   // Efeitos: peça capturada fica tonta e some com estrelinhas; estrela pega sobe e some.
@@ -131,6 +155,15 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
     }
     heroWas.current = hero.at;
   }, [hero?.at, px]);
+  // Peça fantasma: vai até a casa do `demo` e volta, 3 vezes (com "Animações calmas", fica parada lá).
+  const ghost = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!demo || !hero) return;
+    if (calm) { ghost.setValue(1); return; }
+    ghost.setValue(0);
+    const one = Animated.sequence([Animated.delay(350), Animated.timing(ghost, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.delay(450), Animated.timing(ghost, { toValue: 0, duration: 0, useNativeDriver: false })]);
+    const a = Animated.loop(one, { iterations: 3 }); a.start(); return () => a.stop();
+  }, [demo, hero?.at, calm]);
   // Tocar ou arrastar: um só gesto sobre o tabuleiro. Toque = escolher a casa; arrastar uma peça branca = levar até a casa.
   const at = (lx: number, ly: number) => { const x = Math.floor(lx / s), yy = n - 1 - Math.floor(ly / s); return x >= 0 && x < n && yy >= 0 && yy < n ? 'abcdefgh'[x] + (yy + 1) : null; };
   const live = useRef({ hero, cells, onTap, onDrop, s, pos });
@@ -177,7 +210,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
       <Animated.View key={a} style={{ position: 'absolute', left: x * s, top: (n - 1 - y) * s, width: s, height: s, opacity: sc, transform: [{ scale: sc }] }}>
         <View accessibilityLabel={a} style={{ width: s, height: s, backgroundColor: light ? bd.board.light : bd.board.dark, alignItems: 'center', justifyContent: 'center' }}>
           {c?.ice ? <View style={{ position: 'absolute', left: 0, top: 0 }}><Ice size={s} /></View> : null}
-          {danger.includes(a) ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: K.danger }} /> : null}
+          {danger.includes(a) ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: tc.danger, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: KF.title, fontSize: s * 0.42, color: '#ffffff', opacity: 0.9 }}>✕</Text></View> : null}
           {sel === a || drag?.from === a ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(124,200,255,0.45)' }} /> : null}
           {drag?.over === a && drag.from !== a ? <View style={{ position: 'absolute', left: 2, top: 2, right: 2, bottom: 2, borderRadius: 10, borderWidth: 4, borderColor: dots.includes(a) ? K.ok : '#ffffff' }} /> : null}
           {/* Cada camada fica centralizada por cima da outra (antes elas se empilhavam e a bolinha ia para baixo do buraco). */}
@@ -186,18 +219,18 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
           {c?.rock ? <View pointerEvents="none" style={CENTER}><Rock size={s * 0.8} /></View> : null}
           {c?.star ? <View pointerEvents="none" style={CENTER}><Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-8deg', '8deg', '-8deg'] }) }] }}><Star size={s * 0.62} /></Animated.View></View> : null}
           {c?.kind ? (last && last.to === a
-            ? <MoveFx key={`${last.from}${last.to}${last.n}`} skin={skinById(skinSet[c.color ?? 'b'])} size={s} dx={(xy(last.from)[0] - x) * s} dy={(y - xy(last.from)[1]) * s} ms={260}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} /></MoveFx>
-            : <View style={{ opacity: drag?.from === a ? 0.25 : c.shield ? 0.95 : 1 }}><KidPiece kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} mood={moods?.[c.color ?? 'b'] ?? (capturable ? 'perigo' : 'feliz')} /></View>) : null}
+            ? <MoveFx key={`${last.from}${last.to}${last.n}`} skin={skinById(skinSet[c.color ?? 'b'])} size={s} dx={(xy(last.from)[0] - x) * s} dy={(y - xy(last.from)[1]) * s} ms={260}><PieceOn kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} /></MoveFx>
+            : <View style={{ opacity: drag?.from === a ? 0.25 : c.shield ? 0.95 : 1 }}><PieceOn kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} mood={moods?.[c.color ?? 'b'] ?? (capturable ? 'perigo' : 'feliz')} /></View>) : null}
           {dots.includes(a) ? (c?.kind || c?.star
-            ? <View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, right: 3, bottom: 3, borderRadius: s, borderWidth: 4, borderColor: risky.includes(a) ? K.bad : K.yellow }} />
-            : <View pointerEvents="none" style={CENTER}><View style={{ width: s * 0.3, height: s * 0.3, borderRadius: s, backgroundColor: c?.hole || risky.includes(a) ? K.bad : K.yellow, borderWidth: 3, borderColor: K.ink }} /></View>) : null}
+            ? <View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, right: 3, bottom: 3, borderRadius: s, borderWidth: 4, borderColor: risky.includes(a) ? tc.bad : K.yellow }} />
+            : <View pointerEvents="none" style={CENTER}><View style={{ width: risky.includes(a) ? s * 0.38 : s * 0.3, height: risky.includes(a) ? s * 0.38 : s * 0.3, borderRadius: s, backgroundColor: c?.hole || risky.includes(a) ? tc.bad : K.yellow, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}>{risky.includes(a) ? <Text style={{ fontFamily: KF.title, fontSize: s * 0.2, lineHeight: s * 0.24, color: '#ffffff' }}>✕</Text> : null}</View></View>) : null}
         </View>
       </Animated.View>,
     );
   }
   const mood: Mood = flash === 'bad' ? 'ops' : flash === 'ok' ? 'vitoria' : heroMood ?? 'feliz';
   return (
-    <View style={{ width: px + 14, height: px + 14, padding: 7, borderRadius: 24, backgroundColor: flash === 'ok' ? K.ok : flash === 'bad' ? K.bad : K.frame, alignSelf: 'center' }}>
+    <View style={{ width: px + 14, height: px + 14, padding: 7, borderRadius: 24, backgroundColor: flash === 'ok' ? tc.ok : flash === 'bad' ? tc.bad : K.frame, alignSelf: 'center' }}>
       <View {...pan.panHandlers} accessibilityLabel="Tabuleiro" style={{ width: px, height: px, borderRadius: 17, overflow: 'hidden', backgroundColor: K.frame }}>
         {squares}
         {ripple ? (() => { const p = pos(ripple.sq); return (
@@ -205,19 +238,25 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
         ); })() : null}
         {fx.map(f => { const [fx_, fy] = xy(f.sq); return (
           <View key={f.id} pointerEvents="none" style={{ position: 'absolute', left: fx_ * s, top: (n - 1 - fy) * s, width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 3 }}>
-            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <CaptureFx skin={captureSkin(skinSet, f.cell.color ?? 'b', skinById)} size={s}><KidPiece kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></CaptureFx>}
+            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <CaptureFx skin={captureSkin(skinSet, f.cell.color ?? 'b', skinById)} size={s}><PieceOn kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></CaptureFx>}
           </View>
         ); })}
         {hero ? (
           <Animated.View pointerEvents="none" style={{ position: 'absolute', width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 4, transform: [...anim.getTranslateTransform(), { scale: hop.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1.22, 1] }) }] }}>
             <Animated.View style={{ opacity: warp, transform: [{ scale: warp }, { rotate: warp.interpolate({ inputRange: [0, 1], outputRange: [trap?.kind === 'hole' ? '540deg' : '-200deg', '0deg'] }) }] }}>
-              <View style={{ transform: [{ scale: drag && drag.from === hero.at ? 1.25 : 1 }] }}><KidPiece kind={hero.kind} color={hero.color ?? 'w'} size={s * 0.95} mood={drag && drag.from === hero.at ? 'animado' : mood} gaze={gz} /></View>
+              <View style={{ transform: [{ scale: drag && drag.from === hero.at ? 1.25 : 1 }] }}><PieceOn kind={hero.kind} color={hero.color ?? 'w'} size={s * 0.95} mood={drag && drag.from === hero.at ? 'animado' : mood} gaze={gz} /></View>
             </Animated.View>
           </Animated.View>
         ) : null}
+        {demo && hero ? (() => { const p0 = pos(hero.at), p1 = pos(demo); return (
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 5, opacity: ghost.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.55, 0.55] }), left: ghost.interpolate({ inputRange: [0, 1], outputRange: [p0.left, p1.left] }), top: ghost.interpolate({ inputRange: [0, 1], outputRange: [p0.top, p1.top] }) }}>
+            <PieceOn kind={hero.kind} color={hero.color ?? 'w'} size={s * 0.95} mood="animado" still />
+          </Animated.View>
+        ); })() : null}
+        {demo && hero ? (() => { const p1 = pos(demo); return <View pointerEvents="none" style={{ position: 'absolute', left: p1.left + 4, top: p1.top + 4, width: s - 8, height: s - 8, borderRadius: s, borderWidth: 3, borderStyle: 'dashed', borderColor: '#ffffff', zIndex: 2 }} />; })() : null}
         {drag && drag.from !== hero?.at ? (
           <Animated.View pointerEvents="none" style={{ position: 'absolute', zIndex: 8, transform: dragXY.getTranslateTransform() }}>
-            <KidPiece kind={drag.kind} color={drag.color} size={s * 1.2} mood="animado" still />
+            <PieceOn kind={drag.kind} color={drag.color} size={s * 1.2} mood="animado" still />
           </Animated.View>
         ) : null}
       </View>
@@ -245,7 +284,8 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
 }
 
 /** Lê o texto em voz alta (português do Brasil), quando o aparelho tem voz. */
-export function speak(text: string) {
+/** Voz automática do navegador (quando a fala ainda não foi gravada). */
+function tts(text: string) {
   if (Platform.OS !== 'web' || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   const synth = window.speechSynthesis; synth.cancel();
   const u = new SpeechSynthesisUtterance(text.replace(/[!?]/g, m => m + ' '));
@@ -254,9 +294,14 @@ export function speak(text: string) {
   if (v) u.voice = v;
   synth.speak(u);
 }
+/** Fala uma frase: a gravação, se existir (Estúdio de voz ou publicada no site); senão, a voz automática. */
+export function speak(text: string) {
+  stopSpeak();
+  if (!playRecorded(text)) tts(text);
+}
 export const canSpeak = () => Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window;
 /** Para a voz (ao pular uma conversa ou sair da tela). */
-export function stopSpeak() { try { if (canSpeak()) window.speechSynthesis.cancel(); } catch {} }
+export function stopSpeak() { stopRecorded(); try { if (canSpeak()) window.speechSynthesis.cancel(); } catch {} }
 
 /** Navegação de toda conversa: bolinhas de progresso, "Pular" sempre à esquerda e o botão principal à direita.
  *  Pular some na última fala (aí só falta o botão principal). `dark` é para fundos escuros (história, coroação). */

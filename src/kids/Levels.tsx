@@ -1,6 +1,6 @@
 // Os minijogos: coletar/capturar, fugir do ataque, guerra dos peões, xeque ou não e mate em 1.
 import { Chess, Square } from 'chess.js';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import Board from '../components/Board';
 import { evaluate, within } from '../chess/engine';
@@ -13,8 +13,10 @@ import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, bat
 import { jingle, sfx } from './sfx';
 import { TryAgain } from './Result';
 import { Faisca } from './Faisca';
+import { toneColors, usePrefs } from './prefs';
+import { speak } from './ui';
 import { OOPS } from './talk';
-import { Cell, K, KBtn, KF, KidBoard, KidPiece, Star } from './ui';
+import { Cell, Dots, K, KBtn, KF, KidBoard, KidPiece, Star } from './ui';
 
 type Done = (stars: number, note?: string) => void;
 /** Desenho das peças do tabuleiro grande no Xequinho: os próprios personagens (parados, para não pesar). */
@@ -29,19 +31,24 @@ export function KidChess({ children }: { children: React.ReactNode }) {
     capture: (code: string, size: number, piece: React.ReactNode) => <CaptureFx skin={captureSkin(set, code[0] as 'w' | 'b', skinById)} size={size}>{piece}</CaptureFx>,
     move: (code: string, size: number, dx: number, dy: number, piece: React.ReactNode) => <MoveFx skin={skinById(set[code[0] as 'w' | 'b'])} size={size} dx={dx} dy={dy}>{piece}</MoveFx>,
   }), [set.w, set.b]);
-  return <ThemeCtx.Provider value={theme}><PieceSkinCtx.Provider value={kidSkin}><PieceFxCtx.Provider value={pfx}><BurstCtx.Provider value={bd.burst}>{children}</BurstCtx.Provider></PieceFxCtx.Provider></PieceSkinCtx.Provider></ThemeCtx.Provider>;
+  // Peças clássicas (engrenagem): sem os personagens no tabuleiro grande.
+  const classic = usePrefs().classic;
+  return <ThemeCtx.Provider value={theme}><PieceSkinCtx.Provider value={classic ? null : kidSkin}><PieceFxCtx.Provider value={pfx}><BurstCtx.Provider value={bd.burst}>{children}</BurstCtx.Provider></PieceFxCtx.Provider></PieceSkinCtx.Provider></ThemeCtx.Provider>;
 }
 export const kidTheme = { ...DARK, boardLight: K.light, boardDark: K.dark, lastMove: 'rgba(255,200,60,0.55)', selected: 'rgba(79,179,255,0.5)', check: 'rgba(255,90,90,0.75)' };
 
 /** Mensagem do jogo dita por um personagem, que mostra no rosto o que aconteceu: fica triste no erro e comemora no acerto. */
 function Line({ text, tone, who = 'p' }: { text: string; tone?: 'ok' | 'bad' | null; who?: Kind }) {
+  const prefs = usePrefs(); const tc = toneColors(prefs);
+  // Com a voz ligada, cada mensagem nova é falada (para quem ainda não lê).
+  useEffect(() => { if (prefs.voice && text) speak(text); }, [text]);
   const mood = tone === 'bad' ? 'triste' : tone === 'ok' ? 'animado' : /\?|pensando/.test(text) ? 'pensando' : 'feliz';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 62 }}>
       {text ? <KidPiece kind={who} size={54} mood={mood} /> : null}
       {/* Sempre num cartão: texto solto ficava por cima dos morros do cenário. */}
       {text ? (
-        <View style={{ flex: 1, backgroundColor: tone === 'ok' ? '#e9f9ee' : tone === 'bad' ? '#fff0ee' : K.card, borderRadius: 18, borderBottomLeftRadius: 6, borderWidth: 3, borderColor: tone === 'ok' ? '#3f9d5f' : tone === 'bad' ? '#d9473f' : K.ink, paddingHorizontal: 12, paddingVertical: 8 }}>
+        <View style={{ flex: 1, backgroundColor: tone === 'ok' ? tc.okSoft : tone === 'bad' ? tc.badSoft : K.card, borderRadius: 18, borderBottomLeftRadius: 6, borderWidth: 3, borderColor: tone === 'ok' ? tc.ok : tone === 'bad' ? tc.bad : K.ink, paddingHorizontal: 12, paddingVertical: 8 }}>
           <Text style={{ fontFamily: KF.semi, fontSize: 17, lineHeight: 23, color: K.ink }}>{tone === 'bad' && !/^(Ops|Eita|Hmm|Opa|Oh|Minha|Cuidado|Empate|O adversário|O Robô)/.test(text) ? <Text style={{ fontFamily: KF.title, color: '#d9473f' }}>{OOPS[who]} </Text> : null}{text}</Text>
         </View>
       ) : <View style={{ flex: 1 }} />}
@@ -77,7 +84,8 @@ function Bench({ total, out }: { total: number; out: Kind[] }) {
 const starsFor = (mistakes: number) => (mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1);
 const mistNote = (m: number) => (m ? `terminar sem nenhum erro (desta vez foram ${m} ${m === 1 ? 'erro' : 'erros'}).` : undefined);
 
-export function CollectGame({ level, px, onDone }: { level: Collect; px: number; onDone: Done }) {
+/** `teach`: primeira vez na fase; a peça fantasma mostra a primeira jogada até a criança jogar. */
+export function CollectGame({ level, px, onDone, teach }: { level: Collect; px: number; onDone: Done; teach?: boolean }) {
   const start = (): KB => ({ size: level.size, hero: level.hero, stars: level.stars ?? [], enemies: level.enemies ?? [], rocks: level.rocks ?? [], guards: level.guards ?? [], holes: level.holes, portals: level.portals, ice: level.ice, start: level.hero.at });
   const [b, setB] = useState<KB>(start);
   const [moves, setMoves] = useState(0);
@@ -87,20 +95,26 @@ export function CollectGame({ level, px, onDone }: { level: Collect; px: number;
   const [over, setOver] = useState(false);
   const legal = useMemo(() => heroMoves(b), [b]);
   const isKing = b.hero.kind === 'k';
-  const bad = (t: string) => { sfx('bad'); setMsg({ t, tone: 'bad' }); setFlash('bad'); setTimeout(() => setFlash(null), 450); };
-
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  // Depois de 2 erros seguidos, a Faísca mostra o caminho sozinha.
+  const errs = useRef(0);
+  const bad = (t: string) => {
+    sfx('bad'); setFlash('bad'); setTimeout(() => setFlash(null), 450);
+    errs.current += 1;
+    if (errs.current >= 2 && best) { errs.current = 0; setHint(best); setMsg({ t: 'A Faísca veio ajudar: vá até a casa onde ela está!', tone: 'ok' }); sfx('magic'); return; }
+    setMsg({ t, tone: 'bad' });
+  };
   const [say, setSay] = useState<{ t: string; n: number } | null>(null);
   const best = useMemo(() => (over ? null : bestStep(b)), [b, over]);
   const talk = () => { const l = PHRASES[b.hero.kind]; jingle(b.hero.kind); setSay({ t: l[Math.floor(Math.random() * l.length)], n: Date.now() }); };
   const tap = (a: string) => {
     if (a === b.hero.at && !over) { talk(); return; }
     if (over || busy) return;
-    setHint(null);
     if (!legal.includes(a)) { bad('Essa peça não anda assim. As bolinhas mostram aonde ela pode ir.'); return; }
     const nb: KB = afterMove(b, a);
     if (isKing && danger(nb).has(a)) { setShowDanger(true); setTimeout(() => setShowDanger(false), 1800); bad('Ali a peça preta ataca! O rei nunca pode ir para uma casa atacada.'); return; }
+    setHint(null); errs.current = 0;
     const got = b.stars.includes(a) ? 'star' : b.enemies.some(e => e.at === a) ? 'eat' : null;
     const m = moves + 1; setMoves(m);
     sfx(nb.hero.kind !== b.hero.kind ? 'promo' : got === 'star' ? 'star' : got === 'eat' ? 'capture' : 'move');
@@ -152,8 +166,8 @@ export function CollectGame({ level, px, onDone }: { level: Collect; px: number;
           <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>Meta: {level.par}</Text>
         </View>
       </View>
-      <KidBoard n={level.size} px={px} cells={cells} hero={b.hero} dots={over || busy ? [] : legal} danger={dz} onTap={tap} flash={flash} trap={b.trap} heroMood={b.trap?.kind === 'hole' ? 'triste' : hint ? 'pensando' : msg?.tone === 'ok' ? 'animado' : 'feliz'} hint={hint} gaze={best} say={say} />
-      <Line text={msg?.t ?? ''} tone={msg?.tone} who={b.hero.kind} />
+      <KidBoard n={level.size} px={px} cells={cells} hero={b.hero} dots={over || busy ? [] : legal} danger={dz} onTap={tap} flash={flash} trap={b.trap} heroMood={b.trap?.kind === 'hole' ? 'triste' : hint ? 'pensando' : msg?.tone === 'ok' ? 'animado' : 'feliz'} hint={hint} gaze={best} say={say} demo={teach && moves === 0 && !hint ? best : null} />
+      <Line text={msg?.t ?? (teach && moves === 0 ? 'Olhe a peça clarinha: ela mostra uma jogada!' : '')} tone={msg?.tone} who={b.hero.kind} />
       <Bench total={(level.enemies ?? []).length} out={(level.enemies ?? []).filter(e => !b.enemies.some(x => x.at === e.at)).map(e => e.kind)} />
       {!over ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -174,16 +188,18 @@ export function EscapeGame({ level, px, onDone }: { level: Escape; px: number; o
   const [flash, setFlash] = useState<'ok' | 'bad' | null>(null);
   const [dz, setDz] = useState<string[]>([]);
   const [lock, setLock] = useState(false);
+  const [errs, setErrs] = useState(0);
   const r = level.rounds[i];
   const b: KB = { size: level.size, hero, stars: [], enemies, rocks: r.rocks ?? [], guards: [] };
   const legal = heroMoves(b);
-  useEffect(() => { setHero(r.hero); setEnemies(r.enemies); setDz([]); }, [i]);
+  const safe = legal.find(a => !danger(b, a).has(a)) ?? null;
+  useEffect(() => { setHero(r.hero); setEnemies(r.enemies); setDz([]); setErrs(0); }, [i]);
   const tap = (a: string) => {
     if (lock || a === hero.at) return;
     if (!legal.includes(a)) { setMsg({ t: 'Essa peça não anda assim. Use as bolinhas.', tone: 'bad' }); return; }
     if (danger(b, a).has(a)) {
-      sfx('bad'); setMist(m => m + 1); setDz([...danger(b, a)]); setFlash('bad'); setTimeout(() => { setFlash(null); setDz([]); }, 1800);
-      setMsg({ t: 'Ali ela seria capturada! As casas vermelhas são perigosas.', tone: 'bad' }); return;
+      sfx('bad'); setMist(m => m + 1); setErrs(e => e + 1); setDz([...danger(b, a)]); setFlash('bad'); setTimeout(() => { setFlash(null); setDz([]); }, 1800);
+      setMsg(errs + 1 >= 2 ? { t: 'A Faísca veio ajudar: a casa dela é segura!', tone: 'ok' } : { t: 'Ali ela seria capturada! As casas com ✕ são perigosas.', tone: 'bad' }); return;
     }
     const ate = enemies.some(e => e.at === a); sfx(ate ? 'capture' : 'ok');
     setHero({ ...hero, at: a }); setEnemies(enemies.filter(e => e.at !== a)); setFlash('ok'); setLock(true);
@@ -198,8 +214,8 @@ export function EscapeGame({ level, px, onDone }: { level: Escape; px: number; o
   (r.rocks ?? []).forEach(s => (cells[s] = { rock: true }));
   return (
     <View style={{ gap: 14 }}>
-      <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Rodada {i + 1} de {level.rounds.length}</Text>
-      <KidBoard key={i} n={level.size} px={px} cells={cells} hero={hero} dots={lock ? [] : legal} danger={dz} onTap={tap} flash={flash} />
+      <Dots n={level.rounds.length} i={i} label="Rodada" />
+      <KidBoard key={i} n={level.size} px={px} cells={cells} hero={hero} dots={lock ? [] : legal} danger={dz} onTap={tap} flash={flash} hint={errs >= 2 && !lock ? safe : null} />
       <Line text={msg?.t ?? ''} tone={msg?.tone} who={hero.kind} />
     </View>
   );
@@ -311,7 +327,7 @@ export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; 
       setSel(a);
       const ms = legal.filter(x => x.from === a);
       if (!ms.length) setMsg({ t: 'Essa peça está presa. Tente outra!', tone: 'bad' });
-      else if (ms.some(x => riskyMove(g, x))) setMsg({ t: 'Bolinha vermelha: lá a sua peça pode ser capturada. Prefira a amarela!' });
+      else if (ms.some(x => riskyMove(g, x))) setMsg({ t: 'Bolinha com ✕: lá a sua peça pode ser capturada. Prefira a amarela!' });
       return;
     }
     setSel(null);
@@ -331,8 +347,11 @@ export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; 
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         <Score who="Você" n={g.pts.w} c="w" />
-        <Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.ink, textAlign: 'center', backgroundColor: K.card, borderRadius: 12, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 3 }}>{`Jogada\n${turnNo} de ${level.limit}`}</Text>
         <Score who="Uvinhas" n={g.pts.b} c="b" />
+      </View>
+      {/* Jogadas que faltam: uma barrinha que vai enchendo (sem precisar ler números). */}
+      <View accessibilityLabel={`Jogada ${turnNo} de ${level.limit}`} style={{ flexDirection: 'row', gap: 3, backgroundColor: K.card, borderRadius: 12, borderWidth: 3, borderColor: K.ink, padding: 4 }}>
+        {Array.from({ length: level.limit }, (_, k) => <View key={k} style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: k < turnNo - 1 ? '#5cb86a' : k === turnNo - 1 ? K.yellow : '#e3e9f0' }} />)}
       </View>
       <KidBoard n={level.size} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} risky={risky} sel={sel} onTap={tap} onDrop={drop} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} moods={end === 'w' ? { w: 'vitoria', b: 'triste' } : end === 'b' ? { w: 'triste', b: 'vitoria' } : undefined} />
       {ask ? (
@@ -369,7 +388,7 @@ export function QuizGame({ level, px, onDone }: { level: Quiz; px: number; onDon
   const right = ans !== null && ans === q.check;
   return (
     <View style={{ gap: 14 }}>
-      <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Pergunta {i + 1} de {level.items.length}</Text>
+      <Dots n={level.items.length} i={i} label="Pergunta" />
       <KidChess>
         <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: ans === null ? '#5aa874' : right ? K.ok : K.bad }}>
           <Board fx fen={q.fen} size={px} coords={false} arrows={ans !== null ? att.map(a => ({ from: a, to: king, color: 'rgba(255,80,80,0.85)' })) : []} />
@@ -402,7 +421,7 @@ export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDon
   const hint = useMemo(() => {
     const c = new Chess(level.fens[i]);
     const m = c.moves({ verbose: true }).find(mv => { const d = new Chess(level.fens[i]); d.move(mv.san); return d.isCheckmate(); });
-    return m?.from ?? null;
+    return m ? { from: m.from, to: m.to } : null;
   }, [i]);
   useEffect(() => { setFen(level.fens[i]); setErrs(0); setLast(null); setMsg(null); }, [i]);
   const onMove = (m: { from: string; to: string; promotion?: string }) => {
@@ -421,13 +440,13 @@ export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDon
   };
   return (
     <View style={{ gap: 14 }}>
-      <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>Mate {i + 1} de {level.fens.length}</Text>
+      <Dots n={level.fens.length} i={i} label="Mate" />
       <KidChess>
         <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: '#5aa874' }}>
-          <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} highlight={errs >= 2 && hint ? [hint] : []} />
+          <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} highlight={errs >= 2 && hint ? [hint.from] : []} arrows={errs >= 2 && hint && !lock ? [{ from: hint.from, to: hint.to, color: 'rgba(47,174,108,0.9)' }] : []} />
         </View>
       </KidChess>
-      <Line who="q" text={msg?.t ?? (errs >= 2 ? 'Dica: a peça marcada dá o mate.' : 'Você joga com as brancas.')} tone={msg?.tone} />
+      <Line who="q" text={msg?.t ?? (errs >= 2 ? 'A Faísca mostrou o caminho: siga a seta!' : 'Você joga com as brancas.')} tone={msg?.tone} />
     </View>
   );
 }
@@ -439,8 +458,10 @@ export function MoveGame({ level, px, onDone }: { level: MoveL; px: number; onDo
   const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>(null);
   const [lock, setLock] = useState(false);
   const [last, setLast] = useState<{ from: string; to: string } | null>(null);
+  const [errs, setErrs] = useState(0);
   const q = level.items[i];
-  useEffect(() => { setFen(q.fen); setLast(null); setMsg(null); }, [i]);
+  const right = useMemo(() => { const c = new Chess(q.fen); const m = (c.moves({ verbose: true }) as any[]).find(x => q.accept.includes(x.san)); return m ? { from: m.from as string, to: m.to as string } : null; }, [i]);
+  useEffect(() => { setFen(q.fen); setLast(null); setMsg(null); setErrs(0); }, [i]);
   const onMove = (m: { from: string; to: string; promotion?: string }) => {
     if (lock) return;
     const c = new Chess(fen); let mv;
@@ -450,19 +471,19 @@ export function MoveGame({ level, px, onDone }: { level: MoveL; px: number; onDo
       sfx('ok'); setMsg({ t: `Isso! ${q.why}`, tone: 'ok' });
       setTimeout(() => { setLock(false); if (i + 1 < level.items.length) setI(i + 1); else onDone(starsFor(mist), mistNote(mist)); }, 1800);
     } else {
-      sfx('bad'); setMist(x => x + 1); setMsg({ t: q.wrong ?? 'Essa jogada é permitida, mas não é a jogada especial. Tente de novo!', tone: 'bad' });
+      sfx('bad'); setMist(x => x + 1); setErrs(x => x + 1); setMsg({ t: q.wrong ?? 'Essa jogada é permitida, mas não é a jogada especial. Tente de novo!', tone: 'bad' });
       setTimeout(() => { setFen(q.fen); setLast(null); setLock(false); }, 1500);
     }
   };
   return (
     <View style={{ gap: 14 }}>
-      <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute, textAlign: 'center' }}>{i + 1} de {level.items.length}</Text>
+      <Dots n={level.items.length} i={i} />
       <KidChess>
         <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: '#5aa874' }}>
-          <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} />
+          <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} arrows={errs >= 2 && right && !lock ? [{ ...right, color: 'rgba(47,174,108,0.9)' }] : []} />
         </View>
       </KidChess>
-      <Line who="p" text={msg?.t ?? q.ask} tone={msg?.tone} />
+      <Line who="p" text={msg?.t ?? (errs >= 2 ? 'A Faísca mostrou o caminho: siga a seta!' : q.ask)} tone={msg?.tone} />
     </View>
   );
 }

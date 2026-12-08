@@ -35,7 +35,7 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { on
     const ageNote = age === 'pequeno' ? 'O app lê tudo em voz alta.' : 'A voz pode ser ligada na área dos pais.';
     const create = () => {
       if (!name.trim()) { setMissing(true); return; }
-      const k = add({ name: name.trim().slice(0, 20), avatar, age, voice: age === 'pequeno' });
+      const k = add({ name: name.trim().slice(0, 20), avatar, age, voice: age !== 'grande' });
       setCreating(false); setName(''); setMissing(false); onKid(k.id);
     };
     const label = { fontFamily: KF.title, fontSize: 18, color: K.ink } as const;
