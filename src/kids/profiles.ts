@@ -2,6 +2,7 @@
 import { useStore } from '../store';
 import { ALL_LEVELS, BELTS, WORLDS, TRAIL, LEAGUE_AFTER, LEGACY_CORE } from './data';
 import { Kind } from './engine';
+import { countEvent } from '../analytics';
 
 export type Kid = {
   id: string; name: string; avatar: Kind; age: 'pequeno' | 'medio' | 'grande'; voice: boolean; sound?: boolean; calm?: boolean;
@@ -42,7 +43,7 @@ export function useKids() {
     get: (id: string) => kids.find(k => k.id === id) ?? null,
     add: (k: Omit<Kid, 'id' | 'stars' | 'seen' | 'minutes' | 'belts' | 'created'>, start: Start = 'zero') => {
       const kid: Kid = skipBasics({ ...k, id: 'k' + Date.now().toString(36), stars: {}, seen: [], minutes: {}, belts: [], created: Date.now() }, start);
-      save([...kids, kid]); return kid;
+      save([...kids, kid]); countEvent('xequinho/perfil-novo'); return kid;
     },
     update: (id: string, fn: (k: Kid) => Kid) => save(getJSON<Kid[]>('kids', []).map(k => (k.id === id ? fn(k) : k))),
     remove: (id: string) => save(kids.filter(k => k.id !== id)),

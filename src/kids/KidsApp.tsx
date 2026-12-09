@@ -34,6 +34,7 @@ import { MENTORS, mentorBot, mentorById, migrateMentor, stageName, stageOf, swit
 import { Robot, RobotArt } from './Robot';
 import { Victory } from './Result';
 import { Faisca } from './Faisca';
+import { countEvent } from '../analytics';
 import { Bubble, Coin, Dots, K, KBtn, KCard, KF, KidPiece, speak, Star, Lock, DialogBar, stopSpeak } from './ui';
 
 type View_ = { k: 'map' } | { k: 'story' } | { k: 'colecao' } | { k: 'loja' } | { k: 'party' } | { k: 'league' } | { k: 'leagueGame'; bot: BotId; run: number } | { k: 'leagueWin'; bot: BotId; stars: number; note?: string; first: boolean } | { k: 'leaguePrep'; bot: BotId; run: number } | { k: 'leaguePrepDone'; bot: BotId; stars: number; note?: string } | { k: 'world'; w: string; step: number } | { k: 'level'; w: string; l: string; run: number } | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string; prev: number; now: number; note?: string; evolve?: number }
@@ -333,7 +334,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       if (!cur.done) { const ms = Date.now() - cur.t0; stat(cur.l, x => ({ ...x, quits: x.quits + 1, ms: x.ms + ms })); }
       run.current = null;
     }
-    if (v.k === 'level' && !run.current) { run.current = { l: v.l, run: v.run, t0: Date.now(), done: false }; stat(v.l, x => ({ ...x, plays: x.plays + 1 })); }
+    if (v.k === 'level' && !run.current) { run.current = { l: v.l, run: v.run, t0: Date.now(), done: false }; stat(v.l, x => ({ ...x, plays: x.plays + 1 })); countEvent('xequinho/jogou', true); countEvent(`xequinho/fase/${v.l}`); }
   }, [v]);
   useEffect(() => { setTipOpen(false); }, [v.k === 'level' ? v.run : 0]);
   useEffect(() => { setResStep(0); }, [v.k === 'result' ? `${v.l}-${v.now}` : '']);
@@ -343,7 +344,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   const mentor = mentorById(kid.mentor);
 
   const finish = (w: World, l: Level, stars: number, note?: string) => {
-    if (run.current && run.current.l === l.id && !run.current.done) { const ms = Date.now() - run.current.t0; run.current.done = true; stat(l.id, x => ({ ...x, wins: x.wins + 1, ms: x.ms + ms })); }
+    if (run.current && run.current.l === l.id && !run.current.done) { const ms = Date.now() - run.current.t0; run.current.done = true; stat(l.id, x => ({ ...x, wins: x.wins + 1, ms: x.ms + ms })); countEvent('xequinho/venceu-fase', true); countEvent(`xequinho/venceu/${l.id}`); }
     const before = kid.stars[l.id] ?? 0;
     const best = Math.max(before, stars);
     let earned: string | undefined;
@@ -500,13 +501,13 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   } else if (v.k === 'leagueGame') {
     const bot = isSeason(v.bot) ? seasonBot(v.bot, kid.train?.level ?? 8) : botById(v.bot);
     body = <ArenaGame key={v.run} bot={bot} kid={kid} px={px} onSay={say} onPrep={() => setV({ k: 'leaguePrep', bot: bot.id, run: Date.now() })}
-      onEnd={(r, stars) => update(kid.id, k => {
+      onEnd={(r, stars) => { countEvent(`xequinho/liga/${r}`); update(kid.id, k => {
         const rec = k.arena?.[bot.id] ?? { wins: 0, games: 0, stars: 0 };
         if (r === 'win') firstWin.current = rec.wins === 0;
         const d = dailyOf(k);
         gained.current = leagueCoins(r, stars, bot.boss);
         return { ...k, coins: coinsOf(k) + gained.current, arena: { ...(k.arena ?? {}), [bot.id]: { wins: rec.wins + (r === 'win' ? 1 : 0), games: rec.games + 1, stars: Math.max(rec.stars, stars) } }, daily: r === 'win' ? { ...d, levels: d.levels + 1, stars: d.stars + stars } : k.daily };
-      })}
+      }); }}
       onWin={(stars, note) => setV({ k: 'leagueWin', bot: bot.id, stars, note, first: firstWin.current })}
       onExit={() => setV({ k: 'league' })} />;
   } else if (v.k === 'trainGame') {

@@ -71,6 +71,8 @@
 - Sem pergunta de multiplicação (dez/2026): Área dos pais, "Editar perfis" e "Sair" da engrenagem abrem direto. O `ParentGate` só ficou no descanso depois de 20 min ("Um adulto deixou continuar").
 - Modo teste (dez/2026): a Área dos pais aparece sempre na tela "Quem vai jogar?", até no primeiro acesso sem nenhuma criança ("Editar perfis" só com perfis). Na Área dos pais, com o link `?teste` (ex.: `.../xequinho/?teste`) ou 5 toques no texto do topo, aparece "Criar perfil de teste (tudo liberado)" e "Liberar tudo (teste)" em cada perfil. `unlockAll` (`src/kids/testKid.ts`): todas as fases com 3 estrelas, Liga e treinos vencidos, todos os passos e prêmios dos mestres, conjuntos da Loja e 9999 moedas. Item novo de progresso (fase, robô, conjunto) entra também no `unlockAll`.
 
+- Contador anônimo (dez/2026, issue #68): `src/analytics.ts` manda contagens para o GoatCounter (`GOATCOUNTER` = `xequinho`, painel em https://xequinho.goatcounter.com, conta do Rodrigo) por uma imagem `/count?p=`, sem script de fora, sem cookie e sem nada do perfil (nunca mandar nome, idade ou id). Conta: abertura de cada link (`countOpen`: `/` rcpolgar, `/xequinho/`) e eventos `xequinho/jogou` e `xequinho/venceu-fase` (uma vez por carregamento), `xequinho/fase/<id>`, `xequinho/venceu/<id>`, `xequinho/liga/<win|loss|draw>` e `xequinho/perfil-novo`. Só conta em `rcbcruz.github.io`, sem "Não rastrear" e fora do aparelho marcado: `?naocontar` (ou `?teste`) marca o aparelho, `?contar` desmarca. A área dos pais avisa da contagem.
+
 ## Como trabalhamos (desde dez/2026)
 
 - Tarefas ficam nas Issues do GitHub (rótulos `kids`, `adulto`, `lançamento`, `design`, `conteúdo`, `bug`). Pedido novo do Rodrigo vira issue antes de começar.
