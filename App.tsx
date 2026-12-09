@@ -16,6 +16,7 @@ import { Lockup } from './src/components/Logo';
 import WelcomeScreen from './src/screens/WelcomeScreen';
 import ChooserScreen from './src/screens/ChooserScreen';
 import { KIDS_ONLY } from './src/kidsOnly';
+import { countOpen } from './src/analytics';
 import ParentsScreen from './src/screens/ParentsScreen';
 import WhyChessScreen from './src/screens/WhyChessScreen';
 import DrillScreen from './src/screens/DrillScreen';
@@ -57,6 +58,7 @@ function Shell() {
   const profile = ready ? getJSON<{ name: string } | null>('profile', null) : null;
   // Tira a tela de abertura animada (index.html) quando o app está pronto.
   useEffect(() => { if (ready && Platform.OS === 'web') (window as any).__hideSplash?.(); }, [ready]);
+  useEffect(() => { countOpen(KIDS_ONLY); }, []);
   const sys = useColorScheme();
   const theme = settings.theme === 'light' || (settings.theme === 'system' && sys === 'light') ? LIGHT : DARK;
   const { width, height } = useWindowDimensions();

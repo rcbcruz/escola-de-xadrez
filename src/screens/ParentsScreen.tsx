@@ -157,6 +157,7 @@ export default function ParentsScreen() {
           <T>Depois vem a Liga dos Robôs: partidas de verdade contra cinco adversários, do nível 250 ao 700 (valores aproximados). Começa com dois robozinhos e sobe até três chefões (Capitão Ferrugem, Dragão de Lata e Lorde Bagunça), assustadores só de brincadeira: quando perdem, viram amigos. Nos três primeiros, a Faísca avisa quando uma peça vai ficar sem proteção e deixa voltar a jogada; nos dois últimos, a criança joga sozinha, como num torneio.</T>
           <T>Errar nunca tira estrelas: o app mostra para onde a peça pode ir e deixa tentar de novo. Depois de {20} minutos seguidos, ele sugere uma pausa.</T>
           <T>Sem anúncios, sem compras e sem conversa com estranhos.</T>
+          <T muted>Para saber se o app está sendo usado, contamos só números, sem nome, idade ou cookies: quantas vezes o app abriu e quais fases foram jogadas.</T>
         </Card>
       </Section>
     </Screen>
