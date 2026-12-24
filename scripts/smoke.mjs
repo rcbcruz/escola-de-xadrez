@@ -3,7 +3,7 @@
 //   npm run test:app            (todas as partes)
 //   npm run test:app -- telas   (só as partes com esse nome) · SHOTS=pasta guarda uma foto de cada tela
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { Chess } from 'chess.js';
 import { chromium } from 'playwright-core';
@@ -217,6 +217,11 @@ await part('app adulto: abre separado', { url: URL_ADULT, data: { profile: JSON.
   await a.tap('Rodrigo', 1500); await a.sees('Aberturas'); await a.shot('60-adulto');
   for (const t of ['Treinar', 'Jogar', 'Revisar', 'Aberturas', 'Plano']) { await a.tap(a.page.getByRole('tab', { name: t }), 900); }
 });
+
+// Partes em arquivos próprios (`scripts/smoke/*.mjs`): cada uma exporta uma função que recebe as ferramentas abaixo.
+// Assim cada novidade traz a sua conferência sem mexer neste arquivo.
+const tools = { part, kid, kids, FULL, URL_KIDS, URL_ADULT, PHONE, childMove, Chess };
+if (existsSync('scripts/smoke')) for (const f of readdirSync('scripts/smoke').filter(f => f.endsWith('.mjs')).sort()) await (await import(new URL(`./smoke/${f}`, import.meta.url).href)).default(tools);
 
 await browser.close(); server.close();
 console.log(bad ? `${bad} ${bad === 1 ? 'parte falhou' : 'partes falharam'}` : `tudo certo (${n} telas)`);
