@@ -2,24 +2,26 @@
 import React, { useRef } from 'react';
 import { Text, View } from 'react-native';
 import { ArenaGame } from '../Arena';
+import { AURA } from '../BoardFx';
 import { MoveGame } from '../Levels';
 import { Mentor as MentorAnim, MentorArt } from '../Mentor';
 import { mentorBot, Mentor, switchMentor } from '../mentors';
 import { EvolveCard, kidStage, MentorHome, MentorPick, PathList, soft } from '../MentorScreens';
 import { SkinPrize } from '../Pieces';
-import { dailyOf, firstGameDone, Kid } from '../profiles';
+import { countToday, firstGameDone, Kid } from '../profiles';
 import type { Played } from '../replay';
 import { Victory } from '../Result';
 import { sfx } from '../sfx';
-import { masterSkin } from '../skins';
-import { K, KBtn, KCard, KF, stopSpeak } from '../ui';
+import { coinsOf, masterSkin, masterWon, pathCoins } from '../skins';
+import { K, KCard, KF, stopSpeak } from '../ui';
 import { Pop } from './bits';
 import { Page, useKidApp } from './ctx';
+import { EndButtons, EndPage } from './EndPage';
 import { ReplayCard } from './ReplayScreen';
 import type { KView } from './views';
 
-/** Guarda as estrelas de um passo do caminho (o passo também conta nas missões do dia). */
-const withStep = (k: Kid, id: string, stars: number): Kid => { const d = dailyOf(k); return { ...k, path: { ...(k.path ?? {}), [id]: Math.max(k.path?.[id] ?? 0, stars) }, daily: { ...d, levels: d.levels + 1, stars: d.stars + stars } }; };
+/** Guarda as estrelas e as moedas de um passo do caminho (o passo também conta nas missões do dia). */
+const withStep = (k: Kid, id: string, stars: number): Kid => countToday({ ...k, coins: coinsOf(k) + pathCoins(k, id, stars), path: { ...(k.path ?? {}), [id]: Math.max(k.path?.[id] ?? 0, stars) } }, stars);
 const stepView = (m: Mentor, i: number): KView => (m.path[i].kind === 'duel' ? { k: 'duel', run: Date.now() } : { k: 'pathStep', i, run: Date.now() });
 
 const replayView = (m: Mentor, game: Played[]): KView => ({ k: 'replay', game, foe: masterSkin(m.id)?.id ?? 'turma', back: { k: 'path' } });
@@ -67,7 +69,7 @@ export function StepScreen({ m, v }: { m: Mentor; v: Extract<KView, { k: 'pathSt
         <MoveGame level={st.level} px={px} face={mood => <MentorArt id={m.id} size={54} stage={stage} mood={mood} />} onDone={(stars, note) => {
           const after = stars ? kidStage(withStep(kid, st.id, stars)) : stage;
           save(k => withStep(k, st.id, stars));
-          sfx('win'); go({ k: 'pathDone', i: v.i, stars, note, evolve: after > stage ? after : undefined });
+          sfx('win'); go({ k: 'pathDone', i: v.i, stars, coins: pathCoins(kid, st.id, stars), note, evolve: after > stage ? after : undefined });
         }} />
       </View>
     </Page>
@@ -75,28 +77,32 @@ export function StepScreen({ m, v }: { m: Mentor; v: Extract<KView, { k: 'pathSt
 }
 
 export function StepDoneScreen({ m, v }: { m: Mentor; v: Extract<KView, { k: 'pathDone' }> }) {
-  const { kid, go, say } = useKidApp(); const next = m.path[v.i + 1];
+  const { kid, go, say } = useKidApp(); const next = m.path[v.i + 1]; const again = () => go({ k: 'pathStep', i: v.i, run: Date.now() }); const back = () => go({ k: 'path' });
   return (
-    <Page>
-      <View style={{ gap: 14 }}>
-        <Victory hero={kid.avatar} avatar={kid.avatar} color={m.color} stars={v.stars} note={v.note} onSay={say} partner={<MentorAnim id={m.id} size={92} stage={kidStage(kid)} mood="vitoria" />} />
-        {v.evolve ? <Pop delay={2600}><EvolveCard kid={kid} stage={v.evolve} /></Pop> : null}
-        {next ? <KBtn title={next.kind === 'duel' ? `Desafio: ${mentorBot(m).name}!` : `Próximo: ${next.name}`} onPress={() => { say(next.say); go(stepView(m, v.i + 1)); }} /> : null}
-        <KBtn kind="white" title="Jogar de novo" onPress={() => go({ k: 'pathStep', i: v.i, run: Date.now() })} />
-        <KBtn kind="white" title="Voltar ao caminho" onPress={() => go({ k: 'path' })} />
-      </View>
-    </Page>
+    <EndPage party={{ level: 1 }} coins={v.coins} footer={next
+      ? <EndButtons main={[next.kind === 'duel' ? `Desafio: ${mentorBot(m).name}!` : `Próximo: ${next.name}`, () => { say(next.say); go(stepView(m, v.i + 1)); }]} others={[['Jogar de novo', again], ['Caminho', back]]} />
+      : <EndButtons main={['Voltar ao caminho', back]} others={[['Jogar de novo', again]]} />}>
+      {gain => (
+        <View style={{ gap: 14 }}>
+          <Victory hero={kid.avatar} avatar={kid.avatar} color={m.color} stars={v.stars} note={v.note} onSay={say} under={gain} partner={<MentorAnim id={m.id} size={92} stage={kidStage(kid)} mood="vitoria" />} />
+          {v.evolve ? <Pop delay={2600}><EvolveCard kid={kid} stage={v.evolve} /></Pop> : null}
+        </View>
+      )}
+    </EndPage>
   );
 }
 
 export function DuelScreen({ m }: { m: Mentor }) {
-  const { kid, save, go, say, px } = useKidApp(); const duel = m.path[m.path.length - 1]; const first = useRef(false);
+  const { kid, save, go, say, px } = useKidApp(); const duel = m.path[m.path.length - 1]; const got = useRef({ first: false, coins: 0 });
   return (
     <Page>
       <ArenaGame bot={mentorBot(m)} kid={kid} px={px} onSay={say} exitLabel="Voltar ao caminho" onExit={() => go({ k: 'path' })}
         onReplay={game => go(replayView(m, game))}
-        onEnd={(r, stars) => { if (r !== 'win') return; first.current = !kid.path?.[duel.id]; save(k => withStep(k, duel.id, stars)); }}
-        onWin={(stars, note, game) => go({ k: 'duelWin', stars, note, first: first.current, game })} />
+        onEnd={(r, stars) => {
+          if (r !== 'win') { save(k => countToday(k)); return; }
+          got.current = { first: !masterWon(kid, m.id), coins: pathCoins(kid, duel.id, stars) }; save(k => withStep(k, duel.id, stars));
+        }}
+        onWin={(stars, note, game) => go({ k: 'duelWin', stars, note, game, ...got.current })} />
     </Page>
   );
 }
@@ -104,17 +110,18 @@ export function DuelScreen({ m }: { m: Mentor }) {
 export function DuelWinScreen({ m, v }: { m: Mentor; v: Extract<KView, { k: 'duelWin' }> }) {
   const { kid, save, go, say } = useKidApp(); const prize = masterSkin(m.id);
   return (
-    <Page>
-      <View style={{ gap: 14 }}>
-        <Victory hero={kid.avatar} avatar={kid.avatar} color={m.color} stars={v.stars} note={v.note} onSay={say} partner={<MentorAnim id={m.id} size={92} stage={kidStage(kid)} mood="vitoria" />} />
-        <KCard style={{ alignItems: 'center', gap: 6, backgroundColor: soft(m.color, 0.82) }}>
-          <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center' }}>{mentorBot(m).taunts.defeated}</Text>
-        </KCard>
-        {v.first && prize ? <SkinPrize skin={prize} kid={kid} onUse={() => { save(k => ({ ...k, skin: prize.id })); sfx('magic'); }} onSee={() => go({ k: 'colecao' })} /> : null}
-        {v.game.length > 3 ? <ReplayCard onPress={() => go(replayView(m, v.game))} /> : null}
-        <KBtn title="Jogar de novo" onPress={() => go({ k: 'duel', run: Date.now() })} />
-        <KBtn kind="white" title="Voltar ao caminho" onPress={() => go({ k: 'path' })} />
-      </View>
-    </Page>
+    <EndPage party={{ level: v.first ? 3 : 2, colors: prize?.burst ?? [m.color], motif: prize ? AURA[prize.id].m : undefined }} coins={v.coins}
+      footer={<EndButtons main={['Voltar ao caminho', () => go({ k: 'path' })]} others={[['Jogar de novo', () => go({ k: 'duel', run: Date.now() })], ['Mapa', () => go({ k: 'map' })]]} />}>
+      {gain => (
+        <View style={{ gap: 14 }}>
+          <Victory hero={kid.avatar} avatar={kid.avatar} color={m.color} stars={v.stars} note={v.note} onSay={say} under={gain} partner={<MentorAnim id={m.id} size={92} stage={kidStage(kid)} mood="vitoria" />} />
+          <KCard style={{ alignItems: 'center', gap: 6, backgroundColor: soft(m.color, 0.82) }}>
+            <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center' }}>{mentorBot(m).taunts.defeated}</Text>
+          </KCard>
+          {v.first && prize ? <SkinPrize skin={prize} kid={kid} onUse={() => { save(k => ({ ...k, skin: prize.id })); sfx('magic'); }} onSee={() => go({ k: 'colecao' })} /> : null}
+          {v.game.length > 3 ? <ReplayCard onPress={() => go(replayView(m, v.game))} /> : null}
+        </View>
+      )}
+    </EndPage>
   );
 }

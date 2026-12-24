@@ -8,13 +8,14 @@ import { Faisca } from '../Faisca';
 import { Frame, KidChess, MoveGame } from '../Levels';
 import { MentorArt } from '../Mentor';
 import { kidStage } from '../MentorScreens';
-import { dailyOf } from '../profiles';
+import { countToday } from '../profiles';
 import { Best, Played, Replay, replaySteps } from '../replay';
 import { sfx } from '../sfx';
 import { coinsOf, goldToday, kidSkin, SkinCtx, SkinId } from '../skins';
-import { Coin, K, KBtn, KCard, KF } from '../ui';
+import { K, KBtn, KCard, KF } from '../ui';
 import { Pop } from './bits';
 import { Page, useKidApp } from './ctx';
+import { EndButtons, EndPage } from './EndPage';
 import type { KView } from './views';
 
 /** Moedas por rever uma partida até o fim. */
@@ -56,7 +57,7 @@ export default function ReplayScreen({ v }: { v: Extract<KView, { k: 'replay' }>
   useEffect(() => { if (text) say(text); }, [text]);
   const finish = () => {
     sfx('win'); setStep('end');
-    save(k => { const d = dailyOf(k); return { ...k, coins: coinsOf(k) + REPLAY_COINS, reviews: (k.reviews ?? 0) + 1, daily: { ...d, levels: d.levels + 1 } }; });
+    save(k => countToday({ ...k, coins: coinsOf(k) + REPLAY_COINS, reviews: (k.reviews ?? 0) + 1 }));
   };
   const next = () => { sfx('pop'); if (r?.retry.length) { say('Agora é com você!'); setStep('try'); } else finish(); };
   const title = (t: string) => <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, textAlign: 'center' }}>{t}</Text>;
@@ -74,13 +75,17 @@ export default function ReplayScreen({ v }: { v: Extract<KView, { k: 'replay' }>
     </Page>
   );
   if (step === 'end') return (
-    <Page footer={<View style={{ gap: 8 }}><KBtn title={v.back.k === 'path' ? 'Voltar ao caminho' : 'Voltar para a Liga'} onPress={() => go(v.back)} /><KBtn small kind="white" title="Mapa" onPress={() => go({ k: 'map' })} /></View>}>
-      <Pop><KCard style={{ alignItems: 'center', gap: 12, paddingVertical: 24, marginTop: 10 }}>
-        {face(110, 'animado')}{title(r.retry.length ? 'Agora você já sabe!' : 'Partida caprichada!')}
-        <Text style={{ fontFamily: KF.semi, fontSize: 17, lineHeight: 23, color: K.ink, textAlign: 'center' }}>{r.retry.length ? 'Quem revê as próprias partidas joga melhor na próxima.' : 'Não achei nenhuma peça esquecida. Que cuidado!'}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Coin size={28} /><Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>+{REPLAY_COINS} moedas</Text></View>
-      </KCard></Pop>
-    </Page>
+    <EndPage coins={REPLAY_COINS} at={700} footer={<EndButtons main={[v.back.k === 'path' ? 'Voltar ao caminho' : 'Voltar para a Liga', () => go(v.back)]} others={[['Mapa', () => go({ k: 'map' })]]} />}>
+      {gain => (
+        <View style={{ gap: 14, marginTop: 10 }}>
+          <Pop><KCard style={{ alignItems: 'center', gap: 12, paddingVertical: 24 }}>
+            {face(110, 'animado')}{title(r.retry.length ? 'Agora você já sabe!' : 'Partida caprichada!')}
+            <Text style={{ fontFamily: KF.semi, fontSize: 17, lineHeight: 23, color: K.ink, textAlign: 'center' }}>{r.retry.length ? 'Quem revê as próprias partidas joga melhor na próxima.' : 'Não achei nenhuma peça esquecida. Que cuidado!'}</Text>
+          </KCard></Pop>
+          {gain}
+        </View>
+      )}
+    </EndPage>
   );
   const skins = { w: kidSkin(kid).id, b: v.foe as SkinId, board: v.foe as SkinId, gold: goldToday(kid) };
   if (step === 'try') return (

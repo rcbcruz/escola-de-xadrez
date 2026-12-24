@@ -1,8 +1,8 @@
 // O mapa: botão JOGAR, novidades do dia e a trilha dos mundos.
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { BADGE_COINS, newBadges } from '../badges';
-import { NewBadge } from '../Badges';
+import { Badge, newBadges, takeBadges } from '../badges';
+import { MedalDrop, NewBadge } from '../Badges';
 import { BottomBar, Icons, PlayButton } from '../Chrome';
 import { CalendarIcon, doneToday } from '../DailyScreens';
 import type { Level } from '../data';
@@ -25,7 +25,7 @@ import { worldById } from './views';
 
 export default function MapScreen() {
   const { kid, save, go, enter, play, mentor, W } = useKidApp(); const ins = useSafeAreaInsets();
-  const [gold, setGold] = useState(false);
+  const [gold, setGold] = useState(false); const [medals, setMedals] = useState<Badge[]>([]);
   const mw = Math.min(W - 32, 528); const played = firstGameDone(kid); const pawns = worldDone(kid, 'peao');
   const nl = nextLevel(kid) as (Level & { world: string }) | null; const nw = nl ? worldById(nl.world) : null;
   const left = minutesLeft(kid); const badges = newBadges(kid); const season = activeSeason();
@@ -37,7 +37,7 @@ export default function MapScreen() {
           {/* O caminho óbvio: um botão grande que leva direto para a próxima fase. */}
           {nl && nw ? <PlayButton hero={nw.hero} color={nw.color} sub={nl.name} onPress={() => (kid.seen.includes(nw.id) ? play(nw, nl) : enter(nw))} />
             : played ? <PlayButton hero="k" color="#8e9bff" sub="Liga dos Robôs" onPress={() => go({ k: 'league' })} /> : null}
-          {badges.length ? <NewBadge b={badges[0]} more={badges.length - 1} onTake={() => save(k => ({ ...k, badges: [...(k.badges ?? []), badges[0].id], coins: coinsOf(k) + BADGE_COINS }))} /> : null}
+          {badges.length ? <NewBadge list={badges} onTake={() => { setMedals(badges); save(takeBadges); }} /> : null}
           {/* O tempo combinado com os pais fica à vista, sem susto quando acaba. */}
           {left !== null ? <TimeLeft min={left} /> : null}
           {/* O evento só aparece quando já dá para jogar: antes disso era um cartão trancado na frente da trilha. */}
@@ -69,6 +69,7 @@ export default function MapScreen() {
         { id: 'album', label: 'Álbum', icon: Icons.book, onPress: () => go({ k: 'album' }) },
       ]} />
       {gold ? <GoldPop kid={kid} onClose={() => setGold(false)} /> : null}
+      {medals.length ? <MedalDrop list={medals} top={ins.top + 64} onClose={() => setMedals([])} /> : null}
     </>
   );
 }

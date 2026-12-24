@@ -22,7 +22,7 @@ import { Level, TRAIL, World } from './data';
 import { kidStage } from './MentorScreens';
 import { mentorById, stageName, stageOf } from './mentors';
 import { pieceStyle } from './prefs';
-import { dailyOf, firstGameDone, Kid, syncBelts, today, totalStars, useKids, worldDone } from './profiles';
+import { countToday, firstGameDone, Kid, syncBelts, today, totalStars, useKids, worldDone } from './profiles';
 import { Scene } from './Scene';
 import { sfx } from './sfx';
 import { COINS, coinsOf, goldToday, kidSkin, SkinCtx } from './skins';
@@ -57,9 +57,8 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     const best = Math.max(before, stars);
     let earned: string | undefined;
     save(k => {
-      const nk: Kid = { ...k, stars: { ...k.stars, [l.id]: best } };
+      const nk: Kid = countToday({ ...k, stars: { ...k.stars, [l.id]: best } }, stars);
       nk.belts = syncBelts(nk);
-      const d = dailyOf(k); nk.daily = { ...d, levels: d.levels + 1, stars: d.stars + stars };
       nk.coins = coinsOf(k) + stars * COINS.star;
       return nk;
     });

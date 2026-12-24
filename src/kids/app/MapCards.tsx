@@ -2,6 +2,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
+import { CoinGain } from '../CoinFly';
 import { EXTRAS, TACTICS, World } from '../data';
 import { soft } from '../MentorScreens';
 import { useCalm } from '../motion';
@@ -21,7 +22,8 @@ export function GoldPop({ kid, onClose }: { kid: Kid; onClose: () => void }) {
       <Pop><KCard style={{ alignItems: 'center', gap: 12, backgroundColor: '#fff7d6', maxWidth: 420 }}>
         <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, textAlign: 'center' }}>Peças douradas!</Text>
         <SkinRow skin={kidSkin(kid)} size={46} gold />
-        <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink, textAlign: 'center' }}>O baú deixou as suas peças brilhando: hoje, em todo jogo, elas soltam estrelinhas. E ainda veio +{COINS.chest} moedas para a Loja!</Text>
+        <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink, textAlign: 'center' }}>O baú deixou as suas peças brilhando: hoje, em todo jogo, elas soltam estrelinhas. E ainda vieram moedas!</Text>
+        <View style={{ alignSelf: 'stretch' }}><CoinGain amount={COINS.chest} delay={700} /></View>
         <KBtn title="Oba!" onPress={onClose} style={{ alignSelf: 'stretch' }} />
       </KCard></Pop>
     </View>
