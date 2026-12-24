@@ -10,6 +10,7 @@ import { CoinGain } from '../CoinFly';
 import { useCalm } from '../motion';
 import { Party } from '../Party';
 import { KBtn } from '../ui';
+import { WishBar } from '../Wish';
 import { Page, useKidApp } from './ctx';
 
 type Act = [title: string, run: () => void];
@@ -31,7 +32,7 @@ export function EndPage({ footer, party, coins = 0, at = AFTER_STARS, turned, ch
   /** Moedas que a partida deu (já guardadas no perfil). */ coins?: number; /** Espera das moedas, em ms. */ at?: number; /** Já passou da página das moedas (a medalha não espera por elas). */ turned?: boolean;
   /** Recebe o cartão das moedas, para pôr onde ele aparece sem rolar. */ children: (gain: React.ReactNode) => React.ReactNode;
 }) {
-  const { kid, save, say } = useKidApp(); const { height } = useWindowDimensions(); const ins = useSafeAreaInsets();
+  const { kid, save, say, go } = useKidApp(); const { height } = useWindowDimensions(); const ins = useSafeAreaInsets();
   const [skip, setSkip] = useState(false); const [paid, setPaid] = useState(!coins); const [medals, setMedals] = useState<Badge[]>([]); const [foot, setFoot] = useState(144);
   const breath = useCalm() ? BREATH_CALM : BREATH; const ready = paid || !!turned; const now = useRef(kid); now.current = kid; const shown = useRef(false);
   useEffect(() => {
@@ -47,7 +48,7 @@ export function EndPage({ footer, party, coins = 0, at = AFTER_STARS, turned, ch
       <View style={{ flex: 1 }} onStartShouldSetResponderCapture={e => { if (e.nativeEvent.pageY < height - foot) setSkip(true); return false; }}>
         <Page footer={<View onLayout={e => setFoot(e.nativeEvent.layout.height + 23 + ins.bottom)}>{footer}</View>}>
           {/* Um lugar só para as moedas de toda tela de fim: a barrinha do desejo (`WishBar`) entra aqui, como filho do cartão. */}
-          {children(coins ? <CoinGain amount={coins} delay={skip ? 0 : at} onDone={() => setPaid(true)} /> : null)}
+          {children(coins ? <View style={{ gap: 8 }}><CoinGain amount={coins} delay={skip ? 0 : at} onDone={() => setPaid(true)} /><WishBar kid={kid} gain={coins} delay={at + 700} onPress={() => go({ k: 'loja' })} /></View> : null)}
         </Page>
         {medals.length ? <MedalDrop list={medals} bottom={foot} onClose={() => setMedals([])} /> : null}
       </View>

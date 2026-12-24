@@ -6,14 +6,18 @@ import type { HomeKind, Player } from '../HomeGame';
 import type { Kid } from '../profiles';
 import type { Played } from '../replay';
 
+/** Abas da Coleção e da Loja. */
+export type ShopTab = 'pecas' | 'tabuleiros';
 export type KView =
-  | { k: 'map' } | { k: 'story' } | { k: 'party' } | { k: 'album' } | { k: 'colecao' } | { k: 'loja' }
+  | { k: 'map' } | { k: 'story' } | { k: 'party' } | { k: 'album' } | { k: 'colecao'; tab?: ShopTab } | { k: 'loja'; tab?: ShopTab }
+  // Um conjunto ou tabuleiro de perto (aberto na Coleção ou na Loja).
+  | { k: 'item'; id: string; back: Extract<KView, { k: 'colecao' | 'loja' }> }
   // Pausa depois de um tempo seguido ou fim do tempo combinado com os pais.
   | { k: 'rest'; why: 'pausa' | 'limite' }
   // Trilha: `step` = fala da abertura do mundo (a partir de `intro.length`, a lista de fases).
   | { k: 'world'; w: string; step: number }
   | { k: 'level'; w: string; l: string; run: number }
-  | { k: 'result'; w: string; l: string; stars: number; best: number; /** Moedas que a fase pagou. */ coins?: number; belt?: string; prev: number; now: number; note?: string; evolve?: number }
+  | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string; prev: number; now: number; note?: string; evolve?: number; /** Moedas que esta vez pagou. */ coins: number }
   // Liga dos Robôs e Torneio sem fim.
   | { k: 'league' }
   | { k: 'leagueGame'; bot: BotId; run: number } | { k: 'leagueWin'; bot: BotId; stars: number; note?: string; first: boolean; coins: number; game: Played[] }
@@ -40,14 +44,14 @@ const TITLE: Partial<Record<KView['k'], string>> = {
   free: 'Modo livre', freeGame: 'Modo livre', freeEnd: 'Modo livre', analysis: 'Análise da partida', replay: 'Rever a partida', colecao: 'Coleção', loja: 'Loja', album: 'Meu álbum', mentorPick: 'Escolha seu estilo', mentor: 'Meu estilo', path: 'Caminho do Mestre',
   daily: 'Desafio do dia', dailyDone: 'Desafio do dia', homeSetup: 'Jogar em casa', homeGame: 'Jogar em casa', homeEnd: 'Jogar em casa',
 };
-export const titleOf = (v: KView, kid: Kid) => (v.k === 'map' ? kid.name : v.k === 'level' ? worldById(v.w).levels.find(l => l.id === v.l)?.name ?? '' : TITLE[v.k] ?? '');
+export const titleOf = (v: KView, kid: Kid) => (v.k === 'map' ? kid.name : v.k === 'level' ? worldById(v.w).levels.find(l => l.id === v.l)?.name ?? '' : TITLE[v.k === 'item' ? v.back.k : v.k] ?? '');
 
 /** Para onde o botão de voltar leva (sem lista: mapa). */
 const BACK: Partial<Record<KView['k'], KView>> = {
   freeGame: { k: 'free' }, freeEnd: { k: 'free' }, path: { k: 'mentor' }, pathStep: { k: 'path' }, pathDone: { k: 'path' }, duel: { k: 'path' }, duelWin: { k: 'path' },
   leagueGame: { k: 'league' }, leagueWin: { k: 'league' }, leaguePrep: { k: 'league' }, leaguePrepDone: { k: 'league' }, trainGame: { k: 'league' }, trainEnd: { k: 'league' },
 };
-export const backOf = (v: KView): KView => (v.k === 'level' ? { k: 'world', w: v.w, step: 99 } : v.k === 'replay' || v.k === 'analysis' ? v.back : BACK[v.k] ?? { k: 'map' });
+export const backOf = (v: KView): KView => (v.k === 'level' ? { k: 'world', w: v.w, step: 99 } : v.k === 'replay' || v.k === 'analysis' || v.k === 'item' ? v.back : BACK[v.k] ?? { k: 'map' });
 
 /** Quantos "voltar" faltam até a tela inicial (o mapa ou a hora do descanso). */
 export const depthOf = (v: KView): number => (v.k === 'map' || v.k === 'rest' ? 0 : 1 + depthOf(backOf(v)));

@@ -15,7 +15,7 @@ import { SkinRow } from '../Pieces';
 import { Victory } from '../Result';
 import { RobotArt, RobotMood } from '../Robot';
 import { sfx } from '../sfx';
-import { hasSkin, skinById, SKINS } from '../skins';
+import { boardLook, hasSkin, kidBoard, skinById, SKINS } from '../skins';
 import { K, KBtn, KCard, KF, KidPiece } from '../ui';
 import { useSaved } from '../saved';
 import { ContinueCard } from './ContinueCard';
@@ -97,7 +97,7 @@ export function FreeScreen() {
               );
             })}
           </ScrollView>
-          <SkinRow skin={skin} size={Math.min(52, Math.floor((w - 40) / 6))} still board />
+          <SkinRow skin={skin} look={boardLook(kidBoard(kid, skin.id))} size={Math.min(52, Math.floor((w - 40) / 6))} still board />
           {hasSkin(kid, skin.id) ? null : <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: K.mute, textAlign: 'center' }}>Emprestadas para o Modo livre. Para usar em todo lugar, ganhe ou compre este conjunto.</Text>}
         </KCard>
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: p.help }} accessibilityLabel="Ajuda da Faísca" onPress={() => set({ help: !p.help })}>

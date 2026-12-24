@@ -12,7 +12,6 @@ import { PieceCard } from '../PieceCard';
 import { firstGameDone, trailDone } from '../profiles';
 import { Victory } from '../Result';
 import { sfx } from '../sfx';
-import { COINS } from '../skins';
 import { Bubble, DialogBar, Dots, K, KBtn, KCard, KF, KidPiece, Lock, speak, Star, WithBoard } from '../ui';
 import { Pop } from './bits';
 import { Page, useKidApp } from './ctx';
@@ -145,7 +144,7 @@ export function ResultScreen({ v }: { v: Extract<KView, { k: 'result' }> }) {
   const nextWorld = next ? null : nextInTrail(w); const nextTrick = w.tactic ? TACTICS[TACTICS.findIndex(x => x.id === w.id) + 1] : undefined;
   const after = { ...kid, stars: { ...kid.stars, [v.l]: Math.max(kid.stars[v.l] ?? 0, v.stars) } };
   const pickStyle = !next && !nextWorld && !kid.mentor && firstGameDone(after);
-  const worldEnd = !!v.belt && BELTS.some(b => b.name === v.belt); const coins = v.coins ?? v.stars * COINS.star;
+  const worldEnd = !!v.belt && BELTS.some(b => b.name === v.belt); const coins = v.coins;
   // Uma coisa de cada vez: vitória → mundo completo → cartão da peça → evolução; o botão fica sempre embaixo.
   const pages: ((gain: React.ReactNode) => React.ReactNode)[] = [
     gain => <Victory key={`${v.l}-${v.prev}-${v.stars}`} hero={w.hero} avatar={kid.avatar} color={w.color} stars={v.stars} note={v.note} onSay={say} under={gain} />,

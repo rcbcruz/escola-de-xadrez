@@ -10,6 +10,7 @@ import { addCopy, fixKids } from './safe';
 export type Kid = {
   id: string; name: string; avatar: Kind; age: 'pequeno' | 'medio' | 'grande'; voice: boolean; sound?: boolean; calm?: boolean; /** Música de fundo dos eventos (ligada, se não disserem o contrário). */ music?: boolean;
   /** Conjunto de peças e tabuleiro escolhido na Coleção, conjuntos comprados na Loja e moedas (ver skins.ts). */ skin?: string; owned?: string[]; coins?: number;
+  /** Tabuleiro da Loja em uso (`boards.ts`; outro valor = o tabuleiro do conjunto de peças) e o que a criança marcou com "Quero este" (ver shop.ts). */ board?: string; wish?: string;
   /** Missões do dia: o que já fez hoje e se o baú foi aberto. */ daily?: Daily;
   /** Treinos antes dos chefões: melhores estrelas de cada um. */ prep?: Record<string, number>;
   /** Mentor escolhido e estrelas de cada passo do Caminho do Mestre (por id do passo). */ mentor?: string; path?: Record<string, number>;
@@ -28,7 +29,7 @@ export type Kid = {
   stars: Record<string, number>; seen: string[]; minutes: Record<string, number>; belts: { name: string; at: number }[]; created: number;
 };
 export type LevelStat = { plays: number; wins: number; quits: number; ms: number };
-export type Daily = { day: string; levels: number; stars: number; tickle: boolean; claimed: boolean };
+export type Daily = { day: string; levels: number; stars: number; tickle: boolean; claimed: boolean; /** Moedinhas de fase repetida que já saíram hoje (ver `phaseCoins`). */ again?: number };
 export const today = () => new Date().toLocaleDateString('sv-SE');
 export const dailyOf = (k: Kid): Daily => (k.daily?.day === today() ? k.daily : { day: today(), levels: 0, stars: 0, tickle: false, claimed: false });
 /** Soma nas missões do dia uma fase, desafio ou partida terminada (partida perdida também conta: vale jogar até o fim). */

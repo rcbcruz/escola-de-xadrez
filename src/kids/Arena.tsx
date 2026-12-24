@@ -19,7 +19,7 @@ import { Robot, RobotArt, RobotMood } from './Robot';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
 import { K, KBtn, KCard, KF, KidPiece, Lock, Star, stopSpeak, useFala } from './ui';
-import { goldToday, kidSkin, SkinCtx, skinOfBot, type SkinId } from './skins';
+import { goldToday, kidBoard, kidSkin, SkinCtx, skinOfBot, type SkinId } from './skins';
 import { useLater } from './later';
 import { type Keep, openGame, playedOf, timesHere } from './saved';
 import { PrizeTag } from './Pieces';
@@ -349,9 +349,9 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, o
         </View>
       </View>
       {/* O adversário joga com o tabuleiro e as peças dele; a criança, com as que escolheu. */}
-      <SkinCtx.Provider value={{ w: free?.skin ?? kidSkin(kid).id, b: skinOfBot(bot.id)?.id ?? 'turma', board: free?.skin ?? skinOfBot(bot.id)?.id ?? kidSkin(kid).id, gold: goldToday(kid) }}>
+      <SkinCtx.Provider value={{ w: free?.skin ?? kidSkin(kid).id, b: skinOfBot(bot.id)?.id ?? 'turma', board: (free ? null : skinOfBot(bot.id)?.id) ?? kidBoard(kid, free?.skin), gold: goldToday(kid) }}>
       <KidChess rival="b">
-        <Frame color={over === 'win' ? K.ok : bot.color}>
+        <Frame color={over === 'win' ? K.ok : bot.color} own={over !== 'win'}>
           <Board fx fen={fen} size={px} coords last={last} movable={think || over || ask ? null : 'w'} onMove={onMove} arrows={arrow ? [{ ...arrow, color: say.tone === 'bad' ? 'rgba(255,90,90,0.85)' : 'rgba(47,174,108,0.9)', kind: say.undo ? 'perigo' : 'dica' }] : []} />
         </Frame>
       </KidChess>

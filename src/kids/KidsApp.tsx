@@ -12,7 +12,8 @@ import AnalysisScreen from './app/AnalysisScreen';
 import { FreeEndScreen, FreeGameScreen, FreeScreen } from './app/FreeScreens';
 import MapScreen from './app/MapScreen';
 import ReplayScreen from './app/ReplayScreen';
-import { AlbumScreen, DailyDoneScreen, DailyScreen, EXTRA_MINUTES, HomeEndScreen, HomeGameScreen, HomeSetupScreen, PiecesScreen, RestScreen, StoreScreen } from './app/MoreScreens';
+import { AlbumScreen, DailyDoneScreen, DailyScreen, EXTRA_MINUTES, HomeEndScreen, HomeGameScreen, HomeSetupScreen, RestScreen } from './app/MoreScreens';
+import { ItemScreen, PiecesScreen, StoreScreen } from './app/ShopScreens';
 import { DuelScreen, DuelWinScreen, PathScreen, PickScreen, StepDoneScreen, StepScreen, StyleScreen } from './app/PathScreens';
 import { LevelScreen, ResultScreen, WorldScreen } from './app/TrailScreens';
 import { seasonSongs, useKidSettings, useLevelStats, useMusic, usePlayTime } from './app/session';
@@ -27,7 +28,8 @@ import { pieceStyle } from './prefs';
 import { countToday, firstGameDone, Kid, syncBelts, today, totalStars, useKids, worldDone } from './profiles';
 import { Scene } from './Scene';
 import { sfx } from './sfx';
-import { COINS, coinsOf, goldToday, kidSkin, SkinCtx } from './skins';
+import { coinsOf, goldToday, kidBoard, kidSkin, SkinCtx } from './skins';
+import { phaseCoins } from './shop';
 import Story from './Story';
 import { FRAME, K, KF, KidPiece, novaTela, speak, Star, stopSpeak } from './ui';
 
@@ -68,10 +70,12 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     const before = kid.stars[l.id] ?? 0;
     const best = Math.max(before, stars);
     let earned: string | undefined;
+    const { coins } = phaseCoins(kid, l.id, stars);
     save(k => {
       const nk: Kid = countToday({ ...k, stars: { ...k.stars, [l.id]: best } }, stars);
       nk.belts = syncBelts(nk);
-      nk.coins = coinsOf(k) + stars * COINS.star;
+      const pay = phaseCoins(k, l.id, stars); nk.daily = { ...nk.daily!, again: pay.again };
+      nk.coins = coinsOf(k) + pay.coins;
       return nk;
     });
     // `earned` é calculado de novo aqui para a tela (a gravação acima é assíncrona).
@@ -82,7 +86,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     const firstM = !kid.switched;
     const evolve = earned && kid.mentor && firstM && stageOf(kid.belts.length + 1) > stageOf(kid.belts.length) ? stageOf(kid.belts.length + 1) : undefined;
     const prev = totalStars(kid);
-    go({ k: 'result', w: w.id, l: l.id, stars, best, belt: earned, prev, now: prev - before + best, note, evolve });
+    go({ k: 'result', w: w.id, l: l.id, stars, best, belt: earned, prev, now: prev - before + best, note, evolve, coins });
     sfx('win');
   };
 
@@ -120,8 +124,9 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       case 'homeSetup': return <HomeSetupScreen />;
       case 'homeGame': return <HomeGameScreen v={v} />;
       case 'homeEnd': return <HomeEndScreen v={v} />;
-      case 'colecao': return <PiecesScreen />;
-      case 'loja': return <StoreScreen />;
+      case 'colecao': return <PiecesScreen v={v} />;
+      case 'loja': return <StoreScreen v={v} />;
+      case 'item': return <ItemScreen key={v.id} v={v} />;
       case 'album': return <AlbumScreen />;
       case 'rest': return <RestScreen why={v.why} onMore={() => setGate(true)} />;
       case 'mentorPick': return <PickScreen />;
@@ -135,7 +140,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   };
   return (
     <KidAppCtx.Provider value={app}>
-      <SkinCtx.Provider value={{ w: kidSkin(kid).id, b: 'turma', gold: goldToday(kid) }}>
+      <SkinCtx.Provider value={{ w: kidSkin(kid).id, b: 'turma', board: kidBoard(kid), gold: goldToday(kid) }}>
         <View style={{ flex: 1, backgroundColor: K.bg }}>
           <Scene tint={v.k === 'world' || v.k === 'level' || v.k === 'result' ? worldById(v.w).color : '#9fd4a6'} />
           <View style={{ height: ins.top }} />
@@ -183,7 +188,7 @@ function TopBar({ v, app, tight, onGear }: { v: KView; app: KidApp; /** Celular 
       {tight && v.k === 'level' ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: small ? 7 : 11, paddingVertical: 6 }}>
         <Star size={small ? 17 : 20} /><Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }}>{totalStars(kid)}</Text>
       </View>}
-      {map || gaining || v.k === 'colecao' || v.k === 'loja' || v.k === 'leagueWin' || v.k === 'result' ? (
+      {map || gaining || v.k === 'colecao' || v.k === 'loja' || v.k === 'item' || v.k === 'leagueWin' || v.k === 'result' ? (
         <Pressable accessibilityLabel={`${coinsOf(kid)} moedas, abrir a Loja`} onPress={() => { sfx('pop'); go({ k: 'loja' }); }}><CoinBadge big={!small} n={coinsOf(kid)} /></Pressable>
       ) : null}
       {map ? <Pressable accessibilityLabel="Ajustes" onPress={() => { sfx('pop'); onGear(); }} style={{ ...round, width: 44, height: 44, borderRadius: 22, backgroundColor: K.card }}><Gear size={28} /></Pressable> : null}
