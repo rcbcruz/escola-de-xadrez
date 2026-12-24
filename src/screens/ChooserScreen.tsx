@@ -10,6 +10,7 @@ import { Scene } from '../kids/Scene';
 import { Start, totalStars, useKids } from '../kids/profiles';
 import { K, KBtn, KCard, KF, KidPiece } from '../kids/ui';
 import { clearLink, kidFromLink } from '../kids/SaveProgress';
+import { setTest, TEST_NAME, TEST_TAPS, testOn, unlockAll } from '../kids/testKid';
 import { useStore } from '../store';
 import { F, useTheme } from '../theme';
 
@@ -19,6 +20,10 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy, onPriv
   const { kids, add, update, remove, restore } = useKids();
   // Perfil que chegou pelo link de uma cópia: pergunta antes de guardar.
   const [arrived, setArrived] = useState(kidFromLink);
+  // Modo teste (Rodrigo): link com `?teste` ou 5 toques no logo. Entra direto num perfil com tudo liberado.
+  const [test, setOn] = useState(testOn); const taps = useRef(0);
+  const tapLogo = () => { if (++taps.current >= TEST_TAPS) { taps.current = 0; setTest(true); setOn(true); } };
+  const openTest = () => { const k = kids.find(x => x.name === TEST_NAME) ?? add({ name: TEST_NAME, avatar: 'q', age: 'grande', voice: false }); update(k.id, unlockAll); onKid(k.id); };
   const [edit, setEdit] = useState(false);
   const [del, setDel] = useState<string | null>(null);
   const adult = getJSON<{ name: string } | null>('profile', null);
@@ -111,7 +116,7 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy, onPriv
       <ScrollView contentContainerStyle={{ padding: 22, paddingTop: ins.top + 30, paddingBottom: ins.bottom + 30, gap: 14, width: '100%', maxWidth: 480, alignSelf: 'center', flexGrow: 1, justifyContent: 'center' }}>
         {KIDS_ONLY ? (
           <View style={{ alignItems: 'center', gap: 10, marginBottom: 6 }}>
-            <XLogo height={60} />
+            <Pressable onPress={tapLogo}><XLogo height={60} /></Pressable>
             <Text style={{ fontFamily: KF.title, fontSize: 30, color: K.ink }}>Quem vai jogar?</Text>
           </View>
         ) : <>
@@ -126,8 +131,17 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy, onPriv
             <Text style={{ fontFamily: F.body, fontSize: 14, color: t.mute }}>Treino de xadrez: plano, táticas, revisão</Text>
           </View>
         </Pressable>
-        <View style={{ marginTop: 14, marginBottom: 2 }}><XLogo height={38} /></View>
+        <Pressable onPress={tapLogo} style={{ marginTop: 14, marginBottom: 2, alignSelf: 'flex-start' }}><XLogo height={38} /></Pressable>
         </>}
+        {test && !edit ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Entrar com tudo liberado (teste)" onPress={openTest} style={({ pressed }) => ({ ...card, backgroundColor: '#e9f9ee', borderWidth: 3, borderColor: K.ink, opacity: pressed ? 0.85 : 1 })}>
+            <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: '#ffffff', borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind="q" size={46} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>Entrar com tudo liberado</Text>
+              <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.ink }}>Perfil de teste: fases, mestres, skins e moedas</Text>
+            </View>
+          </Pressable>
+        ) : null}
         {arrived ? (
           <KCard style={{ gap: 12, backgroundColor: '#fff7d6' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -141,7 +155,7 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy, onPriv
             <KBtn small kind="white" title="Agora não" onPress={() => { clearLink(); setArrived(null); }} />
           </KCard>
         ) : null}
-        {kids.map(k => {
+        {kids.filter(k => edit || !test || k.name !== TEST_NAME).map(k => {
           const a = AVATARS.find(x => x.kind === k.avatar)!;
           if (edit) return (
             <View key={k.id} style={{ ...card, backgroundColor: K.bg }}>

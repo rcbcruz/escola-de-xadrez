@@ -189,6 +189,12 @@ await part('para os pais: ajustes, tempo e privacidade', { data: kids(kid({ name
   await a.tap('Privacidade e segurança', 700); await a.shot('56-privacidade'); await a.tap(a.page.getByLabel('Não contar'), 300); if ((await a.page.evaluate(() => localStorage.getItem('naoContar'))) !== '1') throw new Error('contagem não desligou');
 });
 
+await part('modo teste: 5 toques no logo e entrar com tudo liberado', {}, async a => {
+  if (await a.page.getByText('Entrar com tudo liberado').count()) throw new Error('modo teste à vista sem pedir');
+  const b = await a.page.getByLabel('Xequinho', { exact: true }).first().boundingBox(); for (let i = 0; i < 5; i++) { await a.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await a.page.waitForTimeout(80); }
+  await a.sees('Entrar com tudo liberado'); await a.shot('57-teste'); await a.tap('Entrar com tudo liberado', 1500); await a.sees('Modo livre'); await a.sees('9999');
+  await a.page.reload(); await a.sees('Entrar com tudo liberado'); await a.tap('Área dos pais', 800); await a.tap('Esconder o modo teste', 400); await a.tap('Voltar', 800); if (await a.page.getByText('Entrar com tudo liberado').count()) throw new Error('modo teste não escondeu'); await a.sees('Teste');
+});
 await part('sem internet: abre do aparelho', { data: kids(FULL), sw: 'allow' }, async a => {
   await a.page.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 30000 });
   await a.ctx.setOffline(true); await a.page.reload(); await a.page.locator('#splash').waitFor({ state: 'detached', timeout: 15000 });

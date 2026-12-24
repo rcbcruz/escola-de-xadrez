@@ -1,5 +1,6 @@
 // Modo teste (só para o Rodrigo testar o Xequinho): um perfil com tudo liberado.
-// Fica escondido na Área dos pais: abre com o link `?teste` ou tocando 5 vezes no texto do topo.
+// Fica escondido: liga com o link `?teste` ou com 5 toques no logo da primeira tela (ou no texto do topo da Área dos pais).
+// Ligado, continua no aparelho até tocar em "Esconder o modo teste".
 import { ALL_LEVELS } from './data';
 import { BOTS, PREP, SEASON_BOTS } from './arena';
 import { MENTORS } from './mentors';
@@ -25,5 +26,15 @@ export function unlockAll(k: Kid): Kid {
   return { ...out, belts: syncBelts(out) };
 }
 
-/** O modo teste aparece com `?teste` no link. */
-export const testLink = () => typeof window !== 'undefined' && /[?&]teste\b/.test(window.location?.search ?? '');
+const TEST_KEY = 'modoTeste';
+/** Toques para ligar o modo teste. */
+export const TEST_TAPS = 5;
+/** Nome do perfil de teste. */
+export const TEST_NAME = 'Teste';
+export function setTest(on: boolean) { try { if (on) window.localStorage.setItem(TEST_KEY, '1'); else window.localStorage.removeItem(TEST_KEY); } catch {} }
+/** Modo teste ligado neste aparelho? O link `?teste` liga e ele continua ligado depois. */
+export function testOn(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (/[?&]teste\b/.test(window.location?.search ?? '')) { setTest(true); return true; }
+  try { return window.localStorage.getItem(TEST_KEY) === '1'; } catch { return false; }
+}

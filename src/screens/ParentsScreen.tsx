@@ -1,11 +1,11 @@
 // Área dos pais: um cartão por criança (`KidCard`), a cópia do progresso, leituras para os pais e como o jogo ensina.
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { XLogo } from '../kids/Logo';
 import { PAUSE_AFTER } from '../kids/app/session';
 import { useKids } from '../kids/profiles';
 import SaveProgress from '../kids/SaveProgress';
-import { testLink, unlockAll } from '../kids/testKid';
+import { setTest, TEST_NAME, TEST_TAPS, testOn, unlockAll } from '../kids/testKid';
 import { KIDS_ONLY } from '../kidsOnly';
 import { useNav } from '../nav';
 import { useTheme } from '../theme';
@@ -24,7 +24,8 @@ export default function ParentsScreen() {
   const { kids, add, update, remove } = useKids();
   const [page, setPage] = useState<'why' | 'privacy' | 'studio' | null>(null);
   // Modo teste escondido: link com ?teste ou 5 toques no texto do topo.
-  const [taps, setTaps] = useState(0); const test = testLink() || taps >= 5;
+  const taps = useRef(0); const [test, setOn] = useState(testOn);
+  const show = (on: boolean) => { taps.current = 0; setTest(on); setOn(on); };
   if (page === 'why') return <WhyChessScreen onBack={() => setPage(null)} backText="Área dos pais" />;
   if (page === 'privacy') return <PrivacyScreen onBack={() => setPage(null)} backText="Área dos pais" />;
   if (page === 'studio') return <VoiceStudio onBack={() => setPage(null)} />;
@@ -32,12 +33,13 @@ export default function ParentsScreen() {
     <Screen>
       {KIDS_ONLY ? <View style={{ alignItems: 'flex-start', marginBottom: -4 }}><XLogo height={34} /></View> : null}
       <Header title="Área dos pais" onBack={nav.pop} backText={KIDS_ONLY ? 'Voltar' : undefined} />
-      <Pressable onPress={() => setTaps(n => n + 1)}><T muted>O progresso de cada criança no Xequinho. Os perfis guardam só o primeiro nome e ficam neste aparelho.</T></Pressable>
+      <Pressable onPress={() => { if (++taps.current >= TEST_TAPS) show(true); }}><T muted>O progresso de cada criança no Xequinho. Os perfis guardam só o primeiro nome e ficam neste aparelho.</T></Pressable>
       {test ? (
         <Card style={{ gap: 8, borderWidth: 2, borderColor: t.accent }}>
           <T v="strong">Modo teste</T>
           <T muted>Perfil com tudo liberado: todas as fases com 3 estrelas, a Liga vencida, todos os mestres e todas as peças, e 9999 moedas. Só para testar.</T>
-          <Btn title="Criar perfil de teste (tudo liberado)" onPress={() => { const k = add({ name: 'Teste', avatar: 'q', age: 'grande', voice: false }); update(k.id, unlockAll); }} />
+          <Btn title="Criar perfil de teste (tudo liberado)" onPress={() => { const k = add({ name: TEST_NAME, avatar: 'q', age: 'grande', voice: false }); update(k.id, unlockAll); }} />
+          <Btn small kind="ghost" title="Esconder o modo teste" onPress={() => show(false)} />
         </Card>
       ) : null}
       {!kids.length ? <Card><T>Nenhuma criança ainda neste aparelho. Na tela "Quem vai jogar?", toque em {KIDS_ONLY ? 'Começar a aventura' : 'Modo Kids'} para criar um perfil.</T></Card> : null}
