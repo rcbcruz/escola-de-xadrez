@@ -7,7 +7,10 @@ import { migrateMentor } from '../mentors';
 import { setCalm } from '../motion';
 import { pieceStyle, setPrefs } from '../prefs';
 import { dailyOf, Kid, LevelStat, minutesLeft, syncBelts, today } from '../profiles';
+import { setMusic } from '../music';
+import { activeSeason } from '../season';
 import { setSfx } from '../sfx';
+import { SONGS } from '../songs';
 import { stopSpeak } from '../ui';
 import { KView, PLAYING } from './views';
 
@@ -31,6 +34,20 @@ export function useKidSettings(kid: Kid | null, save: Save) {
     tickled.current = today();
     save(k => { const d = dailyOf(k); return d.tickle ? k : { ...k, daily: { ...d, tickle: true } }; });
   }), [kid?.id]);
+}
+/** Músicas do evento de agora, se ele tiver. */
+export const seasonSongs = () => { const s = activeSeason(); return (s && SONGS[s.id]) ?? null; };
+/** Música do evento: no mapa e nos menus. Nas fases e partidas fica em silêncio para pensar (menos contra o chefão da festa),
+ *  e para com o app fora da tela. */
+export function useMusic(kid: Kid | null, v: KView) {
+  const season = activeSeason()?.id; const boss = v.k === 'leagueGame' && v.bot === season;
+  const on = !!kid && kid.music !== false && kid.sound !== false && v.k !== 'rest' && (boss || !PLAYING.includes(v.k));
+  useEffect(() => {
+    const play = () => setMusic(on && (typeof document === 'undefined' || document.visibilityState !== 'hidden') ? seasonSongs() : null);
+    play(); if (typeof document === 'undefined') return;
+    document.addEventListener('visibilitychange', play); return () => document.removeEventListener('visibilitychange', play);
+  }, [on, season]);
+  useEffect(() => () => setMusic(null), []);
 }
 /** Perfis antigos: registro dos mundos feitos, mentores bichinhos (viram estilos de jogadores) e nomes antigos dos chefões. */
 function upgrade(old: Kid): Kid {

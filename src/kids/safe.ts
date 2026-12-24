@@ -13,7 +13,7 @@ const stars = (x: unknown) => pick(x, (v): v is number => isNum(v) && v >= 0 && 
 
 /** O tipo de cada campo opcional; campo com o tipo errado é ignorado (a tela usa o padrão). */
 const OPTIONAL: Record<string, (v: unknown) => boolean> = {
-  sound: v => typeof v === 'boolean', calm: v => typeof v === 'boolean', colorblind: v => typeof v === 'boolean', classic: v => typeof v === 'boolean', switched: v => typeof v === 'boolean',
+  sound: v => typeof v === 'boolean', music: v => typeof v === 'boolean', calm: v => typeof v === 'boolean', colorblind: v => typeof v === 'boolean', classic: v => typeof v === 'boolean', switched: v => typeof v === 'boolean',
   skin: v => typeof v === 'string', mentor: v => typeof v === 'string', pieces: v => v === 'claras' || v === 'personagens' || v === 'classicas', start: v => v === 'zero' || v === 'pecas' || v === 'joga',
   coins: isNum, limit: isNum, reviews: isNum, extra: isObj, free: isObj, daily: isObj, train: isObj, home: isObj, stats: isObj, arena: isObj,
 };

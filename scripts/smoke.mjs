@@ -195,6 +195,18 @@ await part('modo teste: 5 toques no logo e entrar com tudo liberado', {}, async 
   await a.sees('Entrar com tudo liberado'); await a.shot('57-teste'); await a.tap('Entrar com tudo liberado', 1500); await a.sees('Modo livre'); await a.sees('9999');
   await a.page.reload(); await a.sees('Entrar com tudo liberado'); await a.tap('Área dos pais', 800); await a.tap('Esconder o modo teste', 400); await a.tap('Voltar', 800); if (await a.page.getByText('Entrar com tudo liberado').count()) throw new Error('modo teste não escondeu'); await a.sees('Teste');
 });
+await part('música de Natal: toca no mapa, para na partida e desliga', { data: kids({ ...FULL, sound: true }) }, async a => {
+  // Dia de Natal, qualquer que seja a data do teste. Conta as notas criadas pelo aparelho de som.
+  await a.page.clock.setFixedTime(new Date('2026-12-24T15:00:00-03:00'));
+  await a.page.addInitScript(() => { window.__notas = 0; const f = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { window.__notas++; return f.call(this); }; });
+  await a.page.reload(); await a.tap('Ana', 1500);
+  const count = async ms => { const n = await a.page.evaluate(() => window.__notas); await a.page.waitForTimeout(ms); return (await a.page.evaluate(() => window.__notas)) - n; };
+  if ((await count(2500)) < 10) throw new Error('a música não tocou no mapa');
+  await a.tap('Liga', 700); if ((await count(2500)) < 10) throw new Error('a música parou na Liga');
+  await a.tap(a.page.getByText('Bip', { exact: true }).first(), 1500); if ((await count(2000)) > 0) throw new Error('a música continuou na partida');
+  await a.tap(a.label('Voltar'), 700); await a.tap(a.label('Voltar'), 900); await a.tap(a.label('Ajustes'), 600); await a.sees('Música da festa'); await a.shot('58-musica'); await a.tap('Música da festa', 1500); if ((await count(2000)) > 0) throw new Error('a música não desligou');
+  if ((await a.page.evaluate(() => JSON.parse(localStorage.getItem('kids'))[0].music)) !== false) throw new Error('a escolha não foi guardada');
+});
 await part('sem internet: abre do aparelho', { data: kids(FULL), sw: 'allow' }, async a => {
   await a.page.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 30000 });
   await a.ctx.setOffline(true); await a.page.reload(); await a.page.locator('#splash').waitFor({ state: 'detached', timeout: 15000 });

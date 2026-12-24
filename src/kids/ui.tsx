@@ -6,7 +6,7 @@ import { Animated, Easing, PanResponder, Platform, Pressable, Text, View } from 
 import Svg, { Circle, Ellipse, Path, Rect, SvgXml } from 'react-native-svg';
 import { PIECES } from '../data/pieces';
 import { toneColors, usePrefs } from './prefs';
-import { playRecorded, stopRecorded } from './voice';
+import { playRecorded, recordedPlaying, stopRecorded } from './voice';
 import { Character, Mood } from './Character';
 import { Faisca } from './Faisca';
 import { useCalm } from './motion';
@@ -399,6 +399,8 @@ export function speak(text: string) {
   if (!playRecorded(text)) tts(text);
 }
 export const canSpeak = () => Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window;
+/** Alguém está falando agora? (a música abaixa) */
+export const talking = () => recordedPlaying() || (canSpeak() && window.speechSynthesis.speaking);
 /** Para a voz (ao pular uma conversa ou sair da tela). */
 export function stopSpeak() { stopRecorded(); try { if (canSpeak()) window.speechSynthesis.cancel(); } catch {} }
 

@@ -9,6 +9,7 @@ import { BOARD_SHAPES, boardPaint, lum } from '../src/kids/boardPieces';
 import { addCopy, fixKid, fixKids, mergeKid, packKid, unpackKid } from '../src/kids/safe';
 import { stageOf } from '../src/kids/stage';
 import { botById, botMove } from '../src/kids/arena';
+import { bars, notesOf, SONGS } from '../src/kids/songs';
 import { MAX_RETRY, Played, replayOf } from '../src/kids/replay';
 import { gradeMove, summary } from '../src/kids/analysis';
 import { chooseLine, ENGINE, FOES, freeBot, jsMove, lastPick, RATINGS } from '../src/kids/free';
@@ -154,6 +155,14 @@ const fenOf = (moves: string) => { const c = new Chess(); for (const m of moves.
   const s = summary([same, slip, win]); if (s.counts.otima !== 2 || s.counts.escorregao !== 1 || s.score < 50 || s.score > 90 || summary([]).score !== 0) fail(`resumo da análise: ${s.score}`);
   if ([same, slip, mate, danger, win].some(x => /lance|comer|undefined/.test(x.text))) fail('texto da análise');
   console.log('ok análise da partida');
+}
+// Músicas dos eventos: compassos certos, um acorde por compasso, notas numa altura boa para sininho e volume que cabe.
+for (const [id, list] of Object.entries(SONGS)) for (const s of list!) {
+  const b = bars(s); const cs = s.chords.split(' '); if (cs.length !== b.length) fail(`${id}/${s.name}: ${cs.length} acordes em ${b.length} compassos`);
+  b.forEach((x, i) => { const n = x.reduce((a, y) => a + y[1], 0); if (n !== s.bar) fail(`${id}/${s.name}: compasso ${i + 1} com ${n} batidas`); });
+  if (b.flat().some(([m]) => m !== null && (m < 60 || m > 86))) fail(`${s.name}: nota fora da altura`);
+  const { notes, length } = notesOf(s); if (length < 20 || length > 60 || notes.some((n, i) => n.t < 0 || n.t >= length || (i && n.t < notes[i - 1].t))) fail(`${s.name}: notas fora de ordem`);
+  console.log(`ok música ${s.name} (${Math.round(length)} s)`);
 }
 // Mira com folga: perto da casa certa vale; longe, ou no meio de duas, não.
 {

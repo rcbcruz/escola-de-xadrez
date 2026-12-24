@@ -13,7 +13,7 @@ import ReplayScreen from './app/ReplayScreen';
 import { AlbumScreen, DailyDoneScreen, DailyScreen, EXTRA_MINUTES, HomeEndScreen, HomeGameScreen, HomeSetupScreen, PiecesScreen, RestScreen, StoreScreen } from './app/MoreScreens';
 import { DuelScreen, DuelWinScreen, PathScreen, PickScreen, StepDoneScreen, StepScreen, StyleScreen } from './app/PathScreens';
 import { LevelScreen, ResultScreen, WorldScreen } from './app/TrailScreens';
-import { useKidSettings, useLevelStats, usePlayTime } from './app/session';
+import { seasonSongs, useKidSettings, useLevelStats, useMusic, usePlayTime } from './app/session';
 import { backOf, KView, openWorld, titleOf, viewKey, worldById } from './app/views';
 import { Gear, SettingsSheet } from './Chrome';
 import Coronation from './Coronation';
@@ -40,6 +40,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   const save = (fn: (k: Kid) => Kid) => update(kidId, fn);
   useKidSettings(kid, save);
   usePlayTime(kid, v, save, why => go({ k: 'rest', why }));
+  useMusic(kid, v);
   const levelDone = useLevelStats(v, save);
   if (!kid) return null;
 
@@ -131,6 +132,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
           {gear ? <SettingsSheet onClose={() => setGear(false)} onStory={() => { setGear(false); go({ k: 'story' }); }} onExit={onExit} opts={[
             { id: 'voice', label: 'Voz', sub: 'Os personagens falam as frases em voz alta.', on: !!kid.voice, set: x => save(k => ({ ...k, voice: x })) },
             { id: 'sound', label: 'Sons', sub: 'Musiquinhas e barulhos das jogadas.', on: kid.sound !== false, set: x => save(k => ({ ...k, sound: x })) },
+            ...(seasonSongs() ? [{ id: 'music', label: 'Música da festa', sub: 'Toca no mapa e nos menus. Fica quieta nas partidas.', on: kid.music !== false, set: (x: boolean) => save(k => ({ ...k, music: x })) }] : []),
             { id: 'colorblind', label: 'Modo daltônico', sub: 'Azul e laranja no lugar de verde e vermelho, com ✕ nas casas perigosas.', on: !!kid.colorblind, set: x => save(k => ({ ...k, colorblind: x })) },
             { id: 'calm', label: 'Sem animações', sub: 'As peças ficam paradas: mais leve e mais calmo.', on: !!kid.calm, set: x => save(k => ({ ...k, calm: x })) },
           ]} pieces={pieceStyle(kid)} onPieces={x => save(k => ({ ...k, pieces: x }))} /> : null}

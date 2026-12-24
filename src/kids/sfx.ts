@@ -10,9 +10,12 @@ function ac(): AudioContext | null {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
   const C = (window as any).AudioContext || (window as any).webkitAudioContext; if (!C) return null;
   if (!ctx) ctx = new C();
-  if (ctx!.state === 'suspended') ctx!.resume().catch(() => {});
+  // No iPhone também existe 'interrupted' (ligação, tela bloqueada): só 'running' toca.
+  if (ctx!.state !== 'running') ctx!.resume().catch(() => {});
   return ctx;
 }
+/** O aparelho de som do app (um só: o iPhone limita), para a música de fundo. */
+export const audio = ac;
 function tone(f: number, dur: number, at = 0, type: OscillatorType = 'sine', vol = 0.12, slide?: number) {
   const c = ac(); if (!c) return;
   const t0 = c.currentTime + at; const o = c.createOscillator(); const g = c.createGain();
