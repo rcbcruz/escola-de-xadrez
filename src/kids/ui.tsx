@@ -1,5 +1,5 @@
 // Peças com carinha, tabuleiro pequeno animado, voz e cores do setor Kids.
-import React, { memo, useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StarPop, useShake } from '../components/Fx';
 import { Animated, Easing, PanResponder, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Rect, SvgXml } from 'react-native-svg';
@@ -10,9 +10,11 @@ import { Character, Mood } from './Character';
 import { Faisca } from './Faisca';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
-import { Kind, xy } from './engine';
+import { Kind, VALUE, xy } from './engine';
 import { skinById, SkinId, useBoardSkin, useSkinSet } from './skins';
-import { CaptureFx, captureSkin, MoveFx, Trail } from './SkinMoves';
+import { MoveFx, Trail } from './SkinMoves';
+import { CaptureFx, captureSkin, PromoteFx, stageOf } from './Captures';
+import { AttackFx, hitMs } from './Attacks';
 import { AURA, BoardParticles, Motif } from './BoardFx';
 
 export const K = {
@@ -71,7 +73,8 @@ type Trap = { kind: 'hole' | 'portal' | 'ice'; at: string; to: string } | null |
 /** Camada que ocupa a casa inteira, com o desenho no meio. */
 const CENTER = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center' as const, justifyContent: 'center' as const };
 
-export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [], sel, onTap, onDrop, flash, last, trap, heroMood, hint, gaze, say, moods, demo }: {
+export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [], sel, onTap, onDrop, flash, last, trap, heroMood, hint, gaze, say, moods, demo, points }: {
+  /** Mostra quanto vale a peça capturada ("+3"): só nos jogos que contam pontos. */ points?: boolean;
   n: number; px: number; cells: Record<string, Cell>; hero?: { kind: Kind; at: string; color?: 'w' | 'b' } | null;
   dots?: string[]; danger?: string[]; /** Bolinhas vermelhas: lá a peça pode ser capturada (mini-partidas). */ risky?: string[]; sel?: string | null; onTap: (s: string) => void; flash?: 'ok' | 'bad' | null;
   /** Peça arrastada de `from` até `to`. Sem isso, soltar numa casa vale como tocar nela (o herói já está escolhido). */
@@ -89,21 +92,49 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
 }) {
   const prefs = usePrefs(); const tc = toneColors(prefs);
   const s = px / n;
-  const bd = useBoardSkin(); const skinSet = useSkinSet();
-  // Efeitos: peça capturada fica tonta e some com estrelinhas; estrela pega sobe e some.
-  const prev = useRef<{ cells: Record<string, Cell>; hero?: string }>({ cells, hero: hero?.at });
-  const [fx, setFx] = useState<{ id: number; sq: string; cell: Cell; star?: boolean }[]>([]);
+  const bd = useBoardSkin(); const skinSet = useSkinSet(); const calm = useCalm();
+  // Efeitos: a peça capturada espera a pancada de quem ataca e depois voa para fazer a cena dela; estrela pega sobe e some.
+  type Fx = { id: number; sq: string; cell: Cell; star?: boolean; hit: number; on: boolean; ox: number; oy: number };
+  const prev = useRef<{ cells: Record<string, Cell>; hero?: string; n: number }>({ cells, hero: hero?.at, n: last?.n ?? 0 });
+  const [fx, setFx] = useState<Fx[]>([]);
   const fxId = useRef(0); const [hits, setHits] = useState(0);
-  useEffect(() => {
-    const old = prev.current.cells; const add: { id: number; sq: string; cell: Cell; star?: boolean }[] = [];
-    for (const k of Object.keys(old)) {
-      const o = old[k], nw = cells[k];
-      if (o.star && !nw?.star) add.push({ id: ++fxId.current, sq: k, cell: o, star: true });
-      else if (o.kind && (hero?.at === k || (nw?.kind && nw.color !== o.color))) add.push({ id: ++fxId.current, sq: k, cell: o });
+  /** Casa onde a criança acabou de soltar uma peça com o dedo (o ataque começa já em cima da casa). */
+  const dropAt = useRef<{ to: string; t: number } | null>(null);
+  const dropped = (sq: string) => dropAt.current?.to === sq && Date.now() - dropAt.current.t < 500;
+  const far = (a: string, b: string) => { const [x1, y1] = xy(a), [x2, y2] = xy(b); return Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2)); };
+  /** O herói atacando: enquanto dura, ele é desenhado pelo golpe. */
+  const [strike, setStrike] = useState<{ id: number; from: string; to: string; kind: Kind; hit: number; drop: boolean } | null>(null);
+  const [promo, setPromo] = useState<{ id: number; sq: string; wait: number } | null>(null); const kindWas = useRef(hero?.kind);
+  // A última jogada de uma peça das casas foi captura? (visto uma vez, na hora em que ela chega)
+  const lastHit = useRef<{ n: number; hit: number; drop: boolean; took: boolean; /** Jogada desfeita: a peça aparece parada. */ back?: boolean }>({ n: last?.n ?? 0, hit: 0, drop: false, took: false });
+  if (!last) lastHit.current = { n: 0, hit: 0, drop: false, took: false };
+  else if (last.n < lastHit.current.n) lastHit.current = { n: last.n, hit: 0, drop: false, took: false, back: true };
+  if (last && last.n > lastHit.current.n) {
+    const o = prev.current.cells[last.to], nw = cells[last.to]; const took = !!o?.kind && !!nw?.kind && o.color !== nw.color; const drop = !!dropped(last.to);
+    lastHit.current = { n: last.n, took, drop, hit: took ? hitMs(nw!.kind!, far(last.from, last.to), drop) : 0 };
+  }
+  const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  useLayoutEffect(() => {
+    const old = prev.current; const add: Fx[] = []; const moved = !!last && last.n > old.n;
+    for (const k of Object.keys(old.cells)) {
+      const o = old.cells[k]; const byHero = !!hero && hero.at === k && old.hero !== k;
+      if (o.star && !cells[k]?.star) { add.push({ id: ++fxId.current, sq: k, cell: o, star: true, hit: 0, on: true, ox: 0, oy: 0 }); continue; }
+      if (!o.kind || !(byHero || (moved && last!.to === k && lastHit.current.took))) continue;
+      const from = byHero ? old.hero! : last!.from; const drop = byHero ? !!dropped(k) : lastHit.current.drop;
+      const hit = byHero ? hitMs(kindWas.current ?? hero!.kind, far(from, k), drop) : lastHit.current.hit;
+      const [x, y] = xy(k); const [ox, oy] = stageOf(x, n - 1 - y, n, Math.sign(x - xy(from)[0]));
+      add.push({ id: ++fxId.current, sq: k, cell: o, hit, on: hit <= 0, ox, oy });
+      if (byHero && !calm) { const id = fxId.current; setStrike({ id, from, to: k, kind: kindWas.current ?? hero!.kind, hit, drop }); setTimeout(() => here.current && setStrike(q => (q?.id === id ? null : q)), hit + 430); }
     }
-    prev.current = { cells, hero: hero?.at };
-    if (add.some(a => !a.star)) setHits(h => h + 1);
-    if (add.length) { setFx(f => [...f, ...add]); const ids = add.map(a => a.id); setTimeout(() => setFx(f => f.filter(x => !ids.includes(x.id))), 1300); }
+    if (hero && kindWas.current !== undefined && kindWas.current !== hero.kind && old.hero !== hero.at) setPromo({ id: ++fxId.current, sq: hero.at, wait: add.some(q => q.sq === hero.at && !q.star) ? add.find(q => q.sq === hero.at)!.hit + 1100 : 380 });
+    kindWas.current = hero?.kind;
+    prev.current = { cells, hero: hero?.at, n: last?.n ?? 0 };
+    if (!add.length) return;
+    setFx(f => [...f, ...add]);
+    add.forEach(q => {
+      if (!q.star) setTimeout(() => { if (!here.current) return; setHits(h => h + 1); setFx(f => f.map(z => (z.id === q.id ? { ...z, on: true } : z))); }, q.hit);
+      setTimeout(() => here.current && setFx(f => f.filter(z => z.id !== q.id)), q.star ? 1000 : q.hit + 1750);
+    });
   });
   const pos = (a: string) => { const [x, y] = xy(a); return { left: x * s, top: (n - 1 - y) * s }; };
   // Faísca: voa do canto até a casa da dica e fica pulsando ali.
@@ -128,7 +159,6 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
   }, [say?.n]);
   const gz: [number, number] | null = hero && gaze ? (() => { const [hx, hy] = xy(hero.at), [gx, gy] = xy(gaze); return [Math.max(-1, Math.min(1, gx - hx)), Math.max(-1, Math.min(1, hy - gy))]; })() : null;
   // Entrada: as casas aparecem em onda, da diagonal de cima para baixo.
-  const calm = useCalm();
   const enter = useRef(new Animated.Value(0)).current;
   useEffect(() => { if (calm) { enter.setValue(1); return; } enter.setValue(0); Animated.timing(enter, { toValue: 1, duration: 650 + n * 40, easing: Easing.out(Easing.quad), useNativeDriver: ND }).start(); }, [n]);
   // Giro contínuo dos portais e brilho das estrelas.
@@ -145,6 +175,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
     if (!hero) return;
     const p = pos(hero.at);
     if (heroWas.current === undefined || heroWas.current === hero.at) anim.setValue({ x: p.left, y: p.top });
+    else if (strike?.to === hero.at) anim.setValue({ x: p.left, y: p.top }); // capturando: o golpe (`AttackFx`) desenha o caminho
     else if (trap && trap.to === hero.at && trap.kind !== 'ice') {
       // Portal e buraco: some (girando ou caindo) e reaparece no outro lugar.
       Animated.timing(warp, { toValue: 0, duration: trap.kind === 'hole' ? 420 : 260, easing: Easing.in(Easing.quad), useNativeDriver: ND }).start(() => {
@@ -197,7 +228,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
       if (!st.from) return;
       if (!st.on) { L.onTap(st.from); return; }
       const to = at(st.x0 + gs.dx, st.y0 + gs.dy);
-      setDrag(null);
+      setDrag(null); if (to) dropAt.current = { to, t: Date.now() };
       if (to && to !== st.from) { if (L.onDrop) L.onDrop(st.from, to); else L.onTap(to); }
       // Se a jogada não valeu, o herói volta para a casa dele.
       setTimeout(() => { const h = live.current.hero; if (h) { const p = live.current.pos(h.at); Animated.spring(anim, { toValue: { x: p.left, y: p.top }, speed: 16, bounciness: 6, useNativeDriver: false }).start(); } }, 30);
@@ -224,8 +255,8 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
           {c?.portal ? <View pointerEvents="none" style={CENTER}><Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}><Portal size={s * 0.86} /></Animated.View></View> : null}
           {c?.rock ? <View pointerEvents="none" style={CENTER}><Rock size={s * 0.8} /></View> : null}
           {c?.star ? <View pointerEvents="none" style={CENTER}><Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-8deg', '8deg', '-8deg'] }) }] }}><Star size={s * 0.62} /></Animated.View></View> : null}
-          {c?.kind ? (last && last.to === a
-            ? <MoveFx key={`${last.from}${last.to}${last.n}`} skin={skinById(skinSet[c.color ?? 'b'])} size={s} dx={(xy(last.from)[0] - x) * s} dy={(y - xy(last.from)[1]) * s} ms={260}><PieceOn kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} /></MoveFx>
+          {/* A peça da última jogada fica numa camada por cima (senão passava por baixo das casas ao subir). */}
+          {c?.kind ? (last && last.to === a ? null
             : <View style={{ opacity: drag?.from === a ? 0.25 : c.shield ? 0.95 : 1 }}><PieceOn kind={c.kind} color={c.color ?? 'b'} size={s * 0.92} mood={moods?.[c.color ?? 'b'] ?? (capturable ? 'perigo' : 'feliz')} /></View>) : null}
           {dots.includes(a) ? (c?.kind || c?.star
             ? <View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, right: 3, bottom: 3, borderRadius: s, borderWidth: 4, borderColor: risky.includes(a) ? tc.bad : K.yellow }} />
@@ -234,7 +265,8 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
       </Animated.View>,
     );
   }
-  const shake = useShake(hits, !calm);
+  const landed = fx.filter(f => !f.star && f.on); const strong = landed.length ? ({ p: 3.5, n: 5, b: 5, r: 7, q: 9, k: 5 } as Record<Kind, number>)[landed[landed.length - 1].cell.kind!] : 4;
+  const shake = useShake(hits, !calm, strong);
   const mood: Mood = flash === 'bad' ? 'ops' : flash === 'ok' ? 'vitoria' : heroMood ?? 'feliz';
   return (
     <Animated.View style={{ width: px + 14, height: px + 14, padding: 7, borderRadius: 24, backgroundColor: flash === 'ok' ? tc.ok : flash === 'bad' ? tc.bad : bd.board.frame, alignSelf: 'center', transform: shake }}>
@@ -245,13 +277,30 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
         {ripple ? (() => { const p = pos(ripple.sq); return (
           <Animated.View key={ripple.id} pointerEvents="none" style={{ position: 'absolute', left: p.left, top: p.top, width: s, height: s, borderRadius: s, borderWidth: 4, borderColor: '#ffffff', opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.5] }) }] }} />
         ); })() : null}
+        {last && cells[last.to]?.kind ? (() => {
+          const c = cells[last.to]; const p = pos(last.to), q = pos(last.from); const L = lastHit.current; const color = c.color ?? 'b'; const sk = skinById(skinSet[color]);
+          const near = c.color !== 'w' && dots.includes(last.to);
+          const piece = <PieceOn kind={c.kind!} color={color} size={s * 0.92} mood={moods?.[color] ?? (near ? 'perigo' : L.took && L.n === last.n ? 'animado' : 'feliz')} />;
+          return (
+            <View key={`${last.from}${last.to}${last.n}`} pointerEvents="none" style={{ position: 'absolute', left: p.left, top: p.top, width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 4, opacity: drag?.from === last.to ? 0.25 : 1 }}>
+              {L.took && L.n === last.n ? <AttackFx kind={c.kind!} skin={sk} size={s} dx={q.left - p.left} dy={q.top - p.top} hit={L.hit} drop={L.drop}>{piece}</AttackFx>
+                : L.back ? piece : <MoveFx skin={sk} size={s} dx={q.left - p.left} dy={q.top - p.top} ms={260}>{piece}</MoveFx>}
+            </View>
+          );
+        })() : null}
+        {strike && hero ? (() => { const p = pos(strike.to), q = pos(strike.from); return (
+          <View key={'golpe' + strike.id} pointerEvents="none" style={{ position: 'absolute', left: p.left, top: p.top, width: s, height: s, zIndex: 5 }}>
+            <AttackFx kind={strike.kind} skin={skinById(skinSet[hero.color ?? 'w'])} size={s} dx={q.left - p.left} dy={q.top - p.top} hit={strike.hit} drop={strike.drop}><PieceOn kind={hero.kind} color={hero.color ?? 'w'} size={s * 0.95} mood={fx.some(f => f.id === strike.id && f.on) ? 'vitoria' : 'animado'} /></AttackFx>
+          </View>
+        ); })() : null}
+        {promo ? (() => { const p = pos(promo.sq); return <View key={'promo' + promo.id} pointerEvents="none" style={{ position: 'absolute', left: p.left, top: p.top, width: s, height: s, zIndex: 7 }}><PromoteFx size={s} skin={skinById(skinSet.w)} delay={promo.wait} room={[xy(promo.sq)[0] + 0.5, n - xy(promo.sq)[0] - 0.5]} /></View>; })() : null}
         {fx.map(f => { const [fx_, fy] = xy(f.sq); return (
-          <View key={f.id} pointerEvents="none" style={{ position: 'absolute', left: fx_ * s, top: (n - 1 - fy) * s, width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 3 }}>
-            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <CaptureFx skin={captureSkin(skinSet, f.cell.color ?? 'b', skinById)} size={s}><PieceOn kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></CaptureFx>}
+          <View key={f.id} pointerEvents="none" style={{ position: 'absolute', left: fx_ * s, top: (n - 1 - fy) * s, width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: f.star || !f.on ? 3 : 6 }}>
+            {f.star ? <StarPop size={s}><Star size={s * 0.62} /></StarPop> : <CaptureFx skin={captureSkin(skinSet, f.cell.color ?? 'b', skinById)} size={s} info={{ kind: f.cell.kind!, hit: f.hit, ox: f.ox, oy: f.oy, room: [fx_ + 0.5, n - fx_ - 0.5], points: points ? VALUE[f.cell.kind!] : undefined }} before={<PieceOn kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="perigo" still />}><PieceOn kind={f.cell.kind!} color={f.cell.color ?? 'b'} size={s * 0.92} mood="tonto" still /></CaptureFx>}
           </View>
         ); })}
         {hero ? (
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 4, transform: [...anim.getTranslateTransform(), { scale: hop.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1.22, 1] }) }] }}>
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', width: s, height: s, alignItems: 'center', justifyContent: 'center', zIndex: 4, opacity: strike ? 0 : 1, transform: [...anim.getTranslateTransform(), { scale: hop.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1.22, 1] }) }] }}>
             <Animated.View style={{ opacity: warp, transform: [{ scale: warp }, { rotate: warp.interpolate({ inputRange: [0, 1], outputRange: [trap?.kind === 'hole' ? '540deg' : '-200deg', '0deg'] }) }] }}>
               <View style={{ transform: [{ scale: drag && drag.from === hero.at ? 1.25 : 1 }] }}><PieceOn kind={hero.kind} color={hero.color ?? 'w'} size={s * 0.95} mood={drag && drag.from === hero.at ? 'animado' : mood} gaze={gz} /></View>
             </Animated.View>

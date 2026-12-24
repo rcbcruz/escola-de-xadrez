@@ -7,7 +7,9 @@ import { evaluate, within } from '../chess/engine';
 import { DARK, ThemeCtx } from '../theme';
 import { BurstCtx, PieceFxCtx, PieceSkinCtx, PieceState } from '../components/PieceSkin';
 import { skinById, useBoardSkin, useSkinSet } from './skins';
-import { CaptureFx, captureSkin, KingFall, MoveFx } from './SkinMoves';
+import { KingFall, MoveFx } from './SkinMoves';
+import { CaptureFx, capturePause, captureSkin, CheckFx, PromoteFx, stageOf } from './Captures';
+import { AttackFx, hitMs } from './Attacks';
 import { BoardParticles, BoardPattern } from './BoardFx';
 import { useCalm } from './motion';
 import type { Mood } from './Character';
@@ -23,7 +25,7 @@ import { Cell, Dots, K, KBtn, KF, KidBoard, KidPiece, Star } from './ui';
 
 type Done = (stars: number, note?: string) => void;
 /** Cara de cada situação no tabuleiro grande (ver `PieceState`). */
-const STATE_MOOD: Record<PieceState, Mood> = { escolhida: 'animado', mira: 'perigo', xeque: 'surpreso', mate: 'tonto', ganhou: 'vitoria', perdeu: 'triste' };
+const STATE_MOOD: Record<PieceState, Mood> = { escolhida: 'animado', mira: 'perigo', xeque: 'surpreso', mate: 'tonto', ganhou: 'vitoria', perdeu: 'triste', capturou: 'animado', susto: 'surpreso', tonta: 'tonto' };
 /** Desenho das peças do tabuleiro grande no Xequinho: os próprios personagens, parados para não pesar. Só se mexem o rei
  *  em xeque e, no xeque-mate, o time que ganhou (o rei que perdeu tomba na casa). */
 const kidSkin = (code: string, size: number, state?: PieceState) => {
@@ -40,7 +42,14 @@ export function KidChess({ children }: { children: React.ReactNode }) {
   const pfx = useMemo(() => ({
     aura: (size: number) => <><BoardPattern skin={bd} size={size} /><BoardParticles skin={bd} size={size} /></>,
     shake: !calm,
-    capture: (code: string, size: number, piece: React.ReactNode) => <CaptureFx skin={captureSkin(set, code[0] as 'w' | 'b', skinById)} size={size}>{piece}</CaptureFx>,
+    hit: (type: string, far: number, drop: boolean) => hitMs(type as Kind, far, drop),
+    attack: (a: { code: string; size: number; dx: number; dy: number; hit: number; drop: boolean; piece: React.ReactNode }) => <AttackFx kind={a.code[1].toLowerCase() as Kind} skin={skinById(set[a.code[0] as 'w' | 'b'])} size={a.size} dx={a.dx} dy={a.dy} hit={a.hit} drop={a.drop}>{a.piece}</AttackFx>,
+    capture: (c: { code: string; size: number; hit: number; x: number; y: number; dir: number; draw: (st: PieceState) => React.ReactNode }) => {
+      const [ox, oy] = stageOf(c.x, c.y, 8, c.dir); const kind = c.code[1].toLowerCase() as Kind;
+      return <CaptureFx skin={captureSkin(set, c.code[0] as 'w' | 'b', skinById)} size={c.size} info={{ kind, hit: c.hit, ox, oy, points: VALUE[kind], room: [c.x + 0.5, 7.5 - c.x] }} before={c.draw('mira')}>{c.draw('tonta')}</CaptureFx>;
+    },
+    promote: (code: string, size: number, delay: number, x: number) => <PromoteFx skin={skinById(set[code[0] as 'w' | 'b'])} size={size} delay={delay} room={[x + 0.5, 7.5 - x]} />,
+    check: (size: number, mate: boolean, x: number, y: number, delay: number) => <CheckFx size={size} mate={mate} x={x} y={y} delay={delay} />,
     move: (code: string, size: number, dx: number, dy: number, piece: React.ReactNode) => <MoveFx skin={skinById(set[code[0] as 'w' | 'b'])} size={size} dx={dx} dy={dy}>{piece}</MoveFx>,
   }), [set.w, set.b, bd, calm]);
   // Peças clássicas (engrenagem): sem os personagens no tabuleiro grande.
@@ -133,7 +142,7 @@ export function CollectGame({ level, px, onDone, teach }: { level: Collect; px: 
     const finish = (fb: KB) => {
       if (!fb.stars.length && !fb.enemies.length) {
         setOver(true); setFlash('ok'); setMsg({ t: m <= level.par ? 'Perfeito! Do jeito mais rápido!' : 'Conseguiu!', tone: 'ok' });
-        setTimeout(() => onDone(m <= level.par ? 3 : m <= level.par + 2 ? 2 : 1, m <= level.par ? undefined : `chegar em ${level.par} jogadas (você usou ${m}).`), 1300);
+        setTimeout(() => onDone(m <= level.par ? 3 : m <= level.par + 2 ? 2 : 1, m <= level.par ? undefined : `chegar em ${level.par} jogadas (você usou ${m}).`), got === 'eat' ? 2300 : 1300);
       }
     };
     const t = nb.trap;
@@ -241,12 +250,14 @@ export function RaceGame({ level, px, onDone }: { level: RaceL; px: number; onDo
   const [end, setEnd] = useState<'w' | 'b' | null>(null);
   const [oops, setOops] = useState(false);
   const [last, setLast] = useState<{ from: string; to: string; n: number } | null>(null);
-  const again = () => { setR(raceStart(level.size, level.files)); setLast(null); setEnd(null); setOops(false); setTries(t => t + 1); setMsg({ t: 'Você começa. Boa sorte!' }); };
+  /** Quantas peças havia antes da jogada: se diminuiu, foi captura. */ const count = useRef(99); const took = r.w.length + r.b.length < count.current && count.current < 99;
+  useEffect(() => { count.current = r.w.length + r.b.length; }, [r]);
+  const again = () => { count.current = 99; setR(raceStart(level.size, level.files)); setLast(null); setEnd(null); setOops(false); setTries(t => t + 1); setMsg({ t: 'Você começa. Boa sorte!' }); };
   const mine = sel ? raceMoves(r, 'w').filter(m => m.from === sel) : [];
   useEffect(() => {
     const w = raceWinner(r);
-    if (w) { setEnd(w); setMsg(w === 'w' ? { t: 'Você venceu a Guerra dos Peões!', tone: 'ok' } : { t: 'O adversário chegou primeiro. Vamos de novo?', tone: 'bad' }); if (w === 'b') sfx('bad'); if (w === 'w') setTimeout(() => onDone(tries === 1 ? 3 : tries === 2 ? 2 : 1, tries > 1 ? 'vencer logo na primeira tentativa.' : undefined), 1300); else setOops(true); return; }
-    if (r.turn === 'b') { const id = setTimeout(() => { const m = raceBot(r); if (m) { sfx(r.w.includes(m.to) ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 })); setR(racePlay(r, m)); } }, 650); return () => clearTimeout(id); }
+    if (w) { setEnd(w); setMsg(w === 'w' ? { t: 'Você venceu a Guerra dos Peões!', tone: 'ok' } : { t: 'O adversário chegou primeiro. Vamos de novo?', tone: 'bad' }); if (w === 'b') sfx('bad'); if (w === 'w') setTimeout(() => onDone(tries === 1 ? 3 : tries === 2 ? 2 : 1, tries > 1 ? 'vencer logo na primeira tentativa.' : undefined), 1300 + capturePause(took)); else setTimeout(() => setOops(true), capturePause(took)); return; }
+    if (r.turn === 'b') { const id = setTimeout(() => { const m = raceBot(r); if (m) { sfx(r.w.includes(m.to) ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 })); setR(racePlay(r, m)); } }, 650 + capturePause(took)); return () => clearTimeout(id); }
   }, [r]);
   const play = (m: { from: string; to: string; cap: boolean }) => { sfx(m.cap ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 })); setR(racePlay(r, m)); setSel(null); setMsg(m.cap ? { t: 'Capturou na diagonal!', tone: 'ok' } : null); };
   // Arrastar um peão: a jogada vale se for uma das dele.
@@ -296,15 +307,17 @@ export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; 
   const legal = useMemo(() => (g.turn === 'w' ? battleMoves(g, 'w') : []), [g]);
   const mine = sel ? legal.filter(m => m.from === sel) : [];
   const risky = mine.filter(m => riskyMove(g, m)).map(m => m.to);
+  /** Peças antes da jogada: se diminuiu, foi captura e o robô espera a cena. */ const count = useRef(0);
   useEffect(() => {
     if (ask) return;
+    const took = g.w.length + g.b.length < count.current; count.current = g.w.length + g.b.length;
     const w = battleWinner(g, level.limit);
     if (w) {
       setEnd(w); setSel(null);
       const why = g.w.some(p => p.kind === 'p' && +p.at.slice(1) === level.size) ? 'Seu peão chegou do outro lado!' : !g.b.length ? 'Você capturou todas as peças!' : `Você fez ${g.pts.w} pontos e os Uvinhas ${g.pts.b}.`;
-      if (w === 'w') { setMsg({ t: `Você venceu! ${why}`, tone: 'ok' }); setTimeout(() => onDone(tries === 1 ? 3 : tries === 2 ? 2 : 1, tries > 1 ? 'vencer logo na primeira tentativa.' : undefined), 1500); }
-      else if (w === 'd') { setMsg({ t: `Empate! ${g.pts.w} a ${g.pts.b} nos pontos. Valeu uma estrela!`, tone: 'ok' }); setTimeout(() => onDone(1, 'vencer a mini-partida.'), 1800); }
-      else { sfx('bad'); setMsg({ t: g.b.some(p => p.kind === 'p' && p.at.endsWith('1')) ? 'Um peão preto chegou do outro lado. Vamos de novo?' : `Os Uvinhas fizeram mais pontos (${g.pts.b} a ${g.pts.w}). Vamos de novo?`, tone: 'bad' }); setOops(true); }
+      if (w === 'w') { setMsg({ t: `Você venceu! ${why}`, tone: 'ok' }); setTimeout(() => onDone(tries === 1 ? 3 : tries === 2 ? 2 : 1, tries > 1 ? 'vencer logo na primeira tentativa.' : undefined), 1500 + capturePause(took)); }
+      else if (w === 'd') { setMsg({ t: `Empate! ${g.pts.w} a ${g.pts.b} nos pontos. Valeu uma estrela!`, tone: 'ok' }); setTimeout(() => onDone(1, 'vencer a mini-partida.'), 1800 + capturePause(took)); }
+      else { sfx('bad'); setMsg({ t: g.b.some(p => p.kind === 'p' && p.at.endsWith('1')) ? 'Um peão preto chegou do outro lado. Vamos de novo?' : `Os Uvinhas fizeram mais pontos (${g.pts.b} a ${g.pts.w}). Vamos de novo?`, tone: 'bad' }); setTimeout(() => setOops(true), capturePause(took)); }
       return;
     }
     if (g.turn === 'b') {
@@ -313,7 +326,7 @@ export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; 
         sfx(m.cap ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 }));
         if (m.cap) setMsg({ t: `Os Uvinhas capturaram ${suaA(m.cap)}: +${VALUE[m.cap]} para eles.`, tone: 'bad' });
         setG(battlePlay(g, m));
-      }, 700);
+      }, 700 + capturePause(took));
       return () => clearTimeout(id);
     }
   }, [g, ask]);
@@ -365,7 +378,7 @@ export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; 
       <View accessibilityLabel={`Jogada ${turnNo} de ${level.limit}`} style={{ flexDirection: 'row', gap: 3, backgroundColor: K.card, borderRadius: 12, borderWidth: 3, borderColor: K.ink, padding: 4 }}>
         {Array.from({ length: level.limit }, (_, k) => <View key={k} style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: k < turnNo - 1 ? '#5cb86a' : k === turnNo - 1 ? K.yellow : '#e3e9f0' }} />)}
       </View>
-      <KidBoard n={level.size} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} risky={risky} sel={sel} onTap={tap} onDrop={drop} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} moods={end === 'w' ? { w: 'vitoria', b: 'triste' } : end === 'b' ? { w: 'triste', b: 'vitoria' } : undefined} />
+      <KidBoard n={level.size} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} points risky={risky} sel={sel} onTap={tap} onDrop={drop} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} moods={end === 'w' ? { w: 'vitoria', b: 'triste' } : end === 'b' ? { w: 'triste', b: 'vitoria' } : undefined} />
       {ask ? (
         <View style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff1ef', borderRadius: 18, borderWidth: 3, borderColor: K.ink, padding: 10 }}>
@@ -442,8 +455,8 @@ export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDon
     try { mv = c.move(m); } catch { return; }
     setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setLock(true);
     if (c.isCheckmate()) {
-      sfx('ok'); setMsg({ t: 'XEQUE-MATE! Muito bem!', tone: 'ok' });
-      setTimeout(() => { setLock(false); if (i + 1 < level.fens.length) setI(i + 1); else onDone(starsFor(mist), mistNote(mist)); }, 1300);
+      if (mv.captured) sfx('capture'); sfx('ok'); setMsg({ t: 'XEQUE-MATE! Muito bem!', tone: 'ok' });
+      setTimeout(() => { setLock(false); if (i + 1 < level.fens.length) setI(i + 1); else onDone(starsFor(mist), mistNote(mist)); }, 2300 + capturePause(!!mv.captured));
     } else {
       sfx('bad'); setMist(x => x + 1); setErrs(x => x + 1);
       setMsg({ t: c.inCheck() ? 'É xeque, mas o rei ainda consegue fugir!' : 'Essa jogada não ataca o rei. Tente de novo!', tone: 'bad' });
@@ -481,8 +494,8 @@ export function MoveGame({ level, px, onDone, face }: { level: MoveL; px: number
     try { mv = c.move(m); } catch { return; }
     setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setLock(true);
     if (q.accept.includes(mv.san)) {
-      sfx('ok'); setMsg({ t: `Isso! ${q.why}`, tone: 'ok' });
-      setTimeout(() => { setLock(false); if (i + 1 < level.items.length) setI(i + 1); else onDone(starsFor(mist), mistNote(mist)); }, 1800);
+      if (mv.captured) sfx('capture'); sfx('ok'); setMsg({ t: `Isso! ${q.why}`, tone: 'ok' });
+      setTimeout(() => { setLock(false); if (i + 1 < level.items.length) setI(i + 1); else onDone(starsFor(mist), mistNote(mist)); }, (mv.san.includes('#') ? 2400 : 1800) + capturePause(!!mv.captured));
     } else {
       sfx('bad'); setMist(x => x + 1); setErrs(x => x + 1); setMsg({ t: q.wrong ?? 'Essa jogada é permitida, mas não é a jogada especial. Tente de novo!', tone: 'bad' });
       setTimeout(() => { setFen(q.fen); setLast(null); setLock(false); }, 1500);
@@ -516,14 +529,14 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
     if (c.isDraw() || c.isStalemate()) return 'draw';
     return null;
   };
-  const finish = (r: string) => {
+  const finish = (r: string, took = false) => {
     setOver(r);
-    if (r === 'win') { setMsg({ t: 'XEQUE-MATE! Você ganhou a partida!', tone: 'ok' }); setTimeout(() => onDone(hints <= 2 ? 3 : 2, hints > 2 ? 'ganhar usando no máximo 2 dicas.' : undefined), 1800); }
+    if (r === 'win') { setMsg({ t: 'XEQUE-MATE! Você ganhou a partida!', tone: 'ok' }); setTimeout(() => onDone(hints <= 2 ? 3 : 2, hints > 2 ? 'ganhar usando no máximo 2 dicas.' : undefined), 2600 + capturePause(took)); }
     else if (r === 'draw') setMsg({ t: 'Empate! Ninguém ganhou. Quer jogar de novo?', tone: 'bad' });
     else setMsg({ t: 'O Robô Amigo ganhou dessa vez. Vamos de novo?', tone: 'bad' });
-    if (r !== 'win') setTimeout(() => setOops(true), 900);
+    if (r !== 'win') setTimeout(() => setOops(true), 2000 + capturePause(took));
   };
-  const botMove = async (c: Chess) => {
+  const botMove = async (c: Chess, took: boolean) => {
     setThink(true);
     const ms = c.moves({ verbose: true });
     let pick = ms[Math.floor(Math.random() * ms.length)];
@@ -531,18 +544,18 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
     if (Math.random() < 0.6) {
       try { const r = await within(evaluate(c.fen(), 2, 1, 0, true), 4000); const b = r?.best; const m = b ? ms.find(x => x.from === b.slice(0, 2) && x.to === b.slice(2, 4)) : null; if (m) pick = m; } catch {}
     }
-    await new Promise(r => setTimeout(r, 450));
+    await new Promise(r => setTimeout(r, 450 + capturePause(took)));
     c.move(pick); sfx(pick.captured ? 'capture' : 'move'); setFen(c.fen()); setLast({ from: pick.from, to: pick.to }); setThink(false);
-    const r = end(c); if (r) finish(r); else setMsg(c.inCheck() ? { t: 'Cuidado: seu rei está em XEQUE! Salve o rei.', tone: 'bad' } : { t: 'Sua vez!' });
+    const r = end(c); if (r) finish(r, !!pick.captured); else setMsg(c.inCheck() ? { t: 'Cuidado: seu rei está em XEQUE! Salve o rei.', tone: 'bad' } : { t: 'Sua vez!' });
   };
   const onMove = (m: { from: string; to: string; promotion?: string }) => {
     if (think || over) return;
     const c = new Chess(fen); let mv;
     try { mv = c.move(m); } catch { return; }
     sfx(mv.captured ? 'capture' : 'move'); setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setHint(null);
-    const r = end(c); if (r) { finish(r); return; }
+    const r = end(c); if (r) { finish(r, !!mv.captured); return; }
     setMsg(c.inCheck() ? { t: 'Xeque! Boa!', tone: 'ok' } : mv.captured ? { t: 'Capturou uma peça!', tone: 'ok' } : { t: 'O Robô Amigo está pensando…' });
-    botMove(c);
+    botMove(c, !!mv.captured);
   };
   const askHint = async () => {
     if (think || over) return;

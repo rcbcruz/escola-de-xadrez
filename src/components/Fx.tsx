@@ -54,12 +54,13 @@ export function StarPop({ size, children }: { size: number; children: React.Reac
   );
 }
 
-/** Tremidinha do tabuleiro quando uma peça é capturada (`k` muda a cada captura). Devolve o `transform` para um `Animated.View`. */
-export function useShake(k: string | number | null | undefined, on: boolean) {
+/** Tremida do tabuleiro na pancada de uma captura (`k` muda a cada pancada; `amp` = força em pixels). Devolve o `transform` para um `Animated.View`. */
+export function useShake(k: string | number | null | undefined, on: boolean, amp = 4) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!on || !k) return;
-    v.setValue(0); Animated.timing(v, { toValue: 1, duration: 340, delay: 140, easing: Easing.out(Easing.quad), useNativeDriver: native }).start();
+    v.setValue(0); Animated.timing(v, { toValue: 1, duration: 300 + amp * 22, easing: Easing.out(Easing.quad), useNativeDriver: native }).start();
   }, [k]);
-  return [{ translateX: v.interpolate({ inputRange: [0, 0.15, 0.35, 0.55, 0.75, 1], outputRange: [0, -4, 4, -3, 2, 0] }) }, { translateY: v.interpolate({ inputRange: [0, 0.2, 0.5, 1], outputRange: [0, 2, -1, 0] }) }];
+  const r = [0, 0.1, 0.24, 0.38, 0.54, 0.72, 0.88, 1];
+  return [{ translateX: v.interpolate({ inputRange: r, outputRange: [0, -1, 0.9, -0.65, 0.45, -0.25, 0.1, 0].map(q => q * amp) }) }, { translateY: v.interpolate({ inputRange: r, outputRange: [0, 0.8, -0.4, 0.4, -0.2, 0.12, 0, 0].map(q => q * amp) }) }];
 }
