@@ -29,7 +29,7 @@ import { nextGoal } from './goal';
 import { kidStage } from './MentorScreens';
 import { mentorById, stageName, stageOf } from './mentors';
 import { pieceStyle } from './prefs';
-import { countToday, firstGameDone, Kid, syncBelts, today, totalStars, useKids, worldDone } from './profiles';
+import { countToday, Kid, syncBelts, today, totalStars, useKids, worldDone } from './profiles';
 import { Scene } from './Scene';
 import { sfx } from './sfx';
 import { coinsOf, goldToday, kidBoard, kidSkin, SkinCtx } from './skins';
@@ -37,8 +37,10 @@ import { phaseCoins } from './shop';
 import Story from './Story';
 import { FRAME, K, KF, KidPiece, novaTela, speak, Star, stopSpeak } from './ui';
 
-/** Primeira tela: a história, a escolha do mestre (quem já jogou uma partida completa) ou o mapa. */
-const firstView = (k: Kid | null): KView => (!k?.seen.includes('historia') ? { k: 'story' } : !k.mentor && firstGameDone(k) ? { k: 'mentorPick' } : { k: 'map' });
+/** Depois da história: a escolha do campeão, quando é a vez dela (nunca antes da Festa da Coroação), ou o mapa. */
+const afterStory = (k: Kid): KView => (nextGoal(k).k === 'pick' ? { k: 'mentorPick' } : { k: 'map' });
+/** Primeira tela: a história, a escolha do campeão ou o mapa. */
+const firstView = (k: Kid | null): KView => (!k?.seen.includes('historia') ? { k: 'story' } : afterStory(k));
 
 export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () => void }) {
   const { get, update, kids } = useKids(); const kid = get(kidId);
@@ -100,7 +102,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     play: (w, l) => { go({ k: 'level', w: w.id, l: l.id, run: Date.now() }); say(l.say); },
   };
   const seen = (what: string) => save(k => ({ ...k, seen: k.seen.includes(what) ? k.seen : [...k.seen, what] }));
-  const storyDone = () => { seen('historia'); go(kid.mentor || !firstGameDone(kid) ? { k: 'map' } : { k: 'mentorPick' }); };
+  const storyDone = () => { seen('historia'); go(afterStory(kid)); };
   // Filmes: ocupam a tela toda, sem o topo.
   if (v.k === 'party') {
     // Enquanto o Lorde Bagunça não perder, a Festa acaba com o desafio dele, e o botão leva ao próximo capítulo.
