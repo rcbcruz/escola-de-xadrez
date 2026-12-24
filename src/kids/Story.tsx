@@ -6,14 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { Kind } from './engine';
 import { Faisca, Twinkle } from './Faisca';
+import { useCalm } from './motion';
 import { sfx } from './sfx';
+import { storyTale } from './tale';
 import { DialogBar, K, KF, KidPiece, speak } from './ui';
 
 const ND = Platform.OS !== 'web';
 const INK = '#26324d';
 const CAST: Kind[] = ['r', 'n', 'b', 'q', 'k', 'p'];
-
-type Step = { who: 'narrador' | 'pepe' | 'faisca'; text: string; cta: string };
 
 /** Caixa de madeira com faixas douradas; a tampa é desenhada à parte para abrir. */
 const BoxBody = ({ w }: { w: number }) => (
@@ -35,16 +35,20 @@ const BoxLid = ({ w }: { w: number }) => (
   </Svg>
 );
 
-/** O Vento Bagunça: uma nuvem travessa de bochechas cheias, soprando. */
-const Wind = ({ size }: { size: number }) => (
+/** O Vento Bagunça: uma nuvem travessa de bochechas cheias, soprando. `asleep` = parou de soprar e cochila. */
+export const Wind = ({ size, asleep }: { size: number; asleep?: boolean }) => (
   <Svg width={size} height={size * 0.7} viewBox="0 0 160 112">
     <Path d="M30 86 Q4 86 8 64 Q10 44 32 46 Q34 18 62 20 Q78 2 102 14 Q130 8 136 34 Q156 38 154 60 Q152 86 126 84 Z" fill="#dff3ff" stroke={INK} strokeWidth={5} strokeLinejoin="round" />
+    {asleep ? <Path d="M51 54 q7 8 14 0 M85 54 q7 8 14 0" stroke={INK} strokeWidth={4.5} fill="none" strokeLinecap="round" /> : <>
     <Path d="M52 58 q6 -8 12 0" stroke={INK} strokeWidth={4.5} fill="none" strokeLinecap="round" />
     <Path d="M86 58 q6 -8 12 0" stroke={INK} strokeWidth={4.5} fill="none" strokeLinecap="round" />
     <Path d="M46 46 l12 4 M104 46 l-12 4" stroke={INK} strokeWidth={4} strokeLinecap="round" />
+    </>}
     <Ellipse cx={46} cy={70} rx={9} ry={6} fill="#ffb3c7" /><Ellipse cx={106} cy={70} rx={9} ry={6} fill="#ffb3c7" />
+    {asleep ? <Path d="M67 72 q8 8 16 0" stroke={INK} strokeWidth={4} fill="none" strokeLinecap="round" /> : <>
     <Circle cx={76} cy={74} r={6} fill={INK} />
     <Path d="M120 60 q10 -10 20 0 q10 10 18 0" stroke="#9fd8ff" strokeWidth={5} fill="none" strokeLinecap="round" />
+    </>}
   </Svg>
 );
 
@@ -81,20 +85,17 @@ function Attic({ w, h, light }: { w: number; h: number; light: Animated.Value })
   );
 }
 
+/** Altura do palco dos filmes: no celular baixo sobra mais espaço para a fala e os botões. */
+export const stageH = (height: number) => Math.min(height * (height < 640 ? 0.53 : 0.6), 520);
+
 export default function Story({ name, voice, onDone }: { name: string; voice: boolean; onDone: () => void }) {
   const { width, height } = useWindowDimensions();
   const ins = useSafeAreaInsets();
+  const calm = useCalm();
   const W = Math.min(width, 560);
-  const H = Math.min(height * 0.6, 520);
+  const H = stageH(height), gap = height < 640 ? 12 : 18;
   const [i, setI] = useState(0);
-  const steps: Step[] = [
-    { who: 'narrador', text: 'Era uma vez uma caixa esquecida no sótão. Dizem que ela guarda um reino mágico...', cta: 'Toque na caixa!' },
-    { who: 'narrador', text: 'Dentro dela morava um reino inteiro! Mas as peças estavam dormindo.', cta: 'Acordar as peças' },
-    { who: 'pepe', text: `Oi, ${name}! Eu sou o Pepe. Este tabuleiro é o nosso reino mágico!`, cta: 'Próximo' },
-    { who: 'narrador', text: 'De repente chegou o Vento Bagunça... Fuuuu! Ele embaralhou tudo, e ninguém lembra mais como andar!', cta: 'E agora?' },
-    { who: 'faisca', text: 'Calma! Eu sou a Faísca. Vou te dar dicas pelo caminho. É só me chamar!', cta: 'Próximo' },
-    { who: 'pepe', text: 'Você me ajuda a atravessar o reino até a Festa da Coroação? Lá eu viro rainha!', cta: 'Vamos!' },
-  ];
+  const steps = storyTale(name);
   const st = steps[i];
   const shake = useRef(new Animated.Value(0)).current;
   const lid = useRef(new Animated.Value(0)).current;
@@ -107,16 +108,24 @@ export default function Story({ name, voice, onDone }: { name: string; voice: bo
 
   // A caixa respira de leve antes de abrir.
   useEffect(() => {
+    if (calm) { light.setValue(i ? 1 : 0.4); return; }
     const a = Animated.loop(Animated.sequence([
       Animated.timing(light, { toValue: 0.5, duration: 1200, useNativeDriver: ND }),
       Animated.timing(light, { toValue: 0.2, duration: 1200, useNativeDriver: ND }),
     ]));
     if (i === 0) a.start();
     return () => a.stop();
-  }, [i]);
+  }, [i, calm]);
   useEffect(() => {
-    cap.setValue(0); Animated.timing(cap, { toValue: 1, duration: 380, easing: Easing.out(Easing.back(1.6)), useNativeDriver: ND }).start();
     if (voice) speak(st.text);
+    // Sem animações: cada cena já aparece pronta (o vento fica parado no céu).
+    if (calm) {
+      cap.setValue(1); if (i) { lid.setValue(1); pops.forEach(p => p.setValue(1)); faisca.setValue(1); }
+      if (i === 3) { sfx('whoosh'); wind.setValue(0.5); setSpun(true); }
+      if (i === 4) sfx('magic');
+      return;
+    }
+    cap.setValue(0); Animated.timing(cap, { toValue: 1, duration: 380, easing: Easing.out(Easing.back(1.6)), useNativeDriver: ND }).start();
     if (i === 1) {
       Animated.parallel([
         Animated.timing(lid, { toValue: 1, duration: 700, easing: Easing.out(Easing.back(1.8)), useNativeDriver: ND }),
@@ -139,6 +148,7 @@ export default function Story({ name, voice, onDone }: { name: string; voice: bo
   const next = () => {
     if (i === 0) {
       sfx('open');
+      if (calm) { setI(1); return; }
       Animated.sequence([0, 1, 2, 3].map(k => Animated.timing(shake, { toValue: k % 2 ? -1 : 1, duration: 70, useNativeDriver: ND })).concat([Animated.timing(shake, { toValue: 0, duration: 70, useNativeDriver: ND })])).start(() => setI(1));
       return;
     }
@@ -183,8 +193,8 @@ export default function Story({ name, voice, onDone }: { name: string; voice: bo
           ) : null}
           {/* Vento Bagunça atravessando */}
           {i === 3 ? (
-            <Animated.View pointerEvents="none" style={{ position: 'absolute', top: H * 0.12, left: 0, transform: [{ translateX: wind.interpolate({ inputRange: [0, 1], outputRange: [-W * 0.6, W * 1.05] }) }, { translateY: wind.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -14, 8, -10, 0] }) }] }}>
-              <Wind size={Math.min(W * 0.46, 200)} />
+            <Animated.View pointerEvents="none" style={{ position: 'absolute', top: calm ? 0 : H * 0.12, left: 0, transform: [{ translateX: wind.interpolate({ inputRange: [0, 1], outputRange: [-W * 0.6, W * 1.05] }) }, { translateY: wind.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -14, 8, -10, 0] }) }] }}>
+              <Wind size={Math.min(W * 0.46, 200) * (calm ? 0.8 : 1)} />
             </Animated.View>
           ) : null}
           {/* Faísca chegando */}
@@ -202,7 +212,7 @@ export default function Story({ name, voice, onDone }: { name: string; voice: bo
           ) : null}
         </View>
         {/* Legenda e botão */}
-        <View style={{ flex: 1, padding: 18, gap: 14, justifyContent: 'center', paddingBottom: ins.bottom + 18 }}>
+        <View style={{ flex: 1, padding: gap, gap: 14, justifyContent: 'center', paddingBottom: ins.bottom + gap }}>
           <Pressable onPress={next} accessibilityHint="Toque para continuar a história">
           <Animated.View style={{ opacity: cap, transform: [{ translateY: cap.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }], backgroundColor: '#fff4dc', borderRadius: 22, borderWidth: 3, borderColor: INK, padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
             {st.who === 'faisca' ? <Faisca size={52} /> : st.who === 'pepe' ? <KidPiece kind="p" size={52} mood="animado" /> : (

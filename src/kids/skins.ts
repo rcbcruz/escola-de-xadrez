@@ -2,6 +2,7 @@
 // quando a criança vence, ganha esse conjunto e pode usar nas peças dela (tela "Minhas peças").
 // Para um personagem novo: um conjunto novo aqui e `skin` no adversário (arena.ts).
 import { createContext, useContext } from 'react';
+import { boardById, BoardId } from './boards';
 import type { MentorId } from './mentors';
 import { activeSeason, SeasonId } from './season';
 import type { Kid } from './profiles';
@@ -163,19 +164,27 @@ export const goldToday = (k: Kid) => k.daily?.day === today() && !!k.daily?.clai
 
 /** Conjunto de cada cor nas peças do Xequinho. Sem provedor: a Turma de sempre. */
 export type SkinSet = { w: SkinId; b: SkinId; gold?: boolean;
-  /** Tabuleiro (padrão: o do conjunto das brancas). */ board?: SkinId };
+  /** Tabuleiro (padrão: o do conjunto das brancas). */ board?: SkinId | BoardId };
 export const SkinCtx = createContext<SkinSet>({ w: 'turma', b: 'turma' });
 export const useSkinSet = () => useContext(SkinCtx);
+/** O que um tabuleiro precisa ter: o de um conjunto de peças ou um da Loja (`boards.ts`). */
+export type BoardLook = { id: SkinId | BoardId; board: Skin['board']; burst: string[] };
+export const boardLook = (id: SkinId | BoardId): BoardLook => boardById(id) ?? skinById(id);
+/** Tabuleiro da criança: o da Loja que ela escolheu ou, sem ele, o do conjunto (`skin`, no Modo livre, é o emprestado). */
+export const kidBoard = (k: Kid, skin: SkinId = kidSkin(k).id): SkinId | BoardId => { const b = (k.owned ?? []).includes(k.board ?? '') ? boardById(k.board) : null; return b ? b.id : skin; };
 /** Cores do tabuleiro em uso. */
-export const useBoardSkin = () => { const s = useSkinSet(); return skinById(s.board ?? s.w); };
+export const useBoardSkin = () => { const s = useSkinSet(); return boardLook(s.board ?? s.w); };
 
 /** Moedas: ganhas nas partidas da Liga, nas fases e no baú; gastas na Loja. */
 export const COINS = {
-  /** Por estrela ganha numa fase (mesmo repetindo). */ star: 1,
+  /** Por estrela nova numa fase. */ star: 1, /** Por jogar de novo uma fase já feita, no máximo `againMax` por dia. */ again: 1, againMax: 5,
   /** Vitória na Liga: base + por estrela; chefão vale o dobro. */ win: 10, winStar: 5,
   /** Partida da Liga perdida ou empatada: um consolo por tentar. */ tried: 2,
   chest: 15,
+  /** Caminho do Mestre: por estrela nova num passo e a primeira vitória no desafio final. */ step: 2, duel: 30,
 };
+/** Moedas de um passo do Caminho do Mestre: só estrela nova paga, e o desafio final (`<mestre>5`) paga uma vez. */
+export const pathCoins = (k: Kid, id: string, stars: number) => id.endsWith('5') ? (stars && !masterWon(k, id.slice(0, -1)) ? COINS.duel : 0) : Math.max(0, stars - (k.path?.[id] ?? 0)) * COINS.step;
 export const leagueCoins = (r: 'win' | 'loss' | 'draw', stars: number, boss: number) => r === 'win' ? (COINS.win + COINS.winStar * stars) * (boss ? 2 : 1) : COINS.tried;
 /** Moedas da criança. Perfis de antes da Loja começam com o que já ganharam (estrelas e vitórias). */
 export const coinsOf = (k: Kid) => k.coins ?? (Object.values(k.stars).reduce((a, b) => a + b, 0) + Object.values(k.arena ?? {}).reduce((a, r) => a + (r?.wins ?? 0) * 15, 0));

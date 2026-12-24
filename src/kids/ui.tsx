@@ -7,6 +7,7 @@ import Svg, { Circle, Ellipse, Path, Rect, SvgXml } from 'react-native-svg';
 import { PIECES } from '../data/pieces';
 import { toneColors, usePrefs } from './prefs';
 import { playRecorded, recordedPlaying, stopRecorded } from './voice';
+import { acabou, esvaziar, Fila, Passo, pedir, SEM_FALA, trocarTela } from './falas';
 import { Character, Mood } from './Character';
 import { Faisca } from './Faisca';
 import { useCalm } from './motion';
@@ -16,7 +17,8 @@ import { skinById, SkinId, useBoardSkin, useSkinSet } from './skins';
 import { MoveFx, Trail } from './SkinMoves';
 import { CaptureFx, captureSkin, PromoteFx, stageOf } from './Captures';
 import { AttackFx, hitMs } from './Attacks';
-import { AURA, BoardParticles, Motif } from './BoardFx';
+import { boardById } from './boards';
+import { AURA, BoardParticles, FrameTrim, Motif, SquareArt } from './BoardFx';
 
 export const K = {
   bg: '#e3f4ff', card: '#ffffff', ink: '#26324d', mute: '#46526c', line: '#c9dcec',
@@ -102,6 +104,10 @@ const Ice = ({ size }: { size: number }) => (
 
 export type Cell = { kind?: Kind; color?: 'w' | 'b'; star?: boolean; rock?: boolean; shield?: boolean; hole?: boolean; portal?: boolean; ice?: boolean };
 type Trap = { kind: 'hole' | 'portal' | 'ice'; at: string; to: string } | null | undefined;
+
+/** Onde está cada peça: "c2wp c5bp" (casa, cor, peça). */
+const piecesAt = (cells: Record<string, Cell>, hero?: { kind: Kind; at: string; color?: 'w' | 'b' } | null) =>
+  [...Object.entries(cells).flatMap(([a, c]) => (c.kind ? [a + (c.color ?? 'b') + c.kind] : [])), ...(hero ? [hero.at + (hero.color ?? 'w') + hero.kind] : [])].join(' ');
 
 /** Tabuleiro pequeno (n×n) de toque. As casas entram em onda, o herói desliza e reage, e as armadilhas se mexem. */
 /** Camada que ocupa a casa inteira, com o desenho no meio. */
@@ -250,7 +256,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponderCapture: () => true,
     onMoveShouldSetPanResponderCapture: () => true,
-    onPanResponderGrant: e => { const { locationX: lx, locationY: ly } = e.nativeEvent; g.current = { from: at(lx, ly), x0: lx, y0: ly, on: false }; },
+    onPanResponderGrant: e => { stopSpeak(); const { locationX: lx, locationY: ly } = e.nativeEvent; g.current = { from: at(lx, ly), x0: lx, y0: ly, on: false }; },
     onPanResponderMove: (_e, gs) => {
       const L = live.current; const st = g.current; if (!st.from) return;
       const piece = L.hero?.at === st.from ? { kind: L.hero.kind, color: L.hero.color ?? 'w' } : L.cells[st.from]?.kind && L.cells[st.from].color === 'w' ? { kind: L.cells[st.from].kind!, color: 'w' as const } : null;
@@ -275,6 +281,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
     },
     onPanResponderTerminate: () => { g.current.on = false; setDrag(null); const h = live.current.hero; if (h) anim.setValue({ x: live.current.pos(h.at).left, y: live.current.pos(h.at).top }); },
   })).current;
+  const own = boardById(bd.id); // tabuleiro da Loja: desenho próprio nas casas e na moldura
   const squares: React.ReactNode[] = [];
   for (let y = n - 1; y >= 0; y--) for (let x = 0; x < n; x++) {
     const a = 'abcdefgh'[x] + (y + 1); const c = cells[a];
@@ -285,7 +292,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
     squares.push(
       <Animated.View key={a} style={{ position: 'absolute', left: x * s, top: (n - 1 - y) * s, width: s, height: s, opacity: sc, transform: [{ scale: sc }] }}>
         <View accessibilityLabel={a} style={{ width: s, height: s, backgroundColor: light ? bd.board.light : bd.board.dark, alignItems: 'center', justifyContent: 'center' }}>
-          {!light && !c?.ice ? <View pointerEvents="none" style={[CENTER, { opacity: prefs.pieces === 'personagens' ? 0.17 : 0.09 }]}><Motif id={AURA[bd.id].m} color="#ffffff" size={s * 0.62} /></View> : null}
+          {own ? c?.ice ? null : <SquareArt id={own.id} x={x} y={n - 1 - y} light={light} size={s} /> : !light && !c?.ice ? <View pointerEvents="none" style={[CENTER, { opacity: prefs.pieces === 'personagens' ? 0.17 : 0.09 }]}><Motif id={AURA[bd.id].m} color="#ffffff" size={s * 0.62} /></View> : null}
           {c?.ice ? <View style={{ position: 'absolute', left: 0, top: 0 }}><Ice size={s} /></View> : null}
           {danger.includes(a) ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: tc.danger, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: KF.title, fontSize: s * 0.42, color: '#ffffff', opacity: 0.9 }}>✕</Text></View> : null}
           {sel === a || drag?.from === a ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(124,200,255,0.45)' }} /> : null}
@@ -310,7 +317,8 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
   const mood: Mood = flash === 'bad' ? 'ops' : flash === 'ok' ? 'vitoria' : heroMood ?? 'feliz';
   return (
     <Animated.View style={{ width: px + FRAME * 2, height: px + FRAME * 2, padding: FRAME, borderRadius: 18, backgroundColor: flash === 'ok' ? tc.ok : flash === 'bad' ? tc.bad : bd.board.frame, alignSelf: 'center', transform: shake }}>
-      <View {...pan.panHandlers} accessibilityLabel="Tabuleiro" style={{ width: px, height: px, borderRadius: 13, overflow: 'hidden', backgroundColor: K.frame }}>
+      {own && !flash ? <FrameTrim id={own.id} radius={18} /> : null}
+      <View {...pan.panHandlers} {...(/* o teste do app lê as peças daqui */ { dataSet: { pos: piecesAt(cells, hero) } } as object)} accessibilityLabel="Tabuleiro" style={{ width: px, height: px, borderRadius: 13, overflow: 'hidden', backgroundColor: K.frame }}>
         {squares}
         {prefs.pieces === 'personagens' ? <BoardParticles skin={bd} size={px} opacity={0.45} /> : null}
         {sel && cells[sel]?.kind ? <PieceName key={'nome' + sel} kind={cells[sel].kind!} s={s} x={xy(sel)[0]} y={n - 1 - xy(sel)[1]} n={n} /> : null}
@@ -384,25 +392,48 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
 
 /** Lê o texto em voz alta (português do Brasil), quando o aparelho tem voz. */
 /** Voz automática do navegador (quando a fala ainda não foi gravada). */
-function tts(text: string) {
-  if (Platform.OS !== 'web' || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+function tts(text: string, fim: () => void) {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !('speechSynthesis' in window)) { fim(); return; }
   const synth = window.speechSynthesis; synth.cancel();
   const u = new SpeechSynthesisUtterance(text.replace(/[!?]/g, m => m + ' '));
   u.lang = 'pt-BR'; u.rate = 0.95; u.pitch = 1.1;
   const v = synth.getVoices().find(x => x.lang?.toLowerCase().startsWith('pt-br')) ?? synth.getVoices().find(x => x.lang?.toLowerCase().startsWith('pt'));
   if (v) u.voice = v;
+  u.onend = fim; u.onerror = fim;
   synth.speak(u);
 }
-/** Fala uma frase: a gravação, se existir (Estúdio de voz ou publicada no site); senão, a voz automática. */
-export function speak(text: string) {
-  stopSpeak();
-  if (!playRecorded(text)) tts(text);
+// Fila de falas (regra em `falas.ts`): uma tocando e no máximo uma esperando.
+let fila: Fila = SEM_FALA; let vez = 0; let desde = 0; let vigia: ReturnType<typeof setInterval> | null = null;
+function calar() { vez++; stopRecorded(); try { if (canSpeak()) window.speechSynthesis.cancel(); } catch {} }
+function andar(p: Passo) {
+  fila = p.fila;
+  if (p.parar) calar();
+  if (p.tocar !== null) {
+    const minha = ++vez; desde = Date.now(); const text = p.tocar;
+    const fim = () => { if (minha === vez) andar(acabou(fila)); };
+    if (!playRecorded(text, fim)) tts(text, fim);
+  }
+  // Alguns navegadores não avisam que a fala acabou: confere de tempos em tempos para a fila não travar.
+  if (fila.now && !vigia) vigia = setInterval(() => { if (Date.now() - desde > 1000 && (!talking() || Date.now() - desde > 30000)) andar(acabou(fila)); }, 400);
+  if (!fila.now && vigia) { clearInterval(vigia); vigia = null; }
+}
+/** Fala uma frase já, cortando o que estiver tocando (alto-falante, filmes, aviso com pergunta): a gravação, se existir
+ *  (Estúdio de voz ou publicada no site); senão, a voz automática. Sai no próprio toque (o iPhone exige). */
+export function speak(text: string) { andar(pedir(fila, text, true, Date.now())); }
+/** Fala quando chegar a vez (recados do jogo): não corta a instrução que está sendo lida. */
+export function falar(text: string) { andar(pedir(fila, text, false, Date.now())); }
+/** Trocou de tela: cala o que era da tela anterior. */
+export function novaTela() { andar(trocarTela(fila, Date.now())); }
+/** Com a voz ligada, fala cada texto novo que aparece. `pergunta`: aviso que a criança precisa ouvir antes de decidir. */
+export function useFala(text: string | null | undefined, pergunta = false) {
+  const on = usePrefs().voice;
+  useEffect(() => { if (on && text) (pergunta ? speak : falar)(text); }, [text]);
 }
 export const canSpeak = () => Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window;
 /** Alguém está falando agora? (a música abaixa) */
 export const talking = () => recordedPlaying() || (canSpeak() && window.speechSynthesis.speaking);
 /** Para a voz (ao pular uma conversa ou sair da tela). */
-export function stopSpeak() { stopRecorded(); try { if (canSpeak()) window.speechSynthesis.cancel(); } catch {} }
+export function stopSpeak() { andar(esvaziar()); }
 
 /** Navegação de toda conversa: bolinhas de progresso, "Pular" sempre à esquerda e o botão principal à direita.
  *  Pular some na última fala (aí só falta o botão principal). `dark` é para fundos escuros (história, coroação). */

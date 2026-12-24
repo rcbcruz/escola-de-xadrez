@@ -8,11 +8,12 @@ import Board from '../components/Board';
 import { army, PIECE_INFO } from './data';
 import { Battle, battleMoves, battlePlay, battleStart, battleWinner, BMove, Kind, riskyMove, VALUE, warnAfter } from './engine';
 import { Faisca } from './Faisca';
-import { freeCapture } from './arena';
+import { drawReason, drawSlip, drawText, freeCapture } from './arena';
 import { capturePause } from './Captures';
+import { useLater } from './later';
 import { Frame, KidChess, Line } from './Levels';
 import { sfx } from './sfx';
-import { Cell, K, KBtn, KCard, KF, KidBoard, KidPiece, Lock } from './ui';
+import { Cell, K, KBtn, KCard, KF, KidBoard, KidPiece, Lock, useFala } from './ui';
 
 export type HomeKind = 'peoes' | 'torres' | 'bispos' | 'cavalos' | 'rainha' | 'completa';
 /** Os jogos, na ordem em que a criança aprende; `world` = mundo que precisa estar feito. */
@@ -104,8 +105,9 @@ export function HomeMini({ back, white, black, px, onEnd }: { back: string; whit
   const [sel, setSel] = useState<string | null>(null);
   const [last, setLast] = useState<{ from: string; to: string; n: number } | null>(null);
   const [ask, setAsk] = useState<{ prev: Battle; text: string } | null>(null);
+  useFala(ask?.text, true);
   const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>(null);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(false); const { later } = useLater();
   const who = g.turn === 'w' ? white : black;
   const legal = useMemo(() => battleMoves(g, g.turn), [g]);
   const mine = sel ? legal.filter(m => m.from === sel) : [];
@@ -116,7 +118,7 @@ export function HomeMini({ back, white, black, px, onEnd }: { back: string; whit
     if (!w) return;
     setDone(true);
     const why = [...g.w, ...g.b].some(p => p.kind === 'p' && (p.at.endsWith('6') && g.w.includes(p) || p.at.endsWith('1') && g.b.includes(p))) ? 'Um peão chegou do outro lado!' : !g.w.length || !g.b.length ? 'Capturou todas as peças!' : `Pontos: ${g.pts.w} a ${g.pts.b}.`;
-    setTimeout(() => onEnd({ winner: w, why }), 1900);
+    later(() => onEnd({ winner: w, why }), 1900);
   }, [g, ask]);
   const play = (m: BMove) => {
     const warn = who.help ? warnAfter(g, m) : null;
@@ -164,23 +166,27 @@ export function HomeMini({ back, white, black, px, onEnd }: { back: string; whit
 
 /** Partida completa 8×8 entre duas pessoas. `flip` vira o tabuleiro para quem joga. */
 export function HomeFull({ white, black, px, onEnd }: { white: Player; black: Player; px: number; onEnd: (e: End) => void }) {
-  const [fen, setFen] = useState(new Chess().fen());
+  const [game] = useState(() => new Chess()); // a partida inteira: o empate por repetição precisa do histórico
+  const [fen, setFen] = useState(() => game.fen());
   const [last, setLast] = useState<{ from: string; to: string } | null>(null);
-  const [hist, setHist] = useState<string[]>([]);
   const [ask, setAsk] = useState<string | null>(null);
+  useFala(ask, true);
   const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>(null);
   const [flip, setFlip] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(false); const { later } = useLater();
   const c = useMemo(() => new Chess(fen), [fen]);
   const turn = c.turn(); const who = turn === 'w' ? white : black;
   const onMove = (m: { from: string; to: string; promotion?: string }) => {
     if (done || ask) return;
-    const n = new Chess(fen); let mv;
+    const n = game; let mv;
     try { mv = n.move({ ...m, promotion: m.promotion ?? 'q' }); } catch { return; }
     sfx(mv.captured ? 'capture' : 'move');
-    setHist(h => [...h, fen]); setFen(n.fen()); setLast({ from: mv.from, to: mv.to });
-    if (n.isCheckmate()) { setDone(true); setMsg({ t: 'XEQUE-MATE!', tone: 'ok' }); setTimeout(() => onEnd({ winner: turn, why: 'Xeque-mate!' }), 2600 + capturePause(!!mv.captured)); return; }
-    if (n.isDraw() || n.isStalemate()) { setDone(true); setTimeout(() => onEnd({ winner: 'd', why: n.isStalemate() ? 'O rei não tinha jogada e não estava em xeque (afogado).' : 'Ninguém consegue dar xeque-mate.' }), 1900); return; }
+    setFen(n.fen()); setLast({ from: mv.from, to: mv.to });
+    if (n.isCheckmate()) { setDone(true); setMsg({ t: 'XEQUE-MATE!', tone: 'ok' }); later(() => onEnd({ winner: turn, why: 'Xeque-mate!' }), 2600 + capturePause(!!mv.captured)); return; }
+    // Empate sem querer: a Faísca de quem jogou pergunta antes de a partida acabar.
+    const slip = who.help ? drawSlip(n) : null;
+    if (slip) { setAsk(`${who.name}, assim dá empate! ${drawText(slip).replace(' Dá empate.', '')} Quer voltar a jogada?`); return; }
+    if (n.isDraw()) { tie(); return; }
     // Ajuda da Faísca: a jogada deixou alguma peça para ser capturada de graça?
     const threat = who.help ? freeCapture(n) : null;
     if (threat && threat.gain >= 2) {
@@ -189,7 +195,8 @@ export function HomeFull({ white, black, px, onEnd }: { white: Player; black: Pl
     }
     setMsg(n.inCheck() ? { t: 'Xeque!', tone: 'ok' } : mv.captured ? { t: `${who.name} capturou ${umA(mv.captured as Kind)}!`, tone: 'ok' } : null);
   };
-  const undo = () => { const prev = hist[hist.length - 1]; if (!prev) return; setFen(prev); setHist(h => h.slice(0, -1)); setLast(null); setAsk(null); setMsg(null); };
+  const tie = () => { const why = drawText(drawReason(game)!); setDone(true); setAsk(null); setMsg({ t: `Empate! ${why}` }); later(() => onEnd({ winner: 'd', why }), 1900); };
+  const undo = () => { if (!game.undo()) return; setFen(game.fen()); setLast(null); setAsk(null); setMsg(null); };
   return (
     <View style={{ gap: 10 }}>
       <TurnBar name={who.name} color={turn} check={c.inCheck()} />
@@ -205,7 +212,7 @@ export function HomeFull({ white, black, px, onEnd }: { white: Player; black: Pl
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <KBtn small title="Voltar jogada" onPress={undo} style={{ flex: 1 }} />
-            <KBtn small kind="white" title="Seguir assim" onPress={() => setAsk(null)} style={{ flex: 1 }} />
+            <KBtn small kind="white" title="Seguir assim" onPress={() => (game.isDraw() ? tie() : setAsk(null))} style={{ flex: 1 }} />
           </View>
         </View>
       ) : <Line who="k" text={msg?.t ?? 'Ganha quem der xeque-mate.'} tone={msg?.tone} />}

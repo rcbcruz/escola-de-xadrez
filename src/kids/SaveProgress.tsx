@@ -16,8 +16,12 @@ const linkOf = (k: Kid) => `${window.location.origin}${window.location.pathname.
 /** Perfil que chegou por um link aberto agora (e tira o código do endereço). */
 export function kidFromLink(): Kid | null {
   if (!web || !window.location.hash.includes('XQ1.')) return null;
-  return unpackKid(decodeURIComponent(window.location.hash));
+  // Um `%` solto no fim de um link cortado não pode derrubar a abertura.
+  let hash = window.location.hash; try { hash = decodeURIComponent(hash); } catch {}
+  return unpackKid(hash);
 }
+/** O endereço traz uma cópia que não dá para ler (link cortado no meio). */
+export const brokenLink = () => web && window.location.hash.startsWith('#XQ') && !kidFromLink();
 export const clearLink = () => { if (web) window.history.replaceState(null, '', window.location.pathname + window.location.search); };
 
 export default function SaveProgress() {

@@ -10,7 +10,8 @@ import { BurstCtx, PieceFxCtx, PieceSkinCtx, PieceState } from './PieceSkin';
 import { Captured, Slide, useShake } from './Fx';
 import { DROP_SLACK, nearSquare, TAP_SLACK } from './snap';
 
-export type Arrow = { from: string; to: string; color?: string };
+/** `kind`: 'perigo' = tracejada com ✕ na ponta, 'dica' = cheia (dá para distinguir sem cor). */
+export type Arrow = { from: string; to: string; color?: string; kind?: 'perigo' | 'dica' };
 type Mv = { from: string; to: string; promotion?: string };
 type Props = {
   fen: string; size: number; flip?: boolean;
@@ -121,7 +122,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
   const dropped = useRef<string | null>(null);
   const noSlide = useRef(false);
   const live = useRef<any>({});
-  live.current = { tap, play, mine, destsOf, sqAt, s, chess, pre, setPre, sel, near };
+  live.current = { tap, play, mine, destsOf, sqAt, s, chess, pre, setPre, sel, near, touch: pfx?.touch };
   const g = useRef({ start: { x: 0, y: 0 }, down: null as string | null, can: false, dragging: false, hover: null as string | null }).current;
   const lift = Platform.OS === 'web' ? 0 : 0.35;
   const pan = useMemo(() => PanResponder.create({
@@ -129,7 +130,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
     onMoveShouldSetPanResponder: () => true,
     onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: e => {
-      const L = live.current;
+      const L = live.current; L.touch?.();
       g.start = { x: e.nativeEvent.locationX, y: e.nativeEvent.locationY };
       g.down = L.sqAt(g.start.x, g.start.y); g.dragging = false; g.hover = null;
       g.can = !!g.down && L.mine(g.down);
@@ -176,7 +177,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
   type Capt = { key: string; sq: string; code: string; hit: number; drop: boolean; dir: number; on: boolean };
   const capts = useRef<Capt[]>([]);
   /** O golpe da última jogada (fica até a próxima, para a peça não andar de novo quando a cena termina). */ const strike = useRef<Capt | null>(null);
-  const extra = useRef<{ key: string; rook?: { sq: string; from: string }; promo?: { sq: string; code: string }; check?: { sq: string; mate: boolean }; wait: number; /** Espera a cena da captura antes da festa (promoção, xeque, mate). */ rest: number }>({ key: '', wait: 0, rest: 0 });
+  const extra = useRef<{ key: string; rook?: { sq: string; from: string }; promo?: { sq: string; code: string }; check?: { sq: string; mate: boolean; loser: 'w' | 'b' }; wait: number; /** Espera a cena da captura antes da festa (promoção, xeque, mate). */ rest: number }>({ key: '', wait: 0, rest: 0 });
   /** Jogada cuja pancada (ou chegada) já aconteceu, e a captura que está assustando as vizinhas. */
   const arrived = useRef<string | null>(null); const [gasp, setGasp] = useState<string | null>(null);
   if (prevBoard.current.fen !== fen) {
@@ -199,7 +200,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
       const castle = now?.type === 'k' && Math.abs(FILES.indexOf(last.from[0]) - FILES.indexOf(last.to[0])) === 2; const rank = last.to[1];
       let ck: { sq: string; mate: boolean } | undefined;
       if (chess.inCheck()) for (const row of board) for (const p of row) if (p && p.type === 'k' && p.color === chess.turn()) ck = { sq: p.square, mate: chess.isCheckmate() };
-      extra.current = { key: moveKey!, wait, rest: took ? 1050 : 0, check: ck,
+      extra.current = { key: moveKey!, wait, rest: took ? 1050 : 0, check: ck && { ...ck, loser: chess.turn() },
         rook: castle ? (last.to[0] === 'g' ? { sq: 'f' + rank, from: 'h' + rank } : { sq: 'd' + rank, from: 'a' + rank }) : undefined,
         promo: mover?.type === 'p' && now && now.type !== 'p' ? { sq: last.to, code: now.color + now.type.toUpperCase() } : undefined };
     }
@@ -283,13 +284,24 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
       ? <Circle key={'t' + sq} cx={x + 0.5} cy={y + 0.5} r={0.45} stroke="rgba(18,26,43,0.35)" strokeWidth={0.08} fill="none" />
       : <Circle key={'t' + sq} cx={x + 0.5} cy={y + 0.5} r={0.16} fill="rgba(18,26,43,0.32)" />);
   });
+  // No Xequinho o xeque também tem um anel grosso em volta da casa (não depende só do vermelho).
+  if (pfx?.kidDots && checkSq) { const { x, y } = pos(checkSq); overlay.push(<G key="xq"><Circle cx={x + 0.5} cy={y + 0.5} r={0.46} stroke="#26324d" strokeWidth={0.08} fill="none" /><Circle cx={x + 0.5} cy={y + 0.5} r={0.39} stroke="#ffffff" strokeWidth={0.05} fill="none" /></G>); }
   if (hover && drag) { const { x, y } = pos(hover); overlay.push(<Rect key="hov" x={x + 0.04} y={y + 0.04} width={0.92} height={0.92} fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth={0.08} />); }
   arrows.forEach((a, i) => {
     const A = pos(a.from), B = pos(a.to);
     const x1 = A.x + 0.5, y1 = A.y + 0.5, x2 = B.x + 0.5, y2 = B.y + 0.5;
     const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
     const hx = x2 - ux * 0.38, hy = y2 - uy * 0.38;
-    const col = a.color ?? 'rgba(95,211,154,0.92)';
+    const col = (a.kind && pfx?.tones?.[a.kind]) || a.color || 'rgba(95,211,154,0.92)';
+    if (a.kind === 'perigo') {
+      const cx = x2 - ux * 0.22, cy = y2 - uy * 0.22, k = 0.17;
+      const xis = (w: number, c: string) => [1, -1].map(d => <Line key={w + '' + d} x1={cx - k} y1={cy - k * d} x2={cx + k} y2={cy + k * d} stroke={c} strokeWidth={w} strokeLinecap="round" />);
+      overlay.push(<G key={'a' + i} opacity={0.95}>
+        <Line x1={x1 + ux * 0.15} y1={y1 + uy * 0.15} x2={cx - ux * 0.28} y2={cy - uy * 0.28} stroke={col} strokeWidth={0.15} strokeDasharray="0.22 0.14" />
+        {xis(0.22, '#ffffff')}{xis(0.13, col)}
+      </G>);
+      return;
+    }
     overlay.push(<G key={'a' + i} opacity={0.9}>
       <Line x1={x1 + ux * 0.15} y1={y1 + uy * 0.15} x2={hx} y2={hy} stroke={col} strokeWidth={0.17} strokeLinecap="round" />
       <Polygon points={`${x2 - ux * 0.08},${y2 - uy * 0.08} ${hx - uy * 0.27},${hy + ux * 0.27} ${hx + uy * 0.27},${hy - ux * 0.27}`} fill={col} />
@@ -311,8 +323,8 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
       {pfx?.name && sel && !drag && chess.get(sel as any) ? (() => { const p = chess.get(sel as any)!; const q = pos(sel); return <View key={'nome' + sel} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: size, height: size, zIndex: 9 }}>{pfx.name!(p.color + p.type.toUpperCase(), s, q.x, q.y)}</View>; })() : null}
       {pfx?.promote && extra.current.promo ? (() => { const e = extra.current; const q = pos(e.promo!.sq); return <View key={'pro' + e.key} pointerEvents="none" style={{ position: 'absolute', left: q.x * s, top: q.y * s, width: s, height: s, zIndex: 7 }}>{pfx.promote!(e.promo!.code, s, e.wait + 120 + e.rest, q.x)}</View>; })() : null}
       {pfx?.check && extra.current.check ? (() => {
-        const e = extra.current; const { sq, mate } = e.check!; const q = pos(sq);
-        return <View key={'chk' + e.key} pointerEvents="none" style={{ position: 'absolute', left: mate ? size / 2 - s / 2 : q.x * s, top: mate ? size / 2 - s / 2 : q.y * s, width: s, height: s, zIndex: 8 }}>{pfx.check!(s, mate, mate ? 0 : q.x < 1 ? 0.7 : q.x > 6 ? -0.7 : 0, mate ? 0 : q.y < 1 ? 0.85 : -0.85, e.wait + (e.rest || (mate ? 520 : 260)) + (e.promo ? 700 : 0))}</View>;
+        const e = extra.current; const { sq, mate, loser } = e.check!; const q = pos(sq);
+        return <View key={'chk' + e.key} pointerEvents="none" style={{ position: 'absolute', left: mate ? size / 2 - s / 2 : q.x * s, top: mate ? size / 2 - s / 2 : q.y * s, width: s, height: s, zIndex: 8 }}>{pfx.check!(s, mate, mate ? 0 : q.x < 1 ? 0.7 : q.x > 6 ? -0.7 : 0, mate ? 0 : q.y < 1 ? 0.85 : -0.85, e.wait + (e.rest || (mate ? 520 : 260)) + (e.promo ? 700 : 0), loser)}</View>;
       })() : null}
       {badge ? (() => { const { x, y } = pos(badge.square); const b = s * 0.42; return <View pointerEvents="none" style={{ position: 'absolute', left: Math.min(size - b, (x + 1) * s - b * 0.7), top: Math.max(0, y * s - b * 0.3) }}><ClassIcon cls={badge.cls} size={b} /></View>; })() : null}
       {drag ? (

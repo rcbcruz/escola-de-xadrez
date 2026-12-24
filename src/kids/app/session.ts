@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { countEvent } from '../../analytics';
 import { OLD_IDS } from '../arena';
+import { due, minute, PAUSE_AFTER, seen } from '../breaks';
 import { onKid } from '../events';
 import { migrateMentor } from '../mentors';
 import { setCalm } from '../motion';
@@ -57,24 +58,29 @@ function upgrade(old: Kid): Kid {
   return k;
 }
 
-export const PAUSE_AFTER = 20; // minutos seguidos
+export { PAUSE_AFTER };
 /** Conta os minutos de uso (só com o app na tela), sugere uma pausa depois de `PAUSE_AFTER` minutos seguidos e avisa quando acaba o
  *  tempo combinado com os pais (`kid.limit`). Nunca no meio de uma partida: espera ela terminar. */
 export function usePlayTime(kid: Kid | null, v: KView, save: Save, onRest: (why: 'pausa' | 'limite') => void) {
-  const run = useRef({ min: 0, pause: false });
   useEffect(() => {
-    const id = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      if (++run.current.min === PAUSE_AFTER) run.current.pause = true;
+    if (!kid) return; const id = kid.id;
+    const shown = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+    seen(id);
+    const timer = setInterval(() => {
+      if (!shown()) return;
+      minute(id);
       save(k => ({ ...k, minutes: { ...k.minutes, [today()]: (k.minutes[today()] ?? 0) + 1 } }));
     }, 60000);
-    return () => clearInterval(id);
+    // O descanso se mede de quando a criança saiu: ao esconder o app e ao deixar o perfil.
+    const mark = () => { seen(id); };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', mark);
+    return () => { clearInterval(timer); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', mark); if (shown()) seen(id); };
   }, [kid?.id]);
   const left = kid ? minutesLeft(kid) : null;
   useEffect(() => {
     if (!kid || v.k === 'rest' || PLAYING.includes(v.k)) return;
     if (left === 0) onRest('limite');
-    else if (run.current.pause) { run.current.pause = false; onRest('pausa'); }
+    else if (due(seen(kid.id))) onRest('pausa');
   }, [v.k, left, kid?.minutes[today()]]);
 }
 

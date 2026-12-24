@@ -1,22 +1,30 @@
 // Confere as fases do Kids: par mínimo das coletas, rodadas de fuga possíveis, quiz e mates.
 import { Chess } from 'chess.js';
+import { acabou, esvaziar, Fila, pedir, SEM_FALA, trocarTela } from '../src/kids/falas';
 import { CORE, TRAIL, WORLDS } from '../src/kids/data';
 import { dailyLevel, rng } from '../src/kids/daily';
 import { activeSeason, easter, SEASONS } from '../src/kids/season';
-import { SKINS } from '../src/kids/skins';
+import { COINS, coinsOf, kidBoard, pathCoins, SKINS } from '../src/kids/skins';
+import { boardById, BOARDS, marksAt } from '../src/kids/boards';
+import { buyItem, phaseCoins, SHOP, toggleWish, wishOf } from '../src/kids/shop';
 import { BODIES } from '../src/kids/bodies';
 import { BOARD_SHAPES, boardPaint, lum } from '../src/kids/boardPieces';
+import { fixTrash, fromTrash, purgeKid, restoreData, sweepTrash, toTrash, TRASH_DAYS } from '../src/kids/keep';
 import { addCopy, fixKid, fixKids, mergeKid, packKid, unpackKid } from '../src/kids/safe';
 import { stageOf } from '../src/kids/stage';
-import { botById, botMove } from '../src/kids/arena';
+import { botById, botMove, isChampion, nextFoe } from '../src/kids/arena';
 import { bars, notesOf, SONGS } from '../src/kids/songs';
 import { MAX_RETRY, Played, replayOf } from '../src/kids/replay';
+import { dropGame, findGame, openGame, playedOf, putGame, SAVED_MAX, SavedGame, savedList, timesHere } from '../src/kids/saved';
 import { gradeMove, summary } from '../src/kids/analysis';
 import { chooseLine, ENGINE, FOES, freeBot, jsMove, lastPick, RATINGS } from '../src/kids/free';
-import { BADGES, badgesOf } from '../src/kids/badges';
+import { BADGE_COINS, BADGES, badgesOf, newBadges, takeBadges } from '../src/kids/badges';
 import { unlockAll } from '../src/kids/testKid';
 import { DROP_SLACK, nearSquare, TAP_SLACK } from '../src/components/snap';
-import { firstGameDone, minutesLeft, nextLevel, skipBasics, today } from '../src/kids/profiles';
+import { islandMark, newIsland, nextGoal } from '../src/kids/goal';
+import { script } from '../src/kids/roteiro';
+import { finaleTale, partyTale, storyTale } from '../src/kids/tale';
+import { countToday, dailyOf, firstGameDone, minutesLeft, MISSIONS, nextLevel, skipBasics, today } from '../src/kids/profiles';
 import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, Board, danger, heroMoves, riskyMove, VALUE, warnAfter } from '../src/kids/engine';
 let bad = 0; const fail = (m: string) => { console.log('ERRO', m); bad++; };
 for (const w of WORLDS) for (const l of w.levels) {
@@ -271,8 +279,191 @@ for (const [id, list] of Object.entries(SONGS)) for (const s of list!) {
   if (!firstGameDone(j) || j.coins !== 0) fail('já joga: a Liga não abriu');
   console.log('ok já sabe jogar');
 }
+// Partida guardada: vai e volta igual (com histórico, dicas e voltas), a que acabou não volta e dado estragado não derruba.
+{
+  const at = (line: string) => { const c = new Chess(); line.split(' ').forEach(m => c.move(m)); return c; };
+  const g = (line: string, extra: Partial<SavedGame> = {}): SavedGame => ({ kind: 'liga', foe: 'bop', color: 'w', moves: line.split(' '), hints: 1, undos: 2, ...extra });
+  const c = at('e4 e5 Nf3 Nc6 Bb5'); const saved = savedList(JSON.parse(JSON.stringify(putGame([], g(c.history().join(' ')))))); const o = openGame(saved[0]);
+  if (o?.fen() !== c.fen() || saved[0].hints !== 1 || saved[0].undos !== 2) fail('partida guardada não voltou igual');
+  if (JSON.stringify(playedOf(o!)) !== JSON.stringify([{ pre: new Chess().fen(), san: 'e4' }, { pre: at('e4 e5').fen(), san: 'Nf3' }, { pre: at('e4 e5 Nf3 Nc6').fen(), san: 'Bb5' }])) fail('jogadas da criança da partida guardada');
+  // Voltar jogada depois de continuar: as duas últimas saem, como se nunca tivesse saído.
+  const u = openGame(g('e4 e5 Nf3 Nc6'))!; do u.undo(); while (u.turn() !== 'w'); if (u.fen() !== at('e4 e5').fen()) fail('voltar jogada na partida continuada');
+  for (const [why, x] of [['mate', g('f3 e5 g4 Qh4#')], ['jogada impossível', g('e4 e4')], ['vazia', g('', { moves: [] })], ['empate já feito', g('Nf3 Nf6 Ng1 Ng8 Nf3 Nf6 Ng1 Ng8')]] as const) if (openGame(x)) fail('partida que não continua voltou: ' + why);
+  for (const x of [null, 7, 'x', {}, [null], [{ kind: 'liga' }], [{ ...g('e4'), moves: [1] }], [{ ...g('e4'), hints: 'x' }], [{ ...g('e4'), kind: 'livre' }], [{ ...g('e4'), kind: 'torneio' }]]) if (savedList(x).length) fail('dado estragado passou: ' + JSON.stringify(x));
+  // Uma por adversário, a última na frente, no máximo SAVED_MAX; terminou, some só ela.
+  let l: SavedGame[] = []; for (const foe of ['bip', 'bop', 'ferrugem', 'dragao']) l = putGame(l, g('e4', { foe })); l = putGame(l, g('d4', { foe: 'bop' }));
+  if (l.map(x => x.foe).join() !== 'bop,dragao,ferrugem' || l.length !== SAVED_MAX || l[0].moves[0] !== 'd4') fail('lista de partidas guardadas: ' + l.map(x => x.foe));
+  if (dropGame(l, { kind: 'liga', foe: 'bop' }).length !== 2 || findGame(l, { kind: 'mestre', foe: 'bop' })) fail('apagar a partida guardada');
+  // Repetição: só existe com o histórico (a partida recriada pela posição nunca empata).
+  const r = at('e4 e5 Nf3 Nf6 Ng1 Ng8'); if (timesHere(r) !== 2 || r.isGameOver()) fail('segunda vez na mesma posição'); for (const m of ['Nf3', 'Nf6', 'Ng1', 'Ng8']) r.move(m);
+  if (timesHere(r) !== 3 || !r.isThreefoldRepetition() || r.history().length !== 10 || new Chess(r.fen()).isGameOver()) fail('terceira vez na mesma posição');
+  console.log('ok partida guardada');
+}
 // Trilha: cada mundo com as fases do CORE, terminando na partida completa.
 for (const w of TRAIL) { const ids = w.levels.filter(l => !l.bonus).map(l => l.id).join(); if (ids !== (CORE[w.id] ?? []).join()) fail(`trilha de ${w.id}: ${ids}`); }
 if (TRAIL[TRAIL.length - 1]?.id !== 'amigo') fail('a trilha não termina na partida completa');
 console.log('trilha:', TRAIL.map(w => `${w.id}(${w.levels.filter(l => !l.bonus).length})`).join(' → '), '=', TRAIL.reduce((a, w) => a + w.levels.filter(l => !l.bonus).length, 0), 'fases');
+// Fila de falas: a instrução não é cortada, só o último recado espera, pergunta fura e troca de tela limpa.
+{
+  const is = (p: { tocar: string | null; parar: boolean; fila: Fila }, want: unknown[], what: string) => { const got = [p.tocar, p.parar, p.fila.now?.t ?? null, p.fila.next?.t ?? null]; if (JSON.stringify(got) !== JSON.stringify(want)) fail(`fila de falas, ${what}: ${JSON.stringify(got)}`); return p.fila; };
+  let f = is(pedir(SEM_FALA, 'instrução', false, 0), ['instrução', false, 'instrução', null], 'primeira sai na hora');
+  f = is(pedir(f, 'recado velho', false, 10), [null, false, 'instrução', 'recado velho'], 'recado espera');
+  f = is(pedir(f, 'recado novo', false, 500), [null, false, 'instrução', 'recado novo'], 'só o último espera');
+  f = is(pedir(f, 'instrução', false, 600), [null, false, 'instrução', 'recado novo'], 'a mesma fala não repete');
+  is(acabou(f), ['recado novo', false, 'recado novo', null], 'o recado vem depois');
+  is(pedir(f, 'Quer voltar a jogada?', true, 700), ['Quer voltar a jogada?', true, 'Quer voltar a jogada?', null], 'pergunta fura a fila');
+  is(esvaziar(), [null, true, null, null], 'toque na peça cala');
+  is(trocarTela(f, 5000), [null, true, null, null], 'troca de tela cala a tela anterior');
+  is(trocarTela(pedir(f, 'enunciado', true, 5000).fila, 5001), [null, false, 'enunciado', null], 'o enunciado pedido no mesmo toque continua');
+  is(trocarTela(pedir(f, 'nova', false, 5000).fila, 5001), ['nova', true, 'nova', null], 'o recado do mesmo toque toma o lugar da tela velha');
+  console.log('ok fila de falas');
+}
+// Festa: medalha só de quem jogou, paga uma vez; missões, Caminho do Mestre e quem vem depois da vitória.
+{
+  const blank: any = { id: 'x', name: 'T', avatar: 'p', age: 'medio', voice: false, stars: {}, seen: [], minutes: {}, belts: [], created: 0 };
+  // Pular o começo dá estrelas para abrir o caminho, nunca medalha.
+  for (const st of ['zero', 'pecas', 'joga'] as const) { const got = badgesOf(skipBasics(blank, st)).map(b => b.id); if (got.length) fail(`começar por "${st}" já dá medalha: ${got}`); }
+  const j = skipBasics(blank, 'joga'); const has = (k: any, id: string) => badgesOf(k).some(b => b.id === id);
+  if (!has({ ...j, stats: { p1: { plays: 1, wins: 1, quits: 0, ms: 1 } } }, 'primeira')) fail('fase pulada e depois jogada (1 estrela) não vale medalha');
+  if (!has({ ...j, stars: { ...j.stars, p1: 3 } }, 'primeira')) fail('fase pulada e melhorada não vale medalha');
+  if (!has({ ...j, badges: ['trilha'] }, 'trilha')) fail('medalha já pega sumiu do álbum');
+  // Pegar todas de uma vez paga cada uma só uma vez.
+  const w = { ...blank, coins: 7, stars: { p1: 3 }, arena: { bip: { wins: 1, games: 1, stars: 3 } } }; const t = takeBadges(w);
+  if (newBadges(w).map(b => b.id).join() !== 'primeira,liga1' || t.coins !== 7 + 2 * BADGE_COINS || t.badges?.join() !== 'primeira,liga1') fail('pegar conquistas: ' + JSON.stringify([t.coins, t.badges]));
+  if (takeBadges(t) !== t || newBadges(t).length) fail('a mesma conquista pagou duas vezes');
+  // Missões: desafio, Torneio e partida perdida contam; contador que falta não estraga a conta.
+  const d2 = countToday(countToday(blank, 3)); const ms = MISSIONS(dailyOf(d2)); if (!ms[0].done || ms[1].n !== 3) fail('missões não contam: ' + JSON.stringify(d2.daily));
+  const odd = dailyOf(countToday({ ...blank, daily: { day: today(), tickle: true, claimed: false } }, 2)); if (odd.levels !== 1 || odd.stars !== 2 || !odd.tickle) fail('missão com contador faltando: ' + JSON.stringify(odd));
+  // Caminho do Mestre: só estrela nova paga; o desafio final, uma vez.
+  const p = { ...blank, path: { judit1: 2 } };
+  const pay = [pathCoins(p, 'judit2', 3), pathCoins(p, 'judit1', 3), pathCoins(p, 'judit1', 2), pathCoins(p, 'judit1', 1), pathCoins(p, 'judit5', 1), pathCoins({ ...p, path: { judit5: 1 } }, 'judit5', 3), pathCoins({ ...p, masters: ['judit'] }, 'judit5', 3)];
+  if (pay.join() !== [3 * COINS.step, COINS.step, 0, 0, COINS.duel, 0, 0].join()) fail('moedas do Caminho do Mestre: ' + pay);
+  // Chefão de evento não dá o título da Liga e leva ao robô que falta.
+  if (isChampion('natal') || !isChampion('bagunca') || isChampion('bip')) fail('título da Liga para quem não venceu o último robô');
+  if (nextFoe('bip')?.id !== 'bop' || nextFoe('bagunca') || nextFoe('natal', { bip: { wins: 2 } })?.id !== 'bop' || nextFoe('natal', unlockAll(blank).arena as any)) fail('próximo adversário errado');
+  console.log('ok festa');
+}
+// Tabuleiros da Loja: as duas cores bem separadas e todo aviso à vista nas claras e nas escuras (perigo, também no modo daltônico;
+// peça escolhida nos dois tabuleiros; última jogada; xeque; bolinha). A distância é a de cor do olho (Lab): 0 = igual.
+{
+  const rgb = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const lab = (c: number[]) => { const [r, g, b] = c.map(v => { v /= 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; }); const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const X = f((r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047), Y = f(r * 0.2126 + g * 0.7152 + b * 0.0722), Z = f((r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883); return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
+  const far = (a: number[], b: number[]) => { const A = lab(a), B = lab(b); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
+  const SIGNS: [string, number[], number, number][] = [['perigo', [255, 107, 107], 0.5, 20], ['perigo no modo daltônico', [224, 138, 0], 0.55, 25], ['escolhida', [124, 200, 255], 0.45, 14], ['escolhida no tabuleiro grande', [56, 160, 255], 0.78, 30], ['última jogada', [255, 200, 60], 0.55, 28], ['xeque', [255, 90, 90], 0.75, 35], ['bolinha', [255, 201, 60], 1, 50]];
+  const missing = (light: string, dark: string) => SIGNS.filter(([, c, a, min]) => [light, dark].some(q => far(rgb(q), rgb(q).map((v, i) => v * (1 - a) + c[i] * a)) < min)).map(x => x[0]);
+  // A régua precisa reprovar casa escura vermelha, amarela e azul forte.
+  if (!missing('#fff4dc', '#d9473f').includes('perigo') || !missing('#fff4dc', '#ffc93c').includes('bolinha') || !missing('#fff4dc', '#5ab0ff').includes('escolhida no tabuleiro grande')) fail('a régua de cor dos tabuleiros não reprova o que devia');
+  for (const b of BOARDS) {
+    const { light, dark } = b.board; const m = missing(light, dark); if (m.length) fail(`tabuleiro ${b.id}: some ${m.join(', ')}`);
+    if (far(rgb(light), rgb(dark)) < 35) fail(`tabuleiro ${b.id}: casas claras e escuras parecidas`);
+    for (const o of [...SKINS, ...BOARDS.filter(x => x !== b)]) if (far(rgb(dark), rgb(o.board.dark)) < 14) fail(`tabuleiro ${b.id} parecido demais com ${o.id}`);
+    for (const x of [0, 1, 2, 3]) for (const y of [0, 1]) if (!marksAt(b, x, y, (x + y) % 2 === 0)?.length) fail(`tabuleiro ${b.id} sem desenho na casa`);
+    if ([...b.dark, ...b.light].flat().some(k => !/^M[-MmLlHhVvCcQqTtAaZz0-9 .,]+$/.test(k.d) || k.o > 1)) fail(`desenho estragado em ${b.id}`);
+  }
+  const ids = [...SKINS.map(s => s.id), ...BOARDS.map(b => b.id)]; if (new Set(ids).size !== ids.length) fail('conjunto e tabuleiro com o mesmo nome (id)');
+  const total = BOARDS.reduce((a, b) => a + b.price, 0); if (BOARDS.some(b => b.price < 40 || b.price > 200)) fail('preço de tabuleiro fora de 40 a 200');
+  console.log('ok tabuleiros da Loja:', BOARDS.length, 'somam', total, 'moedas');
+}
+// Loja: comprar não cobra duas vezes nem fica devendo; o desejo some quando ela compra; o tabuleiro só vale se for dela.
+{
+  const k: any = { id: 'x', name: 'T', avatar: 'p', age: 'medio', voice: false, stars: { p1: 2 }, seen: [], minutes: {}, belts: [], created: 0, coins: 100 }; const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const w = toggleWish(k, 'mar'); if (wishOf(w)?.id !== 'mar' || wishOf(toggleWish(w, 'mar')) || wishOf(toggleWish(k, 'nada')) || toggleWish(w, 'gelo').wish !== 'gelo') fail('Quero este: marcar e desmarcar');
+  const one = buyItem(w, 'mar'); if (one.coins !== 30 || !same(one.owned, ['mar']) || one.wish || wishOf({ ...one, wish: 'mar' })) fail('compra do tabuleiro');
+  if (buyItem(one, 'mar') !== one || buyItem(one, 'salao') !== one || buyItem(one, 'turma') !== one || buyItem(one, 'nada') !== one) fail('compra repetida, sem moeda ou do que não se vende');
+  if (kidBoard(one) !== 'turma' || kidBoard({ ...one, board: 'mar' }) !== 'mar' || kidBoard({ ...k, board: 'mar' }) !== 'turma' || kidBoard({ ...one, board: 'pecas' }) !== 'turma' || kidBoard({ ...one, board: 'mar' }, 'gelo') !== 'mar' || kidBoard(one, 'gelo') !== 'gelo') fail('tabuleiro da criança');
+  // Perfil: guarda, copia e junta. Na escolha vale a deste aparelho; o que foi comprado nos dois se soma.
+  const here: any = { ...one, board: 'mar' }, copy: any = { ...k, owned: ['lua'], board: 'lua', wish: 'mar' }; const m = mergeKid(here, copy);
+  if (m.board !== 'mar' || !same(m.owned, ['mar', 'lua']) || wishOf(m)) fail('juntar cópias: tabuleiro ou desejo');
+  const back = unpackKid(packKid({ ...here, wish: 'gelo' }))!; if (back.board !== 'mar' || back.wish !== 'gelo') fail('a cópia perdeu o tabuleiro ou o desejo');
+  const odd: any = fixKid({ ...here, board: 7, wish: ['mar'] }); if (odd.board !== undefined || odd.wish !== undefined || !same(odd.owned, ['mar'])) fail('tabuleiro ou desejo estragado');
+  const all = unlockAll(k); if (SHOP.some(i => !all.owned!.includes(i.id))) fail('modo teste sem tudo da Loja');
+  // Fase: só estrela nova paga; jogar de novo dá uma moedinha, com teto por dia.
+  const day = (again?: any, d = today()) => ({ ...k, daily: { day: d, levels: 0, stars: 0, tickle: false, claimed: false, again } });
+  const pay = (kid: any, id: string, s: number) => { const p = phaseCoins(kid, id, s); return `${p.coins}/${p.again}`; };
+  if (pay(k, 'p2', 3) !== '3/0' || pay(k, 'p1', 2) !== '1/1' || pay(k, 'p1', 3) !== '2/1' || pay(day(COINS.againMax), 'p1', 2) !== `0/${COINS.againMax}` || pay(day(COINS.againMax), 'p1', 3) !== `1/${COINS.againMax}` || pay(day(COINS.againMax, '2020-01-01'), 'p1', 2) !== '1/1' || pay(day('x'), 'p1', 1) !== '1/1') fail('moedas da fase repetida');
+  let r: any = k, sum = 0; for (let i = 0; i < 40; i++) { const p = phaseCoins(r, 'p1', 2); sum += p.coins; r = day(p.again); } if (sum !== COINS.againMax || coinsOf(k) !== 100) fail(`repetir 40 vezes pagou ${sum}`);
+  if (boardById('mar')!.price !== 70) fail('preço do mar mudou: ajuste o teste do app');
+  console.log('ok Loja:', SHOP.length, 'itens');
+}
+// Restaurar o backup do adulto nunca apaga criança nem estrela.
+{
+  const k = (id: string, name: string, stars: Record<string, number>) => fixKid({ id, name, stars, created: 1 })!;
+  const here = { kids: JSON.stringify([k('n', 'Nina', { p1: 3 })]), 'partida:n': '{}', naoContar: '1', games: '[1]', 'an:x': '{}' };
+  const files: Record<string, string>[] = [{ profile: '{}' }, { kids: '[]' }, { kids: '[{"id":' }, { kids: '7' }, { kids: JSON.stringify([{ id: 'n', stars: { p1: 1, p2: 2 } }]) }];
+  for (const file of files) {
+    const out = restoreData(here, file); const nina = JSON.parse(out.kids ?? '[]')[0];
+    if (nina?.name !== 'Nina' || nina.stars.p1 !== 3 || out['kids.bak'] !== out.kids || !out['partida:n'] || out.naoContar !== '1') fail('backup apagou a Nina: ' + JSON.stringify([file, out]));
+    if (out.games || out['an:x']) fail('backup: o progresso do adulto não foi substituído');
+  }
+  const two = JSON.parse(restoreData(here, { kids: JSON.stringify([k('b', 'Beto', { p1: 2 })]), games: '[2]' }).kids);
+  if (two.map((x: any) => x.name).join() !== 'Nina,Beto') fail('backup não juntou as crianças: ' + JSON.stringify(two));
+  // Lista estragada no aparelho: vale a reserva. Sem reserva e sem crianças no arquivo, o texto fica como está.
+  if (!restoreData({ kids: '[{', 'kids.bak': here.kids }, {}).kids.includes('Nina')) fail('backup ignorou a reserva');
+  if (restoreData({ kids: '[{' }, {}).kids !== '[{') fail('backup apagou o que não soube ler');
+  console.log('ok restaurar backup');
+}
+// Lixeira: apagar e voltar sem perder estrela; vencido o prazo (ou "Apagar de vez"), some de todo lugar, menos os irmãos.
+{
+  const k = (id: string, name: string) => fixKid({ id, name, stars: { p1: 3 }, created: 1 })!;
+  const all = [k('n', 'Nina'), k('b', 'Beto')]; const day = 86400000;
+  const gone = toTrash(all, [], 'n', 1000);
+  if (gone.kids.length !== 1 || gone.trash[0]?.kid.name !== 'Nina') fail('apagar não foi para a lixeira');
+  const back = fromTrash(gone.kids, gone.trash, 'n');
+  if (back.trash.length || back.kids.find(x => x.id === 'n')?.stars.p1 !== 3) fail('não voltou com as estrelas');
+  const data = { kids: JSON.stringify(gone.kids), 'kids.bak': JSON.stringify(all), 'estragado:kids': '[{"name":"Nina","id":"n"', lixeira: JSON.stringify(gone.trash), 'partida:n': '{}', 'partida:b': '{}' };
+  if (sweepTrash(data, 1000 + (TRASH_DAYS - 1) * day) !== data) fail('saiu da lixeira antes do prazo');
+  for (const out of [sweepTrash(data, 1000 + TRASH_DAYS * day), purgeKid(data, 'n')]) {
+    if (/Nina/.test(JSON.stringify(out)) || out['partida:n'] || fixTrash(JSON.parse(out.lixeira)).length) fail('sobrou a Nina: ' + JSON.stringify(out));
+    if (!out.kids.includes('Beto') || !out['kids.bak'].includes('Beto') || !out['partida:b']) fail('apagar de vez mexeu no irmão: ' + JSON.stringify(out));
+  }
+  const only = purgeKid({ kids: '[]', 'kids.bak': JSON.stringify([k('n', 'Nina')]) }, 'n');
+  if (only['kids.bak'] !== undefined) fail('a reserva guardou o último perfil apagado');
+  console.log('ok lixeira');
+}
+// O fio da aventura (JOGAR): um perfil em cada capítulo, e ninguém volta atrás.
+{
+  const blank: any = { id: 'x', name: 'T', avatar: 'p', age: 'medio', voice: false, stars: {}, seen: [], minutes: {}, belts: [], created: 0 };
+  const done = skipBasics(blank, 'joga'); const trail = { ...done, start: undefined };
+  const seen = { ...trail, seen: ['coroacao'] }; const champ = { ...seen, mentor: 'judit' };
+  const beat = (...ids: string[]) => Object.fromEntries(ids.map(id => [id, { wins: 1, games: 1, stars: 1 }]));
+  const is = (name: string, k: any, want: string) => {
+    const g = nextGoal(k); const got = g.k === 'level' ? `level ${g.l.id}` : g.k === 'bot' ? `bot ${g.bot.id}` : g.k === 'train' ? `train ${g.bot.level}` : g.k;
+    if (got !== want) fail(`JOGAR (${name}): ${got}, esperado ${want}`);
+  };
+  is('perfil novo', blank, 'level p1');
+  is('sabe as peças', skipBasics(blank, 'pecas'), 'level p3');
+  is('trilha feita', trail, 'party');
+  is('mestre antigo, sem a Festa', { ...trail, mentor: 'judit' }, 'party');
+  is('já joga', done, 'pick');
+  is('já joga, com mestre', { ...done, mentor: 'judit' }, 'bot bip');
+  is('depois da Festa', seen, 'pick');
+  is('com campeão', champ, 'bot bip');
+  is('venceu o Bip', { ...champ, arena: beat('bip') }, 'bot bop');
+  is('chefão', { ...champ, arena: beat('bip', 'bop') }, 'bot ferrugem');
+  is('chefão final', { ...champ, arena: beat('bip', 'bop', 'ferrugem', 'dragao') }, 'bot bagunca');
+  is('perdeu, não venceu', { ...champ, arena: { bip: { wins: 0, games: 3, stars: 0 } } }, 'bot bip');
+  is('venceu tudo', { ...champ, arena: beat('bip', 'bop', 'ferrugem', 'dragao', 'bagunca') }, 'train 3');
+  is('torneio em andamento', { ...champ, arena: beat('bagunca'), train: { level: 9, games: 9, wins: 7, best: 9 } }, 'train 9');
+  is('veterano sem Festa não volta', { ...trail, mentor: 'judit', arena: beat('bip') }, 'bot bop');
+  is('veterano sem mestre', { ...trail, arena: beat('bip') }, 'pick');
+  is('veterano com mundo faltando não volta', { ...champ, stars: { g1: 1 }, arena: beat('bip') }, 'bot bop');
+  // A ilha que abre no mapa: só a próxima da trilha, uma vez, e nunca uma em que a criança já jogou.
+  const isle = (name: string, k: any, want: string | null) => { if (newIsland(k) !== want) fail(`ilha nova (${name}): ${newIsland(k)}, esperado ${want}`); };
+  const village = { ...blank, stars: { p1: 1, p2: 1, p3: 1 } };
+  isle('perfil novo', blank, null); isle('terminou a vila', village, 'torre'); isle('já viu abrir', { ...village, seen: [islandMark('torre')] }, null);
+  isle('já jogou na torre', { ...village, stars: { ...village.stars, r1: 2 } }, null); isle('trilha feita', trail, null);
+  const knows = skipBasics(blank, 'pecas'); isle('sabe as peças', knows, null); isle('sabe as peças e fez a vila', { ...knows, stars: { ...knows.stars, p3: 1 } }, 'torre');
+  console.log('ok fio da aventura');
+}
+// A história: cada mundo da trilha termina com uma fala do herói, curta e no roteiro de gravação.
+{
+  const say = new Set(script().map(l => l.text));
+  for (const w of TRAIL) { if (!w.outro) fail(w.id + ' sem a fala de mundo completo'); else { if (w.outro.length > 95) fail(w.id + ': fala de mundo completo comprida'); if (!say.has(w.outro)) fail(w.id + ': fala fora do roteiro'); } }
+  // Os filmes entram no roteiro, menos as falas com o nome da criança; a Festa só tem o desafio enquanto o Lorde não perdeu.
+  for (const l of [...storyTale('Ana'), ...partyTale('Ana', 'Vamos!'), ...finaleTale('Ana')]) if (say.has(l.text) === l.text.includes('Ana')) fail('roteiro errado: ' + l.text);
+  if (![...say].some(t => t.includes('Lorde Bagunça'))) fail('o desafio do Lorde não está no roteiro');
+  if (partyTale('Ana').some(l => l.who === 'lorde')) fail('a Festa tem o Lorde mesmo depois de vencido');
+  console.log('ok história');
+}
 console.log(bad ? `${bad} problema(s)` : 'tudo certo'); process.exit(bad ? 1 : 0);

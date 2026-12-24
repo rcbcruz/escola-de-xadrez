@@ -3,9 +3,10 @@
 // Com "Animações calmas" ficam só os desenhos das casas, parados.
 import React, { memo, useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, View } from 'react-native';
-import Svg, { G, Path } from 'react-native-svg';
+import Svg, { G, Path, Rect } from 'react-native-svg';
+import { boardById, BoardId, marksAt, ShopBoard } from './boards';
 import { useCalm } from './motion';
-import type { Skin, SkinId } from './skins';
+import { BoardLook, boardLook, SkinId } from './skins';
 
 const ND = Platform.OS !== 'web';
 export type MotifId = 'estrela' | 'floco' | 'folha' | 'chama' | 'raio' | 'onda' | 'vento' | 'ovo' | 'bandeira' | 'engrenagem' | 'helice' | 'planeta' | 'morcego' | 'concha' | 'balao';
@@ -30,7 +31,7 @@ export const MOTIF: Record<MotifId, { d: string; line?: boolean }> = {
 
 type Way = 'cai' | 'sobe' | 'passa';
 /** Desenho das casas e das partículas de cada conjunto, para onde elas vão e as cores. */
-export const AURA: Record<SkinId, { m: MotifId; way: Way; c: string[]; p?: MotifId }> = {
+export const AURA: Record<SkinId | BoardId, { m: MotifId; way: Way; c: string[]; p?: MotifId }> = {
   turma: { m: 'estrela', way: 'sobe', c: ['#fff3c4', '#ffffff'] },
   bip: { m: 'engrenagem', way: 'passa', c: ['#ffffff', '#5cb86a'] },
   bop: { m: 'helice', way: 'passa', c: ['#ffffff', '#ff9a3d'] },
@@ -51,6 +52,15 @@ export const AURA: Record<SkinId, { m: MotifId; way: Way; c: string[]; p?: Motif
   mequinho: { m: 'folha', way: 'cai', c: ['#ffd23c', '#d8ffb0'] },
   magnus: { m: 'floco', way: 'cai', c: ['#ffffff', '#ffffff'] },
   fischer: { m: 'estrela', way: 'cai', c: ['#ffe38a', '#ffffff'] },
+  // Tabuleiros da Loja: só as partículas (o desenho das casas deles está em boards.ts).
+  madeira: { m: 'folha', way: 'cai', c: ['#f2deb8', '#d8a868'] },
+  lousa: { m: 'estrela', way: 'sobe', c: ['#ffffff', '#ffe38a'] },
+  chocolate: { m: 'estrela', way: 'cai', c: ['#f0c65a', '#f8e6cd'] },
+  mar: { m: 'onda', way: 'passa', c: ['#ffffff', '#ffd2bd'] },
+  doces: { m: 'balao', way: 'sobe', c: ['#ffffff', '#9fe0c8'] },
+  bosque: { m: 'folha', way: 'cai', c: ['#c7e08a', '#ffffff'] },
+  lua: { m: 'planeta', way: 'passa', c: ['#ffe38a', '#ffffff'], p: 'estrela' },
+  salao: { m: 'estrela', way: 'cai', c: ['#ffd98a', '#ffffff'] },
 };
 
 export function Motif({ id, color, size, stroke }: { id: MotifId; color: string; size: number; stroke?: string }) {
@@ -58,8 +68,27 @@ export function Motif({ id, color, size, stroke }: { id: MotifId; color: string;
   return <Svg width={size} height={size} viewBox="-12 -12 24 24"><Path d={m.d} fill={m.line ? 'none' : color} stroke={m.line ? color : stroke} strokeWidth={m.line ? 2.4 : stroke ? 1.6 : 0} strokeLinecap="round" strokeLinejoin="round" /></Svg>;
 }
 
-/** O desenho clarinho das casas escuras. `n` = casas por lado. */
-export const BoardPattern = memo(function BoardPattern({ skin, size, n = 8 }: { skin: Skin; size: number; n?: number }) {
+/** Desenho de uma casa dos tabuleiros da Loja, no meio de (0,0), numa casa de 40×40. */
+const Marks = ({ b, x, y, light }: { b: ShopBoard; x: number; y: number; light: boolean }) => <>{marksAt(b, x, y, light).map((m, i) => <Path key={i} d={m.d} fill={m.w ? 'none' : m.c} stroke={m.w ? m.c : 'none'} strokeWidth={m.w ?? 0} strokeLinecap="round" strokeLinejoin="round" opacity={m.o} />)}</>;
+/** Uma casa só (o tabuleiro pequeno, em que cada casa entra animada). */
+export const SquareArt = memo(function SquareArt({ id, x, y, light, size }: { id: BoardId; x: number; y: number; light: boolean; size: number }) {
+  return <Svg width={size} height={size} viewBox="-20 -20 40 40" style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none"><Marks b={boardById(id)!} x={x} y={y} light={light} /></Svg>;
+});
+/** Enfeite da moldura dos tabuleiros da Loja: uma linha (ouro, listras ou luzinhas) por cima dela. `radius` = canto de fora. */
+export const FrameTrim = ({ id, radius }: { id: string; radius: number }) => {
+  const b = boardById(id); if (!b) return null;
+  const solid = b.edge === 'solid'; const at = solid ? 1.5 : 1;
+  return <View pointerEvents="none" style={{ position: 'absolute', left: at, top: at, right: at, bottom: at, borderRadius: radius - at, borderWidth: solid ? 1.5 : 3, borderStyle: b.edge, borderColor: b.trim }} />;
+};
+
+/** O desenho clarinho das casas escuras (e das claras, nos tabuleiros da Loja). `n` = casas por lado. */
+export const BoardPattern = memo(function BoardPattern({ skin, size, n = 8 }: { skin: BoardLook; size: number; n?: number }) {
+  const own = boardById(skin.id);
+  if (own) return (
+    <Svg width={size} height={size} viewBox={`0 0 ${n * 40} ${n * 40}`} style={{ position: 'absolute' }} pointerEvents="none">
+      {Array.from({ length: n * n }, (_, i) => { const x = i % n, y = Math.floor(i / n); return <G key={i} transform={`translate(${x * 40 + 20} ${y * 40 + 20})`}><Marks b={own} x={x} y={y} light={(x + n - 1 - y) % 2 === 1} /></G>; })}
+    </Svg>
+  );
   const m = MOTIF[AURA[skin.id].m];
   const cells: [number, number][] = [];
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if ((x + n - 1 - y) % 2 === 0) cells.push([x, y]);
@@ -70,9 +99,33 @@ export const BoardPattern = memo(function BoardPattern({ skin, size, n = 8 }: { 
   );
 });
 
+/** Tabuleirinho parado, com as cores, os desenhos e a moldura de verdade (vitrine da Loja). `children` = peças por cima, em casas de `s`. */
+export const MiniBoard = memo(function MiniBoard({ id, s, cols = 4, rows = cols, frame = 5, children }: { id: SkinId | BoardId; /** Tamanho da casa. */ s: number; cols?: number; rows?: number; frame?: number; children?: React.ReactNode }) {
+  const b = boardLook(id); const own = boardById(id); const m = MOTIF[AURA[id].m]; const r = Math.min(14, s * 0.3) + frame;
+  return (
+    <View style={{ padding: frame, borderRadius: r, backgroundColor: b.board.frame, alignSelf: 'center' }}>
+      {frame > 3 ? <FrameTrim id={id} radius={r} /> : null}
+      <View style={{ width: cols * s, height: rows * s, borderRadius: r - frame, overflow: 'hidden' }}>
+        <Svg width={cols * s} height={rows * s} viewBox={`0 0 ${cols * 40} ${rows * 40}`} style={{ position: 'absolute' }}>
+          {Array.from({ length: cols * rows }, (_, i) => {
+            const x = i % cols, y = Math.floor(i / cols); const light = (x + y) % 2 === 0;
+            return (
+              <G key={i} transform={`translate(${x * 40 + 20} ${y * 40 + 20})`}>
+                <Rect x={-20.2} y={-20.2} width={40.4} height={40.4} fill={light ? b.board.light : b.board.dark} />
+                {own ? <Marks b={own} x={x} y={y} light={light} /> : light ? null : <Path d={m.d} fill={m.line ? 'none' : '#ffffff'} stroke={m.line ? '#ffffff' : 'none'} strokeWidth={2} strokeLinecap="round" opacity={0.12} />}
+              </G>
+            );
+          })}
+        </Svg>
+        {children}
+      </View>
+    </View>
+  );
+});
+
 const SPOTS = [[0.08, 0], [0.27, 0.42], [0.44, 0.8], [0.61, 0.2], [0.78, 0.6], [0.93, 0.95]] as const;
 /** Partículas passando pelo tabuleiro, bem devagar (um relógio só, 14 s por volta). */
-export const BoardParticles = memo(function BoardParticles({ skin, size, opacity = 0.75 }: { skin: Skin; size: number; opacity?: number }) {
+export const BoardParticles = memo(function BoardParticles({ skin, size, opacity = 0.75 }: { skin: BoardLook; size: number; opacity?: number }) {
   const calm = useCalm(); const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (calm) return;

@@ -12,6 +12,7 @@ import { useTheme } from '../theme';
 import { Btn, Card, Header, Screen, Section, T } from '../ui';
 import KidCard from './KidCard';
 import PrivacyScreen from './PrivacyScreen';
+import TrashCard from './TrashCard';
 import VoiceStudio from './VoiceStudio';
 import WhyChessScreen from './WhyChessScreen';
 
@@ -44,6 +45,7 @@ export default function ParentsScreen() {
       ) : null}
       {!kids.length ? <Card><T>Nenhuma criança ainda neste aparelho. Na tela "Quem vai jogar?", toque em {KIDS_ONLY ? 'Começar a aventura' : 'Modo Kids'} para criar um perfil.</T></Card> : null}
       {kids.map(k => <KidCard key={k.id} k={k} test={test} save={fn => update(k.id, fn)} onDelete={() => remove(k.id)} />)}
+      <TrashCard />
       <SaveProgress />
       <Section title="Para os pais">
         <View style={{ gap: 10 }}>

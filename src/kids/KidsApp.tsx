@@ -4,44 +4,64 @@ import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { ParentGate, PhaseDots } from './app/bits';
+import { useBack } from './app/back';
+import { o } from './arena';
+import { allowMore } from './breaks';
 import { KidApp, KidAppCtx } from './app/ctx';
+import { DockRoom, SlotOut } from './app/dock';
 import { LeagueGameScreen, LeagueScreen, LeagueWinScreen, PrepDoneScreen, PrepScreen, TrainEndScreen, TrainGameScreen } from './app/LeagueScreens';
 import AnalysisScreen from './app/AnalysisScreen';
 import { FreeEndScreen, FreeGameScreen, FreeScreen } from './app/FreeScreens';
 import MapScreen from './app/MapScreen';
 import ReplayScreen from './app/ReplayScreen';
-import { AlbumScreen, DailyDoneScreen, DailyScreen, EXTRA_MINUTES, HomeEndScreen, HomeGameScreen, HomeSetupScreen, PiecesScreen, RestScreen, StoreScreen } from './app/MoreScreens';
+import { AlbumScreen, DailyDoneScreen, DailyScreen, EXTRA_MINUTES, HomeEndScreen, HomeGameScreen, HomeSetupScreen, RestScreen } from './app/MoreScreens';
+import { ItemScreen, PiecesScreen, StoreScreen } from './app/ShopScreens';
 import { DuelScreen, DuelWinScreen, PathScreen, PickScreen, StepDoneScreen, StepScreen, StyleScreen } from './app/PathScreens';
 import { LevelScreen, ResultScreen, WorldScreen } from './app/TrailScreens';
 import { seasonSongs, useKidSettings, useLevelStats, useMusic, usePlayTime } from './app/session';
-import { backOf, KView, openWorld, titleOf, viewKey, worldById } from './app/views';
+import { backOf, depthOf, KView, openWorld, titleOf, viewKey, worldById } from './app/views';
 import { Gear, SettingsSheet } from './Chrome';
+import { CoinBadge, CoinSky, useGaining } from './CoinFly';
 import Coronation from './Coronation';
 import { Level, TRAIL, World } from './data';
+import Finale from './Finale';
+import { nextGoal } from './goal';
 import { kidStage } from './MentorScreens';
 import { mentorById, stageName, stageOf } from './mentors';
-import { CoinPill } from './Pieces';
 import { pieceStyle } from './prefs';
-import { dailyOf, firstGameDone, Kid, syncBelts, today, totalStars, useKids, worldDone } from './profiles';
+import { countToday, Kid, syncBelts, today, totalStars, useKids, worldDone } from './profiles';
 import { Scene } from './Scene';
 import { sfx } from './sfx';
-import { COINS, coinsOf, goldToday, kidSkin, SkinCtx } from './skins';
+import { coinsOf, goldToday, kidBoard, kidSkin, SkinCtx } from './skins';
+import { phaseCoins } from './shop';
 import Story from './Story';
-import { FRAME, K, KF, KidPiece, speak, Star, stopSpeak } from './ui';
+import { FRAME, K, KF, KidPiece, novaTela, speak, Star, stopSpeak } from './ui';
 
-/** Primeira tela: a história, a escolha do mestre (quem já jogou uma partida completa) ou o mapa. */
-const firstView = (k: Kid | null): KView => (!k?.seen.includes('historia') ? { k: 'story' } : !k.mentor && firstGameDone(k) ? { k: 'mentorPick' } : { k: 'map' });
+/** Depois da história: a escolha do campeão, quando é a vez dela (nunca antes da Festa da Coroação), ou o mapa. */
+const afterStory = (k: Kid): KView => (nextGoal(k).k === 'pick' ? { k: 'mentorPick' } : { k: 'map' });
+/** Primeira tela: a história, a escolha do campeão ou o mapa. */
+const firstView = (k: Kid | null): KView => (!k?.seen.includes('historia') ? { k: 'story' } : afterStory(k));
 
 export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () => void }) {
   const { get, update, kids } = useKids(); const kid = get(kidId);
   const ins = useSafeAreaInsets(); const { width, height } = useWindowDimensions();
-  const [v, go] = useState<KView>(() => firstView(kid));
+  const [v, setView] = useState<KView>(() => firstView(kid));
+  // Trocar de tela cala a fala da tela anterior (a pedida no mesmo toque, como o enunciado, continua).
+  const go = (n: KView) => { novaTela(); setView(n); };
   const [gate, setGate] = useState(false); const [gear, setGear] = useState(false);
   const save = (fn: (k: Kid) => Kid) => update(kidId, fn);
   useKidSettings(kid, save);
   usePlayTime(kid, v, save, why => go({ k: 'rest', why }));
   useMusic(kid, v);
   const levelDone = useLevelStats(v, save);
+  // Voltar do aparelho: fecha primeiro a janela aberta; depois faz o mesmo que a seta (na história, o mesmo que "Pular").
+  useBack(depthOf(v) + (gear || gate ? 1 : 0), () => {
+    sfx('pop'); stopSpeak();
+    if (gate) setGate(false);
+    else if (gear) setGear(false);
+    else if (v.k === 'story') storyDone();
+    else go(backOf(v));
+  });
   if (!kid) return null;
 
   // Tamanho da tela: no celular pequeno a margem diminui; no tablet o conteúdo fica mais largo. No celular o tabuleiro vai de
@@ -56,11 +76,12 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     const before = kid.stars[l.id] ?? 0;
     const best = Math.max(before, stars);
     let earned: string | undefined;
+    const { coins } = phaseCoins(kid, l.id, stars);
     save(k => {
-      const nk: Kid = { ...k, stars: { ...k.stars, [l.id]: best } };
+      const nk: Kid = countToday({ ...k, stars: { ...k.stars, [l.id]: best } }, stars);
       nk.belts = syncBelts(nk);
-      const d = dailyOf(k); nk.daily = { ...d, levels: d.levels + 1, stars: d.stars + stars };
-      nk.coins = coinsOf(k) + stars * COINS.star;
+      const pay = phaseCoins(k, l.id, stars); nk.daily = { ...nk.daily!, again: pay.again };
+      nk.coins = coinsOf(k) + pay.coins;
       return nk;
     });
     // `earned` é calculado de novo aqui para a tela (a gravação acima é assíncrona).
@@ -71,7 +92,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     const firstM = !kid.switched;
     const evolve = earned && kid.mentor && firstM && stageOf(kid.belts.length + 1) > stageOf(kid.belts.length) ? stageOf(kid.belts.length + 1) : undefined;
     const prev = totalStars(kid);
-    go({ k: 'result', w: w.id, l: l.id, stars, best, belt: earned, prev, now: prev - before + best, note, evolve });
+    go({ k: 'result', w: w.id, l: l.id, stars, best, belt: earned, prev, now: prev - before + best, note, evolve, coins });
     sfx('win');
   };
 
@@ -81,9 +102,16 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     play: (w, l) => { go({ k: 'level', w: w.id, l: l.id, run: Date.now() }); say(l.say); },
   };
   const seen = (what: string) => save(k => ({ ...k, seen: k.seen.includes(what) ? k.seen : [...k.seen, what] }));
+  const storyDone = () => { seen('historia'); go(afterStory(kid)); };
   // Filmes: ocupam a tela toda, sem o topo.
-  if (v.k === 'party') return <Coronation name={kid.name} voice={!!kid.voice} onDone={() => { seen('coroacao'); go({ k: 'map' }); }} />;
-  if (v.k === 'story') return <Story name={kid.name} voice={!!kid.voice} onDone={() => { seen('historia'); go(kid.mentor || !firstGameDone(kid) ? { k: 'map' } : { k: 'mentorPick' }); }} />;
+  if (v.k === 'party') {
+    // Enquanto o Lorde Bagunça não perder, a Festa acaba com o desafio dele, e o botão leva ao próximo capítulo.
+    const g = nextGoal({ ...kid, seen: [...kid.seen, 'coroacao'] });
+    const [next, to]: [string | undefined, KView] = kid.arena?.bagunca?.wins ? [undefined, { k: 'map' }] : g.k === 'pick' ? ['Escolher meu campeão!', { k: 'mentorPick' }] : g.k === 'bot' ? [`Enfrentar ${o(g.bot)}!`, { k: 'leagueGame', bot: g.bot.id, run: Date.now() }] : ['Vamos lá!', { k: 'map' }];
+    return <Coronation name={kid.name} voice={!!kid.voice} next={next} onDone={on => { seen('coroacao'); go(on ? to : { k: 'map' }); }} />;
+  }
+  if (v.k === 'finale') return <Finale kid={kid} onDone={() => { seen('final'); go({ k: 'map' }); }} />;
+  if (v.k === 'story') return <Story name={kid.name} voice={!!kid.voice} onDone={storyDone} />;
 
   const screen = () => {
     switch (v.k) {
@@ -108,8 +136,9 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       case 'homeSetup': return <HomeSetupScreen />;
       case 'homeGame': return <HomeGameScreen v={v} />;
       case 'homeEnd': return <HomeEndScreen v={v} />;
-      case 'colecao': return <PiecesScreen />;
-      case 'loja': return <StoreScreen />;
+      case 'colecao': return <PiecesScreen v={v} />;
+      case 'loja': return <StoreScreen v={v} />;
+      case 'item': return <ItemScreen key={v.id} v={v} />;
       case 'album': return <AlbumScreen />;
       case 'rest': return <RestScreen why={v.why} onMore={() => setGate(true)} />;
       case 'mentorPick': return <PickScreen />;
@@ -123,13 +152,16 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   };
   return (
     <KidAppCtx.Provider value={app}>
-      <SkinCtx.Provider value={{ w: kidSkin(kid).id, b: 'turma', gold: goldToday(kid) }}>
+      <SkinCtx.Provider value={{ w: kidSkin(kid).id, b: 'turma', board: kidBoard(kid), gold: goldToday(kid) }}>
         <View style={{ flex: 1, backgroundColor: K.bg }}>
           <Scene tint={v.k === 'world' || v.k === 'level' || v.k === 'result' ? worldById(v.w).color : '#9fd4a6'} />
           <View style={{ height: ins.top }} />
-          <TopBar v={v} app={app} tight={width < 390} onGear={() => setGear(true)} />
-          <React.Fragment key={viewKey(v)}>{screen()}</React.Fragment>
-          {gear ? <SettingsSheet onClose={() => setGear(false)} onStory={() => { setGear(false); go({ k: 'story' }); }} onExit={onExit} opts={[
+          <DockRoom slot="top">
+            <TopBar v={v} app={app} tight={width < 390} onGear={() => setGear(true)} />
+            <React.Fragment key={viewKey(v)}>{screen()}</React.Fragment>
+          </DockRoom>
+          <CoinSky />
+          {gear ? <SettingsSheet onClose={() => setGear(false)} onStory={() => { setGear(false); go({ k: 'story' }); }} onFinale={kid.arena?.bagunca?.wins ? () => { setGear(false); go({ k: 'finale' }); } : undefined} onExit={onExit} opts={[
             { id: 'voice', label: 'Voz', sub: 'Os personagens falam as frases em voz alta.', on: !!kid.voice, set: x => save(k => ({ ...k, voice: x })) },
             { id: 'sound', label: 'Sons', sub: 'Musiquinhas e barulhos das jogadas.', on: kid.sound !== false, set: x => save(k => ({ ...k, sound: x })) },
             ...(seasonSongs() ? [{ id: 'music', label: 'Música da festa', sub: 'Toca no mapa e nos menus. Fica quieta nas partidas.', on: kid.music !== false, set: (x: boolean) => save(k => ({ ...k, music: x })) }] : []),
@@ -139,7 +171,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
           {gate ? <ParentGate onCancel={() => setGate(false)} onPass={() => {
             // Fim do tempo combinado: o adulto libera mais um pouco, só hoje.
             if (v.k === 'rest' && v.why === 'limite') save(k => ({ ...k, extra: { [today()]: Math.max(0, (k.minutes[today()] ?? 0) - (k.limit ?? 0)) + EXTRA_MINUTES } }));
-            setGate(false); go({ k: 'map' });
+            allowMore(kid.id); setGate(false); go({ k: 'map' });
           }} /> : null}
         </View>
       </SkinCtx.Provider>
@@ -149,7 +181,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
 
 /** Topo: voltar (ou o avatar, no mapa), nome da tela, estrelas e, onde faz sentido, moedas e ajustes. */
 function TopBar({ v, app, tight, onGear }: { v: KView; app: KidApp; /** Celular estreito: tudo mais junto, para o nome caber. */ tight: boolean; onGear: () => void }) {
-  const { kid, go, mentor } = app; const map = v.k === 'map'; const home = map || v.k === 'rest'; const small = tight && map;
+  const { kid, go, mentor } = app; const gaining = useGaining(); const map = v.k === 'map'; const home = map || v.k === 'rest'; const small = tight && map;
   const round = { alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: K.ink } as const;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: small ? 6 : 10, paddingHorizontal: small ? 10 : 16, paddingTop: 8, paddingBottom: 6 }}>
@@ -161,13 +193,15 @@ function TopBar({ v, app, tight, onGear }: { v: KView; app: KidApp; /** Celular 
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }} numberOfLines={1}>{titleOf(v, kid)}</Text>
         {map ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }} numberOfLines={1}>{mentor ? stageName(mentor, kidStage(kid)) : `${TRAIL.filter(w => worldDone(kid, w.id)).length}/${TRAIL.length} mundos`}</Text> : null}
-        {v.k === 'level' ? <LevelDots v={v} /> : null}
+        {/* Embaixo do nome: as bolinhas das fases e o que o minijogo manda para cima (jogadas, meta, rodadas). */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{v.k === 'level' ? <LevelDots v={v} /> : null}<SlotOut slot="top" /></View>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: small ? 7 : 11, paddingVertical: 6 }}>
+      {/* Na fase em celular estreito o total de estrelas dá lugar às jogadas. */}
+      {tight && v.k === 'level' ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: small ? 7 : 11, paddingVertical: 6 }}>
         <Star size={small ? 17 : 20} /><Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }}>{totalStars(kid)}</Text>
-      </View>
-      {map || v.k === 'colecao' || v.k === 'loja' || v.k === 'leagueWin' || v.k === 'result' ? (
-        <Pressable accessibilityLabel={`${coinsOf(kid)} moedas, abrir a Loja`} onPress={() => { sfx('pop'); go({ k: 'loja' }); }}><CoinPill big={!small} n={coinsOf(kid)} /></Pressable>
+      </View>}
+      {map || gaining || v.k === 'colecao' || v.k === 'loja' || v.k === 'item' || v.k === 'leagueWin' || v.k === 'result' ? (
+        <Pressable accessibilityLabel={`${coinsOf(kid)} moedas, abrir a Loja`} onPress={() => { sfx('pop'); go({ k: 'loja' }); }}><CoinBadge big={!small} n={coinsOf(kid)} /></Pressable>
       ) : null}
       {map ? <Pressable accessibilityLabel="Ajustes" onPress={() => { sfx('pop'); onGear(); }} style={{ ...round, width: 44, height: 44, borderRadius: 22, backgroundColor: K.card }}><Gear size={28} /></Pressable> : null}
     </View>

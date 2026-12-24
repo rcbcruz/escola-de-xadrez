@@ -6,10 +6,12 @@ import { ALL_LEVELS, BELTS, WORLDS, TRAIL, LEAGUE_AFTER, LEGACY_CORE } from './d
 import { Kind } from './engine';
 import { countEvent } from '../analytics';
 import { addCopy, fixKids } from './safe';
+import { fixTrash, fromTrash, toTrash, TRASH_KEY, Trashed } from './keep';
 
 export type Kid = {
   id: string; name: string; avatar: Kind; age: 'pequeno' | 'medio' | 'grande'; voice: boolean; sound?: boolean; calm?: boolean; /** Música de fundo dos eventos (ligada, se não disserem o contrário). */ music?: boolean;
   /** Conjunto de peças e tabuleiro escolhido na Coleção, conjuntos comprados na Loja e moedas (ver skins.ts). */ skin?: string; owned?: string[]; coins?: number;
+  /** Tabuleiro da Loja em uso (`boards.ts`; outro valor = o tabuleiro do conjunto de peças) e o que a criança marcou com "Quero este" (ver shop.ts). */ board?: string; wish?: string;
   /** Missões do dia: o que já fez hoje e se o baú foi aberto. */ daily?: Daily;
   /** Treinos antes dos chefões: melhores estrelas de cada um. */ prep?: Record<string, number>;
   /** Mentor escolhido e estrelas de cada passo do Caminho do Mestre (por id do passo). */ mentor?: string; path?: Record<string, number>;
@@ -28,12 +30,14 @@ export type Kid = {
   stars: Record<string, number>; seen: string[]; minutes: Record<string, number>; belts: { name: string; at: number }[]; created: number;
 };
 export type LevelStat = { plays: number; wins: number; quits: number; ms: number };
-export type Daily = { day: string; levels: number; stars: number; tickle: boolean; claimed: boolean };
+export type Daily = { day: string; levels: number; stars: number; tickle: boolean; claimed: boolean; /** Moedinhas de fase repetida que já saíram hoje (ver `phaseCoins`). */ again?: number };
 export const today = () => new Date().toLocaleDateString('sv-SE');
 export const dailyOf = (k: Kid): Daily => (k.daily?.day === today() ? k.daily : { day: today(), levels: 0, stars: 0, tickle: false, claimed: false });
+/** Soma nas missões do dia uma fase, desafio ou partida terminada (partida perdida também conta: vale jogar até o fim). */
+export const countToday = (k: Kid, stars = 0): Kid => { const d = dailyOf(k); return { ...k, daily: { ...d, levels: (d.levels ?? 0) + 1, stars: (d.stars ?? 0) + stars } }; };
 /** As três missões do dia. */
 export const MISSIONS = (d: Daily) => [
-  { id: 'levels', text: 'Termine 2 fases', done: d.levels >= 2, n: Math.min(d.levels, 2), of: 2 },
+  { id: 'levels', text: 'Termine 2 fases ou partidas', done: d.levels >= 2, n: Math.min(d.levels, 2), of: 2 },
   { id: 'stars', text: 'Ganhe 4 estrelas', done: d.stars >= 4, n: Math.min(d.stars, 4), of: 4 },
   { id: 'tickle', text: 'Faça cócegas num amigo', done: d.tickle, n: d.tickle ? 1 : 0, of: 1 },
 ];
@@ -46,9 +50,12 @@ let raw: unknown = NONE, good: Kid[] = NONE;
 const checked = (x: unknown) => { if (x !== raw) { raw = x; good = fixKids(x); } return good; };
 
 export function useKids() {
-  const { getJSON, setJSON } = useStore();
+  const { getJSON, setJSON, forgetKid } = useStore();
   const kids = checked(getJSON<unknown>('kids', NONE));
   const save = (list: Kid[]) => setJSON('kids', list);
+  const now = () => checked(getJSON<unknown>('kids', NONE));
+  const trash = fixTrash(getJSON<unknown>(TRASH_KEY, NONE));
+  const move = (next: { kids: Kid[]; trash: Trashed[] }) => { setJSON(TRASH_KEY, next.trash); save(next.kids); };
   return {
     kids,
     get: (id: string) => kids.find(k => k.id === id) ?? null,
@@ -58,8 +65,13 @@ export function useKids() {
     },
     update: (id: string, fn: (k: Kid) => Kid) => save(checked(getJSON<unknown>('kids', NONE)).map(k => (k.id === id ? fn(k) : k))),
     /** Perfil que veio de uma cópia: entra na lista ou junta com o que já está aqui. */
-    restore: (copy: Kid) => save(addCopy(checked(getJSON<unknown>('kids', NONE)), copy)),
-    remove: (id: string) => save(kids.filter(k => k.id !== id)),
+    restore: (copy: Kid) => { const b = fromTrash(now(), trash, copy.id); move({ ...b, kids: addCopy(b.kids, copy) }); },
+    /** "Apagar": o perfil fica na lixeira por uns dias (ver keep.ts). */
+    remove: (id: string) => move(toTrash(now(), trash, id, Date.now())),
+    trash,
+    untrash: (id: string) => move(fromTrash(now(), trash, id)),
+    /** "Apagar de vez": sai da lista, da lixeira, das cópias internas e da partida guardada. */
+    purge: (id: string) => { move({ kids: now().filter(k => k.id !== id), trash: trash.filter(t => t.kid.id !== id) }); forgetKid(id); },
   };
 }
 
@@ -86,12 +98,21 @@ export const nextLevel = (k: Kid) => {
  *  para a escolha do mestre e a Liga dos Robôs. As fases puladas ficam com 1 estrela (dá para jogar de novo) e as moedas começam em 0. */
 export type Start = 'zero' | 'pecas' | 'joga';
 export const PLAY_TYPES = ['race', 'battle', 'mate', 'game'];
+/** Fases que o começo escolhido pula. */
+const skippedBy = (start: Start) => (start === 'zero' ? [] : TRAIL.flatMap(w => w.levels.filter(l => !l.bonus && (start === 'joga' || !PLAY_TYPES.includes(l.type))).map(l => l.id)));
 export function skipBasics(k: Kid, start: Start): Kid {
   if (start === 'zero') return k;
   const stars = { ...k.stars };
-  for (const w of TRAIL) for (const l of w.levels) if (!l.bonus && (start === 'joga' || !PLAY_TYPES.includes(l.type))) stars[l.id] = Math.max(stars[l.id] ?? 0, 1);
+  for (const id of skippedBy(start)) stars[id] = Math.max(stars[id] ?? 0, 1);
   return { ...k, stars, coins: k.coins ?? 0, start };
 }
+/** O perfil só com as estrelas ganhas jogando: a que veio de presente ao pular o começo (1 estrela, fase nunca terminada) abre
+ *  o caminho, mas não vale medalha. */
+export const earned = (k: Kid): Kid => {
+  if (!k.start || k.start === 'zero') return k;
+  const gift = new Set(skippedBy(k.start));
+  return { ...k, stars: Object.fromEntries(Object.entries(k.stars).filter(([id, s]) => s > 1 || !gift.has(id) || (k.stats?.[id]?.wins ?? 0) > 0)) };
+};
 /** Minutos que ainda faltam hoje no tempo combinado com os pais, ou `null` quando não há limite. */
 export const minutesLeft = (k: Kid): number | null => (k.limit ? Math.max(0, k.limit + (k.extra?.[today()] ?? 0) - (k.minutes[today()] ?? 0)) : null);
 export const weekMinutes = (k: Kid) => {

@@ -14,6 +14,7 @@ export type Game = { type: 'game' };
 export type BattleL = { type: 'battle'; size: number; w: Piece[]; b: Piece[]; limit: number };
 export type Level = { id: string; name: string; say: string; tip: string; bonus?: boolean } & (Collect | Escape | RaceL | Quiz | Mate | MoveL | Game | BattleL);
 export type World = { id: string; name: string; hero: Kind; char: string; color: string; intro: string[]; levels: Level[]; belt?: Belt; sticker: string;
+  /** O herói, ao terminar o mundo da trilha: o que voltou ao lugar e quem chama agora (`script()` grava). */ outro?: string;
   /** Mundo extra: fora da trilha, abre depois da primeira partida completa (`LEAGUE_AFTER`). */ extra?: boolean;
   /** Mundo da Escola de Táticas (depois da trilha, um abre o outro). */ tactic?: boolean };
 export type Belt = { name: string; color: string; ink: string; tip?: string; title: string };
@@ -36,15 +37,17 @@ const e = (kind: Kind, at: string): Piece => ({ kind, at });
 export const WORLDS: World[] = [
   {
     id: 'peao', name: 'Vila dos Peões', hero: 'p', char: 'Pepe, o Peão', color: '#7ac74f', sticker: 'Pepe corajoso',
+    outro: 'A vila está arrumada! Mas a Teca ficou presa na torre. Vamos ajudar?',
     intro: ['O Vento Bagunça embaralhou a Vila dos Peões! Vamos começar nossa viagem por aqui.', 'Oi! Eu sou o Pepe, o Peão. Sou pequeno, mas muito corajoso!', 'Eu ando só para frente, uma casa de cada vez. No meu primeiro movimento, posso andar duas casas de uma vez!', 'E tem um segredo: para capturar, eu ando uma casa na diagonal, para frente. Capturar é tirar a peça do outro time do tabuleiro e ficar no lugar dela.', 'Cada peça vale pontos. Eu valho 1 ponto: sou o menor, mas se chegar do outro lado, eu ganho a Guerra dos Peões!'],
     levels: [
       { id: 'p1', name: 'Passo a passo', say: 'Pegue as estrelas andando para frente!', tip: 'O peão só anda para frente: toque na bolinha.', type: 'collect', size: 5, hero: e('p', 'c1'), stars: ['c2', 'c3', 'c4'], par: 3 },
-      { id: 'p2', name: 'Capturar na diagonal', say: 'Tem peões pretos no caminho. Capture-os andando na diagonal!', tip: 'O peão captura uma casa na diagonal, para frente. Em linha reta ele não captura.', type: 'collect', size: 5, hero: e('p', 'b1'), stars: ['c3', 'd5'], enemies: [e('p', 'c2'), e('p', 'd4')], par: 4 },
+      { id: 'p2', name: 'Capturar na diagonal', say: 'Os Uvinhas, as peças pretas, estão no caminho. Capture-os andando na diagonal!', tip: 'O peão captura uma casa na diagonal, para frente. Em linha reta ele não captura.', type: 'collect', size: 5, hero: e('p', 'b1'), stars: ['c3', 'd5'], enemies: [e('p', 'c2'), e('p', 'd4')], par: 4 },
       { id: 'p3', name: 'Guerra dos Peões', say: 'Leve um peão até o outro lado antes do adversário!', tip: 'Um peão bloqueado por outro não anda. Procure um caminho livre ou capture na diagonal!', type: 'race', size: 6, files: 'bcde' },
     ],
   },
   {
     id: 'torre', name: 'Torre Fortaleza', hero: 'r', char: 'Teca, a Torre', color: '#4fb3ff', sticker: 'Teca fortaleza',
+    outro: 'A torre está firme outra vez! Mas a Bia se perdeu na floresta. Vamos ajudar?',
     intro: ['Socorro! O vento me deixou presa no alto da Torre Fortaleza! Você me ajuda?', 'Eu sou a Teca, a Torre! Eu ando reto: para frente, para trás e para os lados.', 'Posso andar quantas casas quiser, mas não passo por cima de outras peças.', 'Eu valho 5 pontos: bem mais que um peão!'],
     levels: [
       { id: 'r1', name: 'Linhas retas', say: 'Pegue as três estrelas!', tip: 'A torre anda reto, quantas casas quiser.', type: 'collect', size: 5, hero: e('r', 'a1'), stars: ['a4', 'd4', 'd1'], par: 3 },
@@ -54,6 +57,7 @@ export const WORLDS: World[] = [
   },
   {
     id: 'bispo', name: 'Floresta do Bispo', hero: 'b', char: 'Bia, a Bispa', color: '#b07cff', sticker: 'Bia na floresta',
+    outro: 'As árvores voltaram para o lugar! O Caco está chamando lá do vale. Vamos?',
     intro: ['Me perdi na Floresta do Bispo, onde as árvores crescem na diagonal!', 'Eu sou a Bia! Eu ando na diagonal, inclinada, como as linhas de um X.', 'Repare: eu fico sempre nas casas da mesma cor. Que mágica!', 'Eu valho 3 pontos, igual ao cavalo.'],
     levels: [
       { id: 'b1', name: 'Diagonais', say: 'Pegue as estrelas andando na diagonal!', tip: 'O bispo anda na diagonal, quantas casas quiser.', type: 'collect', size: 5, hero: e('b', 'c1'), stars: ['e3', 'c5', 'a3'], par: 3 },
@@ -67,6 +71,7 @@ export const WORLDS: World[] = [
   },
   {
     id: 'cavalo', name: 'Vale do Cavalo', hero: 'n', char: 'Caco, o Cavalo', color: '#ff9a3d', sticker: 'Caco saltador',
+    outro: 'As pontes de nuvem estão firmes! Mas o vento levou a Rita para longe. Vamos atrás dela?',
     intro: ['Upa! No Vale do Cavalo as pontes de nuvem têm forma de L. Vamos pular juntos?', 'Eu sou o Caco! Eu ando em forma de L: duas casas em linha reta e mais uma para o lado.', 'E sou a única peça que pode pular por cima das outras!', 'Eu valho 3 pontos, igual ao bispo.'],
     levels: [
       { id: 'n1', name: 'Pulo em L', say: 'Pule para pegar as estrelas!', tip: 'Duas casas em linha reta e uma para o lado: um L!', type: 'collect', size: 4, hero: e('n', 'a1'), stars: ['b3', 'd4', 'c2'], par: 3 },
@@ -76,6 +81,7 @@ export const WORLDS: World[] = [
   },
   {
     id: 'rainha', name: 'Castelo da Rainha', hero: 'q', char: 'Rita, a Rainha', color: '#ff6b8a', sticker: 'Rainha Rita',
+    outro: 'Meu castelo está brilhando! Mas o Beto ficou com medo e se escondeu. Vamos falar com ele?',
     intro: ['O Vento Bagunça me soprou até o castelo nas nuvens. Que vista linda daqui!', 'Eu sou a Rita, a Rainha! Sou a peça mais forte do tabuleiro.', 'Eu ando reto como a torre e na diagonal como o bispo. Quantas casas quiser!', 'Eu valho 9 pontos! Cuide bem de mim.'],
     levels: [
       { id: 'q1', name: 'Rainha poderosa', say: 'Pegue as estrelas!', tip: 'A rainha anda reto e na diagonal.', type: 'collect', size: 6, hero: e('q', 'd1'), stars: ['d6', 'a3', 'f3'], par: 3 },
@@ -89,6 +95,7 @@ export const WORLDS: World[] = [
   },
   {
     id: 'rei', name: 'Trono do Rei', hero: 'k', char: 'Beto, o Rei', color: '#ffd25e', sticker: 'Rei Beto',
+    outro: 'Perdi o medo do vento! E agora todos sabem andar. Vamos jogar uma partida de verdade?',
     intro: ['Fiquei com tanto medo do vento que me escondi no trono... Me ajuda a sair?', 'Eu sou o Beto, o Rei! Eu ando só uma casinha, para qualquer lado.', 'Eu sou a peça mais importante: nunca posso ficar numa casa atacada.', 'Quando um rei é atacado, chamamos de XEQUE!', 'E quando ele está em xeque e não tem como escapar, é XEQUE-MATE: acabou o jogo!', 'Por isso eu não tenho pontos: eu valho o jogo inteiro.'],
     levels: [
       { id: 'k1', name: 'Um passinho', say: 'Pegue as estrelas, uma casa de cada vez!', tip: 'O rei anda uma casa para qualquer lado.', type: 'collect', size: 5, hero: e('k', 'c1'), stars: ['c2', 'd3', 'e3'], par: 3 },
@@ -132,6 +139,7 @@ WORLDS.push(
   },
   {
     id: 'amigo', name: 'Partida completa', hero: 'k', char: 'Robô Amigo', color: '#8e9bff', sticker: 'Primeira partida',
+    outro: 'Que partida! O reino está todo arrumado. A Festa da Coroação vai começar!',
     intro: ['Chegou o Grande Torneio da Festa da Coroação! O reino inteiro veio assistir.', 'Você já conhece todas as peças e quanto cada uma vale. Hora de jogar uma partida de verdade!', 'O Robô Amigo joga com calma e às vezes erra. Ganhe dando xeque-mate!', 'Se precisar, toque em Dica.'],
     levels: [{ id: 'g1', name: 'Partida de verdade', say: 'Você joga com as brancas. Boa partida!', tip: 'Proteja suas peças e procure xeques, capturas e ameaças.', type: 'game' }],
   },

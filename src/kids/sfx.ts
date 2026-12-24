@@ -24,7 +24,7 @@ function tone(f: number, dur: number, at = 0, type: OscillatorType = 'sine', vol
   o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + dur + 0.02);
 }
 
-export type Sfx = 'hit' | 'roar' | 'alert' | 'gift' | 'wave' | 'chick' | 'fireworks' | 'balloon' | 'stomp' | 'zap' | 'splash' | 'fire' | 'crack' | 'boo' | 'beam' | 'fly' | 'twister' | 'move' | 'capture' | 'star' | 'ok' | 'bad' | 'win' | 'promo' | 'fall' | 'warp' | 'slide' | 'giggle' | 'pop' | 'magic' | 'whoosh' | 'open' | 'aww' | 'thunder' | 'boss' | 'friend';
+export type Sfx = 'hit' | 'roar' | 'alert' | 'gift' | 'wave' | 'chick' | 'fireworks' | 'balloon' | 'stomp' | 'zap' | 'splash' | 'fire' | 'crack' | 'boo' | 'beam' | 'fly' | 'twister' | 'move' | 'capture' | 'star' | 'ok' | 'bad' | 'win' | 'promo' | 'fall' | 'warp' | 'slide' | 'giggle' | 'pop' | 'magic' | 'whoosh' | 'open' | 'aww' | 'thunder' | 'boss' | 'friend' | 'mate' | 'matebot' | 'rival' | 'draw';
 /** Ruído filtrado que cai devagar: um trovão de desenho animado (sem susto: volume baixo). */
 /** Ruído curto com filtro (água, fogo, gelo quebrando). */
 function noise(at: number, dur: number, vol: number, type: BiquadFilterType, freq: number, to?: number) {
@@ -77,6 +77,12 @@ export function chime(i: number) {
   try { (navigator as any).vibrate?.(18); } catch {}
 }
 
+/** Moedas chegando no selo: uma escadinha curta (até 0,5 s) que sobe com elas, uma nota por moeda. */
+export function coinSound(n: number) {
+  if (!on) return;
+  try { [1175, 1319, 1568, 1760, 2349].slice(-Math.max(1, Math.min(5, n))).forEach((f, i, a) => { const last = i === a.length - 1; tone(f, last ? 0.24 : 0.1, i * 0.08, 'triangle', 0.055); if (last) tone(f * 1.5, 0.2, i * 0.08 + 0.02, 'sine', 0.025); }); } catch {}
+}
+
 /** Pancada da captura, com o peso da peça: 0 peão, 1 cavalo ou bispo, 2 torre, 3 rainha. */
 export function hitSound(power: number) {
   if (!on) return;
@@ -124,6 +130,13 @@ export function sfx(kind: Sfx) {
     else if (kind === 'open') { tone(220, 0.25, 0, 'triangle', 0.1, 330); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 0.2 + i * 0.09, 'sine', 0.09)); }
     else if (kind === 'giggle') [880, 1046, 932, 1175, 988].forEach((f, i) => tone(f, 0.07, i * 0.075, 'sine', 0.09, f * 1.12));
     else if (kind === 'thunder') { rumble(0, 1.4, 0.2); tone(70, 0.6, 0, 'sawtooth', 0.04, 45); }
+    // Xeque-mate da criança: acorde alegre. Do robô: duas notas graves e macias, sem susto.
+    else if (kind === 'mate') [523, 659, 784, 1047].forEach(f => tone(f, 0.55, 0, 'triangle', 0.07));
+    else if (kind === 'matebot') { tone(262, 0.4, 0, 'sine', 0.09); tone(196, 0.6, 0.3, 'sine', 0.09); }
+    // Jogada do adversário: o mesmo toque da jogada da criança, mais grave.
+    else if (kind === 'rival') tone(370, 0.09, 0, 'triangle', 0.1);
+    // Empate: duas notas iguais, nem festa nem tristeza.
+    else if (kind === 'draw') { tone(440, 0.18, 0, 'triangle', 0.09); tone(440, 0.3, 0.24, 'triangle', 0.09); }
     else if (kind === 'boss') { [[196, 0], [185, 0.28], [175, 0.56], [131, 0.84]].forEach(([f, t]) => tone(f, 0.32, t, 'square', 0.05)); }
     else if (kind === 'friend') { [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.38]].forEach(([f, t]) => tone(f, 0.22, t, 'triangle', 0.1)); }
     else if (kind === 'aww') { tone(523, 0.22, 0, 'triangle', 0.09, 494); tone(440, 0.45, 0.24, 'triangle', 0.09, 392); }

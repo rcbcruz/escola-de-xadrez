@@ -2,28 +2,10 @@
 // Ordem para tocar uma fala: gravação feita neste aparelho (Estúdio de voz, IndexedDB) → gravação publicada no site
 // (`public/voz/<código>.<ext>`, lista em `public/voz/index.json`) → voz automática do navegador.
 import { Platform } from 'react-native';
-import { PIECE_INFO, WORLDS } from './data';
+import { voiceId } from './roteiro';
 
-/** Código da fala: muda se o texto mudar (aí a fala volta para a voz automática até ser regravada). */
-export function voiceId(text: string) {
-  const s = text.trim().replace(/\s+/g, ' ');
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return h.toString(36).padStart(7, '0');
-}
-
-/** Roteiro de gravação: as falas fixas do jogo, na ordem em que aparecem. */
-export type Line = { id: string; where: string; text: string };
-export function script(): Line[] {
-  const out: Line[] = []; const seen = new Set<string>();
-  const add = (where: string, text: string) => { const id = voiceId(text); if (!seen.has(id)) { seen.add(id); out.push({ id, where, text }); } };
-  for (const w of WORLDS) {
-    w.intro.forEach((t, i) => add(`${w.name}: abertura ${i + 1}`, t));
-    for (const l of w.levels) { add(`${w.name}: ${l.name}`, l.say); add(`${w.name}: ${l.name} (dica)`, l.tip); }
-  }
-  for (const k of Object.keys(PIECE_INFO) as (keyof typeof PIECE_INFO)[]) add(`Cartão: ${PIECE_INFO[k].name}`, PIECE_INFO[k].does);
-  return out;
-}
+export { script, voiceId } from './roteiro';
+export type { Line } from './roteiro';
 
 const web = () => Platform.OS === 'web' && typeof window !== 'undefined';
 
@@ -50,6 +32,12 @@ export async function saveLocal(id: string, blob: Blob) {
 export async function deleteLocal(id: string) {
   await tx('readwrite', s => s.delete(id));
   const old = localUrls.get(id); if (old) URL.revokeObjectURL(old); localUrls.delete(id);
+}
+/** "Apagar todos os dados": tira todas as gravações deste aparelho (sem elas guardadas, não há o que apagar). */
+export async function clearLocal() {
+  try { await tx('readwrite', s => s.clear()); } catch {}
+  for (const url of localUrls.values()) URL.revokeObjectURL(url);
+  localUrls.clear();
 }
 export const getLocal = (id: string) => tx<Blob | undefined>('readonly', s => s.get(id));
 export const hasLocal = (id: string) => localUrls.has(id);
@@ -85,13 +73,14 @@ let playing: HTMLAudioElement | null = null;
 export function stopRecorded() { if (playing) { try { playing.pause(); } catch {} playing = null; } }
 export const recordedPlaying = () => !!playing && !playing.paused && !playing.ended;
 /** Toca a gravação da fala, se houver (na hora, sem esperar). false = usar a voz automática. */
-export function playRecorded(text: string): boolean {
+export function playRecorded(text: string, fim?: () => void): boolean {
   if (!web()) return false;
   const id = voiceId(text);
   const url = localUrls.get(id) ?? (published[id] ? siteBase() + 'voz/' + published[id] : null);
   if (!url) return false;
   stopRecorded();
   const a = new Audio(url); playing = a;
-  a.play().catch(() => {});
+  if (fim) { a.onended = fim; a.onerror = fim; }
+  a.play().catch(() => { fim?.(); });
   return true;
 }

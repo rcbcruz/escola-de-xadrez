@@ -89,12 +89,22 @@ await part('telas: todas abrem', { data: kids(FULL) }, async a => {
 await part('partida: jogar contra o Bip', { data: kids(FULL) }, async a => {
   await a.tap('Ana', 1000); await a.tap('Liga', 900); await a.tap(a.page.getByText('Bip', { exact: true }).first(), 1200);
   const b = await a.board(); const q = b.width / 8; const at = s => [b.x + ('abcdefgh'.indexOf(s[0]) + 0.5) * q, b.y + (8.5 - +s[1]) * q];
-  const ink = () => a.page.evaluate(() => document.querySelectorAll('[aria-label="Tabuleiro"]').length);
+  // Lê direto da página: com o robô pensando o `data-fen` some, e esperar por ele esconderia o motivo da falha.
+  const fen = () => a.page.evaluate(() => document.querySelector('[data-fen]')?.getAttribute('data-fen') ?? null);
+  /** A peça saiu da casa e o robô devolveu a vez (`n` = número da jogada que vem). O robô pode ter capturado a peça. */
+  const answered = async (from, n) => {
+    const t0 = Date.now(); let f;
+    do {
+      await a.page.waitForTimeout(200); f = await fen();
+      const warned = a.page.getByText('Seguir assim', { exact: true }); if (await warned.count()) await warned.first().click();
+      if (Date.now() - t0 > 12000) throw new Error(f && new Chess(f).get(from) ? `a peça não saiu da ${from}: ${f}` : `o robô não devolveu a vez depois da jogada da ${from}`);
+    } while (!(f && f.split(' ')[1] === 'w' && +f.split(' ')[5] === n && !new Chess(f).get(from)));
+  };
   await a.page.mouse.click(...at('e2')); await a.sees('Peão'); await a.shot('20-escolhida');
   // Toque um pouco fora da casa certa (na e5, encostado na e4) também vale.
-  await a.page.mouse.click(at('e4')[0], at('e4')[1] - q * 0.62); await a.page.waitForTimeout(3500); await a.shot('21-partida'); if (!(await ink())) throw new Error('o robô não devolveu a vez');
+  await a.page.mouse.click(at('e4')[0], at('e4')[1] - q * 0.62); await answered('e2', 2); await a.shot('21-partida');
   // Arrastar também vale.
-  const [x, y] = at('d2'), [X, Y] = at('d4'); await a.page.mouse.move(x, y); await a.page.mouse.down(); await a.page.mouse.move((x + X) / 2, (y + Y) / 2, { steps: 4 }); await a.page.mouse.move(X, Y, { steps: 4 }); await a.page.mouse.up(); await a.page.waitForTimeout(3000); await a.shot('22-arrastou');
+  const [x, y] = at('d2'), [X, Y] = at('d4'); await a.page.mouse.move(x, y); await a.page.mouse.down(); await a.page.mouse.move((x + X) / 2, (y + Y) / 2, { steps: 4 }); await a.page.mouse.move(X, Y, { steps: 4 }); await a.page.mouse.up(); await answered('d2', 3); await a.shot('22-arrastou');
 });
 
 /** Uma criança cuidadosa: dá o mate se tiver, captura o que ganha pontos e não deixa peça de graça. Com `missMate`, não vê o xeque-mate. */
@@ -109,14 +119,16 @@ function childMove(fen, missMate = false) {
   }
   return best;
 }
-await part('rever a partida: jogar até o fim, rever e tentar de novo', { data: kids({ ...FULL, calm: true, coins: 100, reviews: 0 }) }, async a => {
+/** Todas as conquistas já pegas: a medalha nova não cobre a tela da vitória. */
+const BADGE_IDS = [...readFileSync('src/kids/badges.ts', 'utf8').matchAll(/\{ id: '(\w+)', name/g)].map(m => m[1]);
+await part('rever a partida: jogar até o fim, rever e tentar de novo', { data: kids({ ...FULL, calm: true, coins: 100, reviews: 0, badges: BADGE_IDS }) }, async a => {
   await a.tap('Ana', 1000); await a.tap('Liga', 900); await a.tap(a.page.getByText('Bip', { exact: true }).first(), 1200);
   const seen = t => a.page.getByText(t, { exact: true }).count(); const fen = () => a.page.getByLabel('Tabuleiro', { exact: true }).first().getAttribute('data-fen').catch(() => null);
   const click = async sq => { const b = await a.board(); const q = b.width / 8; await a.page.mouse.click(b.x + ('abcdefgh'.indexOf(sq[0]) + 0.5) * q, b.y + (8.5 - +sq[1]) * q); };
   let t0 = Date.now(), moves = 0, missed = false; // o primeiro xeque-mate passa batido, para a revisão mostrar
   while (!(await seen('Rever a partida'))) {
     if (Date.now() - t0 > 30000) throw new Error(`a partida travou na jogada ${moves}: ${await fen()}`);
-    if (moves > 60) { console.log('   (partida comprida demais: a revisão ficou sem teste desta vez)'); return; }
+    if (moves > 90) throw new Error(`partida comprida demais (${moves} jogadas): a revisão ficaria sem teste`);
     if (await seen('Seguir assim')) { await a.tap('Seguir assim', 200); continue; }
     const f = await fen(); if (!f || f.split(' ')[1] !== 'w' || new Chess(f).isGameOver()) { await a.page.waitForTimeout(150); continue; }
     let m = childMove(f); if (!missed && m.san.includes('#')) { m = childMove(f, true); missed = !m.san.includes('#'); } await click(m.from); await a.page.waitForTimeout(80); await click(m.to); await a.page.waitForTimeout(150);

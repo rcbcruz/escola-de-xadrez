@@ -1,8 +1,11 @@
-// Medalhas das conquistas (álbum) e o aviso de "Nova conquista!" no mapa.
-import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+// Medalhas das conquistas: a grade do álbum, a medalha que cai na hora da vitória e a faixa do mapa com as que ficaram para pegar.
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { Badge, BADGE_COINS, BadgeIcon, BADGES, hasBadge } from './badges';
+import { Badge, BADGE_COINS, BadgeIcon, badgeProgress, BADGES, hasBadge } from './badges';
+import { CoinGain } from './CoinFly';
+import { Burst, Sunburst, useRun } from './fxKit';
+import { useCalm } from './motion';
 import type { Kid } from './profiles';
 import { sfx } from './sfx';
 import { K, KCard, KF, Lock } from './ui';
@@ -42,10 +45,10 @@ export function BadgeGrid({ kid }: { kid: Kid }) {
   const got = BADGES.filter(b => hasBadge(kid, b)).length;
   return (
     <View style={{ gap: 10 }}>
-      <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink }}>Conquistas: {got} de {BADGES.length}</Text>
+      <KCard style={{ paddingVertical: 8 }}><Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink }}>Conquistas: {got} de {BADGES.length}</Text></KCard>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {BADGES.map(b => {
-          const [n, of] = b.progress(kid); const ok = n >= of;
+          const [n, of] = badgeProgress(kid, b); const ok = hasBadge(kid, b);
           return (
             <View key={b.id} accessibilityLabel={`${b.name}: ${ok ? 'conquistada' : `${n} de ${of}`}`} style={{ flexBasis: '30%', flexGrow: 1, alignItems: 'center', gap: 4, backgroundColor: K.card, borderRadius: 18, borderWidth: 3, borderColor: ok ? I : '#c9d6e3', padding: 8 }}>
               <Medal b={b} got={ok} />
@@ -64,20 +67,59 @@ export function BadgeGrid({ kid }: { kid: Kid }) {
   );
 }
 
-/** Aviso no mapa: conquista nova, com as moedas para pegar. */
-export function NewBadge({ b, more, onTake }: { b: Badge; more: number; onTake: () => void }) {
+const coins = (n: number) => `+${n * BADGE_COINS} moedas`;
+
+/** Faixa fina no mapa: as conquistas que ainda não foram pegas, todas num toque só. */
+export function NewBadge({ list, onTake }: { list: Badge[]; onTake: () => void }) {
+  const one = list.length === 1; const text = one ? list[0].name : `${list.length} conquistas novas!`;
   return (
-    <Pressable accessibilityLabel={`Nova conquista: ${b.name}. Pegar ${BADGE_COINS} moedas`} onPress={() => { sfx('win'); onTake(); }}
-      style={({ pressed }) => ({ alignSelf: 'stretch', borderRadius: 22, backgroundColor: I, paddingBottom: pressed ? 1 : 5, marginTop: pressed ? 4 : 0 })}>
-      <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff7d6', borderColor: '#ffc93c' }}>
-        <Medal b={b} got size={58} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: KF.title, fontSize: 14, color: K.mute }}>Nova conquista!{more ? ` (+${more})` : ''}</Text>
-          <Text style={{ fontFamily: KF.title, fontSize: 19, color: K.ink }}>{b.name}</Text>
+    <Pressable accessibilityLabel={`${one ? `Nova conquista: ${text}.` : text} Pegar ${list.length * BADGE_COINS} moedas`} onPress={onTake}
+      style={({ pressed }) => ({ alignSelf: 'stretch', borderRadius: 20, backgroundColor: I, paddingBottom: pressed ? 1 : 4, marginTop: pressed ? 3 : 0 })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff7d6', borderRadius: 18, borderWidth: 3, borderColor: '#ffc93c', paddingVertical: 6, paddingHorizontal: 10 }}>
+        <Medal b={list[0]} got size={40} />
+        <Text numberOfLines={2} style={{ flex: 1, fontFamily: KF.title, fontSize: 17, lineHeight: 20, color: I }}>{text}</Text>
+        <View style={{ backgroundColor: K.yellow, borderRadius: 12, borderWidth: 2.5, borderColor: I, paddingHorizontal: 8, paddingVertical: 4 }}><Text style={{ fontFamily: KF.title, fontSize: 15, color: I }}>{coins(list.length)}</Text></View>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Raios e estrelinhas que saem de trás da medalha quando ela pousa. */
+function Shine({ s, colors }: { s: number; colors: string[] }) {
+  const v = useRun(2200);
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', width: s, height: s }}>
+      <Sunburst s={s} v={v} a={0.22} b={1} w={2.1} hole={0.42} color="#ffd86b" />
+      <Burst s={s} v={v} a={0.24} b={0.8} n={10} reach={1.1} g={0.5} up={0.15} size={0.17} colors={colors} m="estrela" seed={5} />
+    </View>
+  );
+}
+
+const SHOW = 4;
+/** A hora da conquista: a medalha cai girando num cartão por cima da tela e solta as moedas. Um toque em qualquer lugar fecha,
+ *  e os botões do rodapé (`bottom` = altura deles) continuam valendo. Quem abre já pagou as moedas (`takeBadges`). */
+export function MedalDrop({ list, onClose, top = 0, bottom = 0 }: { list: Badge[]; onClose: () => void; top?: number; bottom?: number }) {
+  const calm = useCalm(); const v = useRef(new Animated.Value(calm ? 1 : 0)).current; const born = useRef(Date.now()).current;
+  useEffect(() => { sfx('gift'); if (!calm) Animated.timing(v, { toValue: 1, duration: 620, easing: Easing.out(Easing.back(1.4)), useNativeDriver: Platform.OS !== 'web' }).start(); }, []);
+  const one = list.length === 1; const size = one ? 104 : 64; const more = list.length - SHOW;
+  const drop = { opacity: v.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 1, 1] }), transform: [{ perspective: 600 }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-220, 0] }) }, { rotateY: v.interpolate({ inputRange: [0, 1], outputRange: ['-720deg', '0deg'] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] };
+  return (
+    // O primeiro meio segundo não fecha: o toque que pulou a espera não pode levar a medalha junto.
+    <Pressable accessibilityLabel="Fechar a conquista" onPress={() => { if (Date.now() - born > 600) { sfx('pop'); onClose(); } }}
+      style={{ position: 'absolute', left: 0, right: 0, top, bottom, backgroundColor: 'rgba(38,50,77,0.45)', alignItems: 'center', justifyContent: 'center', padding: 16, zIndex: 55 }}>
+      <KCard style={{ width: '100%', maxWidth: 380, alignItems: 'center', gap: 8, overflow: 'hidden', backgroundColor: '#fff7d6', borderColor: '#ffc93c', borderWidth: 4, paddingVertical: 16 }}>
+        <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.mute }}>{one ? 'Nova conquista!' : `${list.length} conquistas novas!`}</Text>
+        {/* Atrás dos textos: os raios nunca passam por cima do nome. */}
+        <View style={{ height: size + 16, alignItems: 'center', justifyContent: 'center', zIndex: -1 }}>
+          {calm ? null : <Shine s={size} colors={[list[0].color, K.yellow, '#ffffff']} />}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {list.slice(0, SHOW).map(b => <Animated.View key={b.id} accessibilityLabel={b.name} style={drop}><Medal b={b} got size={size} /></Animated.View>)}
+            {more > 0 ? <Text style={{ fontFamily: KF.title, fontSize: 22, color: I }}>+{more}</Text> : null}
+          </View>
         </View>
-        <View style={{ backgroundColor: K.yellow, borderRadius: 14, borderWidth: 3, borderColor: I, paddingHorizontal: 10, paddingVertical: 6 }}>
-          <Text style={{ fontFamily: KF.title, fontSize: 16, color: I }}>+{BADGE_COINS} moedas</Text>
-        </View>
+        {one ? <Text style={{ fontFamily: KF.title, fontSize: 25, lineHeight: 29, color: I, textAlign: 'center' }}>{list[0].name}</Text> : null}
+        <Text style={{ fontFamily: KF.semi, fontSize: 16, lineHeight: 21, color: I, textAlign: 'center' }}>{one ? list[0].did : 'Estão todas no seu álbum.'}</Text>
+        <CoinGain amount={list.length * BADGE_COINS} label={coins(list.length)} delay={calm ? 0 : 750} />
       </KCard>
     </Pressable>
   );

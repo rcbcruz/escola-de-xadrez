@@ -1,7 +1,7 @@
 // Confere a Arena dos Robôs: cada robô ganha do anterior na maioria das partidas, e o treinador
 // percebe peça sem proteção, xeque-mate perdido e captura boa.  npx tsx scripts/arena-test.ts
 import { Chess } from 'chess.js';
-import { afterKidMove, bookMove, botById, botMove, BotId, BOTS, freeCapture, nextTrainLevel, points, PREP, TRAIN_MAX, trainBot, trainCfg } from '../src/kids/arena';
+import { afterKidMove, bookMove, botById, botMove, BotId, BOTS, Draw, DRAW_TIP, drawReason, drawSlip, drawText, freeCapture, nextTrainLevel, points, PREP, TRAIN_MAX, trainBot, trainCfg } from '../src/kids/arena';
 import { MENTORS, progressOf, stepOpen } from '../src/kids/mentors';
 import { mentorComment } from '../src/kids/mentorTalk';
 import { POS } from '../src/kids/masterGames';
@@ -142,6 +142,21 @@ for (const [id, steps] of Object.entries(POS)) steps.forEach(([fen, acc], i) => 
   const j = MENTORS.find(m => m.id === 'judit')!;
   check(stepOpen(j, { judit1: 3, judit2: 3, judit3: 3, judit4: 3, judit5: 3 }, j.path.length - 1), 'quem já venceu o desafio pode jogar de novo');
   check(!stepOpen(j, { judit1: 3 }, j.path.length - 1), 'desafio tranca sem as aulas');
+}
+// 9) Empate: cada motivo na língua da criança, e a pergunta antes só quando ela ia ganhar e tinha outra jogada.
+{
+  const after = (fen: string, line: string) => { const c = new Chess(fen); line.split(' ').forEach(m => c.move(m)); return c; };
+  const why = (msg: string, c: Chess, d: Draw, slip: Draw | null) => { const f = c.fen(); check(drawReason(c) === d, `${msg}: motivo ${drawReason(c)}`); check(drawSlip(c) === slip, `${msg}: pergunta ${drawSlip(c)}`); check(c.fen() === f && drawReason(c) === d, `${msg}: a conferência mudou o tabuleiro`); };
+  why('rei sem jogada', after('7k/8/8/6Q1/8/8/8/K7 w - - 0 1', 'Qg6'), 'preso', 'preso');
+  why('50 jogadas, com peão para mexer', after('4k3/8/8/8/8/8/P7/R3K3 w - - 99 80', 'Kd1'), 'cinquenta', 'cinquenta');
+  why('50 jogadas, sem saída', after('4k3/8/8/8/8/8/8/R3K3 w - - 99 80', 'Kd1'), 'cinquenta', null);
+  why('sobrou só um cavalo', after('4k3/8/4p3/8/3N4/8/8/4K3 w - - 0 1', 'Nxe6'), 'pecas', null);
+  why('peão virou cavalo', after('7k/P7/8/8/8/8/8/K7 w - - 0 1', 'a8=N'), 'pecas', 'pecas');
+  const three = 'Kb1 Kg8 Ka1 Kh8 Kb1 Kg8 Ka1 Kh8'; // a posição do começo aparece três vezes, na vez das brancas
+  why('repetição ganhando', after('7k/8/8/8/8/8/P7/KR6 w - - 0 1', 'Rb2 Kg8 Rb1 Kh8 Rb2 Kg8 Rb1 Kh8 Rb2'), 'repetiu', 'repetiu');
+  why('repetição perdendo (o empate é bom)', after('q6k/8/8/8/8/8/P7/K7 w - - 0 1', three + ' Kb1'), 'repetiu', null);
+  check(!drawReason(new Chess()) && !drawSlip(new Chess()), 'começo não é empate');
+  for (const d of ['preso', 'repetiu', 'cinquenta', 'pecas'] as Draw[]) check(/empate/.test(drawText(d)) && !/lance|afogad/i.test(drawText(d) + DRAW_TIP[d]), 'texto do empate ' + d);
 }
 console.log(fails ? `${fails} problema(s)` : 'tudo certo');
 process.exit(fails ? 1 : 0);

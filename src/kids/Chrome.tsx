@@ -16,16 +16,16 @@ export const Gear = ({ size = 24, color = K.ink }: { size?: number; color?: stri
   </Svg>
 );
 
-/** Botão grande do mapa: leva direto para a próxima fase. */
-export function PlayButton({ hero, color, sub, onPress }: { hero: Kind; color: string; sub: string; onPress: () => void }) {
+/** Botão grande do mapa: leva direto para o próximo passo da aventura, com a cara e o nome dele. */
+export function PlayButton({ hero = 'p', art, color, sub, onPress }: { hero?: Kind; /** Desenho no lugar da peça (robô, mestre). */ art?: React.ReactNode; color: string; sub: string; onPress: () => void }) {
   return (
     <Pressable accessibilityLabel={`Jogar: ${sub}`} onPress={() => { sfx('pop'); onPress(); }}
       style={({ pressed }) => ({ alignSelf: 'stretch', borderRadius: 28, backgroundColor: K.ink, paddingBottom: pressed ? 2 : 8, marginTop: pressed ? 6 : 0 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: K.yellow, borderRadius: 26, borderWidth: 4, borderColor: K.ink, paddingVertical: 10, paddingHorizontal: 14 }}>
-        <View style={{ width: 70, height: 70, borderRadius: 35, backgroundColor: color, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={hero} size={60} mood="animado" /></View>
+        <View style={{ width: 70, height: 70, borderRadius: 35, backgroundColor: color, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}>{art ?? <KidPiece kind={hero} size={60} mood="animado" />}</View>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: KF.title, fontSize: 34, lineHeight: 38, color: K.ink }}>JOGAR</Text>
-          <Text numberOfLines={1} style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>{sub}</Text>
+          <Text numberOfLines={2} style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>{sub}</Text>
         </View>
         <Svg width={34} height={34} viewBox="0 0 34 34"><Circle cx={17} cy={17} r={15} fill="#ffffff" stroke={K.ink} strokeWidth={3} /><Path d="M13 9 L24 17 L13 25 Z" fill={K.ink} /></Svg>
       </View>
@@ -92,7 +92,7 @@ const STYLES: { id: PieceStyle; label: string }[] = [{ id: 'claras', label: 'Fá
 const Sample = ({ id, kind, size }: { id: PieceStyle; kind: Kind; size: number }) => id === 'classicas'
   ? <SvgXml xml={PIECES['w' + kind.toUpperCase()]} width={size} height={size} /> : <KidPiece kind={kind} size={size} still board={id === 'claras'} />;
 
-export function SettingsSheet({ opts, pieces, onPieces, onClose, onStory, onExit }: { opts: Opt[]; pieces: PieceStyle; onPieces: (p: PieceStyle) => void; onClose: () => void; onStory: () => void; onExit: () => void }) {
+export function SettingsSheet({ opts, pieces, onPieces, onClose, onStory, onFinale, onExit }: { opts: Opt[]; pieces: PieceStyle; onPieces: (p: PieceStyle) => void; onClose: () => void; onStory: () => void; /** Só depois de vencer o Lorde Bagunça. */ onFinale?: () => void; onExit: () => void }) {
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(38,50,77,0.55)', justifyContent: 'center', padding: 16 }}>
       <View style={{ backgroundColor: K.card, borderRadius: 26, borderWidth: 4, borderColor: K.ink, padding: 16, gap: 10, maxWidth: 480, width: '100%', maxHeight: '100%', alignSelf: 'center' }}>
@@ -134,8 +134,9 @@ export function SettingsSheet({ opts, pieces, onPieces, onClose, onStory, onExit
         </ScrollView>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <KBtn small tight kind="white" title="Ver a história" onPress={onStory} style={{ flex: 1 }} />
-          <KBtn small kind="white" title="Sair" onPress={onExit} style={{ flex: 0.7 }} />
+          {onFinale ? <KBtn small tight kind="white" title="Ver o final" onPress={onFinale} style={{ flex: 1 }} /> : <KBtn small kind="white" title="Sair" onPress={onExit} style={{ flex: 0.7 }} />}
         </View>
+        {onFinale ? <KBtn small kind="white" title="Sair" onPress={onExit} /> : null}
       </View>
     </View>
   );
