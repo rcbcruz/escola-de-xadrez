@@ -1,4 +1,4 @@
-// Os textos dos filmes: a Festa da Coroação. Ficam aqui, sem tela, para entrarem no roteiro de gravação e no `test:kids`.
+// Os textos dos filmes: a Festa da Coroação e o final. Ficam aqui, sem tela, para entrarem no roteiro de gravação e no `test:kids`.
 export type TaleStep = { who: 'narrador' | 'pepe' | 'faisca' | 'vento' | 'lorde'; text: string; /** O que está escrito no botão. */ cta: string };
 
 /** `next` = o botão que leva adiante depois do desafio do Lorde Bagunça; sem ele (o Lorde já perdeu), a Festa acaba na festa. */
@@ -13,8 +13,17 @@ export const partyTale = (name: string, next?: string): TaleStep[] => [
   ] as TaleStep[] : []),
 ];
 
+/** O final da história, depois da primeira vitória sobre o Lorde Bagunça. */
+export const finaleTale = (name: string): TaleStep[] => [
+  { who: 'vento', text: 'O Vento Bagunça foi ficando fraquinho... até parar. Que silêncio gostoso!', cta: 'E o Lorde?' },
+  { who: 'lorde', text: 'Eu só fazia bagunça porque não tinha com quem brincar. Posso brincar com vocês?', cta: 'Pode, sim!' },
+  { who: 'faisca', text: 'E assim os cinco robôs viraram amigos da turma. Agora ninguém brinca sozinho!', cta: 'Viva!' },
+  { who: 'pepe', text: `Foi você quem trouxe a paz, ${name}. O reino inteiro diz: muito obrigado!`, cta: 'Próximo' },
+  { who: 'narrador', text: 'Fim... e o torneio continua!', cta: 'Voltar ao mapa' },
+];
+
 /** As falas dos filmes que dá para gravar: as que não mudam com o nome da criança. */
 export function taleLines(): { where: string; text: string }[] {
-  const films: [string, (name: string) => TaleStep[]][] = [['Festa da Coroação', n => partyTale(n, 'Vamos!')]];
+  const films: [string, (name: string) => TaleStep[]][] = [['Festa da Coroação', n => partyTale(n, 'Vamos!')], ['Final da história', finaleTale]];
   return films.flatMap(([film, of]) => { const other = of('B'); return of('A').map((s, i) => ({ where: `${film}: fala ${i + 1}`, text: s.text })).filter((l, i) => l.text === other[i].text); });
 }

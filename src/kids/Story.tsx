@@ -35,16 +35,20 @@ const BoxLid = ({ w }: { w: number }) => (
   </Svg>
 );
 
-/** O Vento Bagunça: uma nuvem travessa de bochechas cheias, soprando. */
-export const Wind = ({ size }: { size: number }) => (
+/** O Vento Bagunça: uma nuvem travessa de bochechas cheias, soprando. `asleep` = parou de soprar e cochila. */
+export const Wind = ({ size, asleep }: { size: number; asleep?: boolean }) => (
   <Svg width={size} height={size * 0.7} viewBox="0 0 160 112">
     <Path d="M30 86 Q4 86 8 64 Q10 44 32 46 Q34 18 62 20 Q78 2 102 14 Q130 8 136 34 Q156 38 154 60 Q152 86 126 84 Z" fill="#dff3ff" stroke={INK} strokeWidth={5} strokeLinejoin="round" />
+    {asleep ? <Path d="M51 54 q7 8 14 0 M85 54 q7 8 14 0" stroke={INK} strokeWidth={4.5} fill="none" strokeLinecap="round" /> : <>
     <Path d="M52 58 q6 -8 12 0" stroke={INK} strokeWidth={4.5} fill="none" strokeLinecap="round" />
     <Path d="M86 58 q6 -8 12 0" stroke={INK} strokeWidth={4.5} fill="none" strokeLinecap="round" />
     <Path d="M46 46 l12 4 M104 46 l-12 4" stroke={INK} strokeWidth={4} strokeLinecap="round" />
+    </>}
     <Ellipse cx={46} cy={70} rx={9} ry={6} fill="#ffb3c7" /><Ellipse cx={106} cy={70} rx={9} ry={6} fill="#ffb3c7" />
+    {asleep ? <Path d="M67 72 q8 8 16 0" stroke={INK} strokeWidth={4} fill="none" strokeLinecap="round" /> : <>
     <Circle cx={76} cy={74} r={6} fill={INK} />
     <Path d="M120 60 q10 -10 20 0 q10 10 18 0" stroke="#9fd8ff" strokeWidth={5} fill="none" strokeLinecap="round" />
+    </>}
   </Svg>
 );
 

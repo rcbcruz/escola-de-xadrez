@@ -24,6 +24,7 @@ import { Gear, SettingsSheet } from './Chrome';
 import { CoinBadge, CoinSky, useGaining } from './CoinFly';
 import Coronation from './Coronation';
 import { Level, TRAIL, World } from './data';
+import Finale from './Finale';
 import { nextGoal } from './goal';
 import { kidStage } from './MentorScreens';
 import { mentorById, stageName, stageOf } from './mentors';
@@ -107,6 +108,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     const [next, to]: [string | undefined, KView] = kid.arena?.bagunca?.wins ? [undefined, { k: 'map' }] : g.k === 'pick' ? ['Escolher meu campeão!', { k: 'mentorPick' }] : g.k === 'bot' ? [`Enfrentar ${o(g.bot)}!`, { k: 'leagueGame', bot: g.bot.id, run: Date.now() }] : ['Vamos lá!', { k: 'map' }];
     return <Coronation name={kid.name} voice={!!kid.voice} next={next} onDone={on => { seen('coroacao'); go(on ? to : { k: 'map' }); }} />;
   }
+  if (v.k === 'finale') return <Finale kid={kid} onDone={() => { seen('final'); go({ k: 'map' }); }} />;
   if (v.k === 'story') return <Story name={kid.name} voice={!!kid.voice} onDone={storyDone} />;
 
   const screen = () => {
@@ -157,7 +159,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
             <React.Fragment key={viewKey(v)}>{screen()}</React.Fragment>
           </DockRoom>
           <CoinSky />
-          {gear ? <SettingsSheet onClose={() => setGear(false)} onStory={() => { setGear(false); go({ k: 'story' }); }} onExit={onExit} opts={[
+          {gear ? <SettingsSheet onClose={() => setGear(false)} onStory={() => { setGear(false); go({ k: 'story' }); }} onFinale={kid.arena?.bagunca?.wins ? () => { setGear(false); go({ k: 'finale' }); } : undefined} onExit={onExit} opts={[
             { id: 'voice', label: 'Voz', sub: 'Os personagens falam as frases em voz alta.', on: !!kid.voice, set: x => save(k => ({ ...k, voice: x })) },
             { id: 'sound', label: 'Sons', sub: 'Musiquinhas e barulhos das jogadas.', on: kid.sound !== false, set: x => save(k => ({ ...k, sound: x })) },
             ...(seasonSongs() ? [{ id: 'music', label: 'Música da festa', sub: 'Toca no mapa e nos menus. Fica quieta nas partidas.', on: kid.music !== false, set: (x: boolean) => save(k => ({ ...k, music: x })) }] : []),
