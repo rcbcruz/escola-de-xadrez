@@ -11,6 +11,7 @@ import { stageOf } from '../src/kids/stage';
 import { botById, botMove } from '../src/kids/arena';
 import { bars, notesOf, SONGS } from '../src/kids/songs';
 import { MAX_RETRY, Played, replayOf } from '../src/kids/replay';
+import { dropGame, findGame, openGame, playedOf, putGame, SAVED_MAX, SavedGame, savedList, timesHere } from '../src/kids/saved';
 import { gradeMove, summary } from '../src/kids/analysis';
 import { chooseLine, ENGINE, FOES, freeBot, jsMove, lastPick, RATINGS } from '../src/kids/free';
 import { BADGES, badgesOf } from '../src/kids/badges';
@@ -270,6 +271,26 @@ for (const [id, list] of Object.entries(SONGS)) for (const s of list!) {
   const j = skipBasics(blank, 'joga');
   if (!firstGameDone(j) || j.coins !== 0) fail('já joga: a Liga não abriu');
   console.log('ok já sabe jogar');
+}
+// Partida guardada: vai e volta igual (com histórico, dicas e voltas), a que acabou não volta e dado estragado não derruba.
+{
+  const at = (line: string) => { const c = new Chess(); line.split(' ').forEach(m => c.move(m)); return c; };
+  const g = (line: string, extra: Partial<SavedGame> = {}): SavedGame => ({ kind: 'liga', foe: 'bop', color: 'w', moves: line.split(' '), hints: 1, undos: 2, ...extra });
+  const c = at('e4 e5 Nf3 Nc6 Bb5'); const saved = savedList(JSON.parse(JSON.stringify(putGame([], g(c.history().join(' ')))))); const o = openGame(saved[0]);
+  if (o?.fen() !== c.fen() || saved[0].hints !== 1 || saved[0].undos !== 2) fail('partida guardada não voltou igual');
+  if (JSON.stringify(playedOf(o!)) !== JSON.stringify([{ pre: new Chess().fen(), san: 'e4' }, { pre: at('e4 e5').fen(), san: 'Nf3' }, { pre: at('e4 e5 Nf3 Nc6').fen(), san: 'Bb5' }])) fail('jogadas da criança da partida guardada');
+  // Voltar jogada depois de continuar: as duas últimas saem, como se nunca tivesse saído.
+  const u = openGame(g('e4 e5 Nf3 Nc6'))!; do u.undo(); while (u.turn() !== 'w'); if (u.fen() !== at('e4 e5').fen()) fail('voltar jogada na partida continuada');
+  for (const [why, x] of [['mate', g('f3 e5 g4 Qh4#')], ['jogada impossível', g('e4 e4')], ['vazia', g('', { moves: [] })], ['empate já feito', g('Nf3 Nf6 Ng1 Ng8 Nf3 Nf6 Ng1 Ng8')]] as const) if (openGame(x)) fail('partida que não continua voltou: ' + why);
+  for (const x of [null, 7, 'x', {}, [null], [{ kind: 'liga' }], [{ ...g('e4'), moves: [1] }], [{ ...g('e4'), hints: 'x' }], [{ ...g('e4'), kind: 'livre' }], [{ ...g('e4'), kind: 'torneio' }]]) if (savedList(x).length) fail('dado estragado passou: ' + JSON.stringify(x));
+  // Uma por adversário, a última na frente, no máximo SAVED_MAX; terminou, some só ela.
+  let l: SavedGame[] = []; for (const foe of ['bip', 'bop', 'ferrugem', 'dragao']) l = putGame(l, g('e4', { foe })); l = putGame(l, g('d4', { foe: 'bop' }));
+  if (l.map(x => x.foe).join() !== 'bop,dragao,ferrugem' || l.length !== SAVED_MAX || l[0].moves[0] !== 'd4') fail('lista de partidas guardadas: ' + l.map(x => x.foe));
+  if (dropGame(l, { kind: 'liga', foe: 'bop' }).length !== 2 || findGame(l, { kind: 'mestre', foe: 'bop' })) fail('apagar a partida guardada');
+  // Repetição: só existe com o histórico (a partida recriada pela posição nunca empata).
+  const r = at('e4 e5 Nf3 Nf6 Ng1 Ng8'); if (timesHere(r) !== 2 || r.isGameOver()) fail('segunda vez na mesma posição'); for (const m of ['Nf3', 'Nf6', 'Ng1', 'Ng8']) r.move(m);
+  if (timesHere(r) !== 3 || !r.isThreefoldRepetition() || r.history().length !== 10 || new Chess(r.fen()).isGameOver()) fail('terceira vez na mesma posição');
+  console.log('ok partida guardada');
 }
 // Trilha: cada mundo com as fases do CORE, terminando na partida completa.
 for (const w of TRAIL) { const ids = w.levels.filter(l => !l.bonus).map(l => l.id).join(); if (ids !== (CORE[w.id] ?? []).join()) fail(`trilha de ${w.id}: ${ids}`); }

@@ -19,6 +19,7 @@ import { sfx } from '../sfx';
 import { COINS, coinsOf } from '../skins';
 import { KidPiece } from '../ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ContinueCard } from './ContinueCard';
 import { Page, useKidApp } from './ctx';
 import { ExtrasCard, GoldPop, MapTile, Missions, SeasonCard, TacticsCard, TimeLeft } from './MapCards';
 import { worldById } from './views';
@@ -37,6 +38,7 @@ export default function MapScreen() {
           {/* O caminho óbvio: um botão grande que leva direto para a próxima fase. */}
           {nl && nw ? <PlayButton hero={nw.hero} color={nw.color} sub={nl.name} onPress={() => (kid.seen.includes(nw.id) ? play(nw, nl) : enter(nw))} />
             : played ? <PlayButton hero="k" color="#8e9bff" sub="Liga dos Robôs" onPress={() => go({ k: 'league' })} /> : null}
+          <ContinueCard />
           {badges.length ? <NewBadge b={badges[0]} more={badges.length - 1} onTake={() => save(k => ({ ...k, badges: [...(k.badges ?? []), badges[0].id], coins: coinsOf(k) + BADGE_COINS }))} /> : null}
           {/* O tempo combinado com os pais fica à vista, sem susto quando acaba. */}
           {left !== null ? <TimeLeft min={left} /> : null}

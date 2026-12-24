@@ -1,5 +1,5 @@
 // Liga dos Robôs: lista, treino antes do chefão, partida, vitória e o Torneio sem fim.
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { countEvent } from '../../analytics';
 import { botById, BotId, BOTS, nextTrainLevel, o, PREP, seasonBot, TRAIN_START, trainBot } from '../arena';
@@ -17,6 +17,8 @@ import { Coin, K, KBtn, KCard, KF } from '../ui';
 import { Pop } from './bits';
 import { Page, useKidApp } from './ctx';
 import { ReplayCard } from './ReplayScreen';
+import { ContinueCard } from './ContinueCard';
+import { findGame, useSaved } from '../saved';
 import type { KView } from './views';
 
 /** O chefão do evento joga no nível do Torneio sem fim da criança. */
@@ -27,7 +29,7 @@ const replayView = (game: Played[], bot: { id: string }): KView => ({ k: 'replay
 
 export function LeagueScreen() {
   const { kid, go } = useKidApp();
-  return <Page><ArenaList kid={kid} onPlay={bot => go({ k: 'leagueGame', bot, run: Date.now() })} onPrep={bot => go({ k: 'leaguePrep', bot, run: Date.now() })} onTrain={() => go({ k: 'trainGame', run: Date.now() })} /></Page>;
+  return <Page><View style={{ gap: 12 }}><ContinueCard kinds={['liga', 'torneio']} /><ArenaList kid={kid} onPlay={bot => go({ k: 'leagueGame', bot, run: Date.now() })} onPrep={bot => go({ k: 'leaguePrep', bot, run: Date.now() })} onTrain={() => go({ k: 'trainGame', run: Date.now() })} /></View></Page>;
 }
 
 export function PrepScreen({ v }: { v: Extract<KView, { k: 'leaguePrep' }> }) {
@@ -65,11 +67,13 @@ export function PrepDoneScreen({ v }: { v: Extract<KView, { k: 'leaguePrepDone' 
 }
 
 export function LeagueGameScreen({ v }: { v: Extract<KView, { k: 'leagueGame' }> }) {
-  const { kid, save, go, say, px } = useKidApp(); const bot = botFor(kid, v.bot);
+  const { kid, save, go, say, px } = useKidApp(); const saved = useSaved(kid.id);
+  // Partida guardada contra o chefão do evento: continua no nível em que começou.
+  const [lv] = useState(() => findGame(saved.list, { kind: 'liga', foe: v.bot })?.level); const bot = isSeason(v.bot) && lv ? seasonBot(v.bot, lv) : botFor(kid, v.bot);
   /** O que a partida deu, para a tela da vitória. */ const got = useRef({ first: false, coins: 0 });
   return (
     <Page>
-      <ArenaGame bot={bot} kid={kid} px={px} onSay={say} onPrep={() => go({ k: 'leaguePrep', bot: bot.id, run: Date.now() })} onExit={() => go({ k: 'league' })}
+      <ArenaGame bot={bot} kid={kid} px={px} onSay={say} keep={saved.keep({ kind: 'liga', foe: bot.id, level: bot.level })} onPrep={() => go({ k: 'leaguePrep', bot: bot.id, run: Date.now() })} onExit={() => go({ k: 'league' })}
         onReplay={game => go(replayView(game, bot))}
         onEnd={(r, stars) => {
           countEvent(`xequinho/liga/${r}`); const coins = leagueCoins(r, stars, bot.boss);
@@ -129,14 +133,15 @@ export function LeagueWinScreen({ v }: { v: Extract<KView, { k: 'leagueWin' }> }
 /** Torneio sem fim: o robô do nível da criança (sobe ao ganhar, desce ao perder). */
 export function TrainGameScreen() {
   const { kid, save, go, say, px } = useKidApp();
-  const from = useRef(kid.train?.level ?? TRAIN_START).current; // o nível muda ao salvar, mas o robô desta partida não
+  const saved = useSaved(kid.id); // o nível muda ao salvar, mas o robô desta partida não
+  const [from] = useState(() => findGame(saved.list, { kind: 'torneio', foe: 'treino' })?.level ?? kid.train?.level ?? TRAIN_START); const got = useRef({ to: from, coins: 0 });
   return (
     <Page>
-      <ArenaGame bot={trainBot(from)} kid={kid} px={px} onSay={say} onWin={() => {}} onExit={() => go({ k: 'league' })} exitLabel="Voltar para a Liga"
-        onEnd={(r, stars, game) => {
-          const to = nextTrainLevel(from, r, stars); const coins = leagueCoins(r, stars, 0);
+      <ArenaGame bot={trainBot(from)} kid={kid} px={px} onSay={say} onWin={() => {}} onExit={() => go({ k: 'league' })} exitLabel="Voltar para a Liga" keep={saved.keep({ kind: 'torneio', foe: 'treino', level: from })}
+        onOver={(r, stars, game, why) => go({ k: 'trainEnd', r, stars, from, ...got.current, game, why })}
+        onEnd={(r, stars) => {
+          const to = nextTrainLevel(from, r, stars); const coins = leagueCoins(r, stars, 0); got.current = { to, coins };
           save(k => { const t = k.train ?? { level: TRAIN_START, games: 0, wins: 0, best: TRAIN_START }; return { ...k, coins: coinsOf(k) + coins, train: { level: to, games: t.games + 1, wins: t.wins + (r === 'win' ? 1 : 0), best: Math.max(t.best, to) } }; });
-          setTimeout(() => go({ k: 'trainEnd', r, stars, from, to, coins, game }), r === 'win' ? 1800 : 1200);
         }} />
     </Page>
   );

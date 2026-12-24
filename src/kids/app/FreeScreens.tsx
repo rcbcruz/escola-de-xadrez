@@ -16,6 +16,8 @@ import { RobotArt, RobotMood } from '../Robot';
 import { sfx } from '../sfx';
 import { hasSkin, skinById, SKINS } from '../skins';
 import { K, KBtn, KCard, KF, KidPiece } from '../ui';
+import { useSaved } from '../saved';
+import { ContinueCard } from './ContinueCard';
 import { Page, useKidApp } from './ctx';
 import type { KView } from './views';
 
@@ -48,6 +50,7 @@ export function FreeScreen() {
   return (
     <Page footer={<KBtn title={`Jogar contra ${bot.short}!`} onPress={() => { save(k => ({ ...k, free: { ...(k.free ?? {}), ...p } })); go({ k: 'freeGame', pick: p, run: Date.now() }); }} />}>
       <View style={{ gap: 12, alignSelf: 'center', width: '100%', maxWidth: 520 }}>
+        <ContinueCard kinds={['livre']} />
         <KCard style={{ gap: 8, paddingVertical: 12 }}>
           {title('Contra quem?', mentorById(p.foe)?.motto)}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 }}>
@@ -124,16 +127,16 @@ async function hintMove(fen: string) {
 }
 
 export function FreeGameScreen({ v }: { v: Extract<KView, { k: 'freeGame' }> }) {
-  const { kid, save, go, say, px } = useKidApp(); const p = v.pick; const bot = freeBot(p);
+  const { kid, save, go, say, px } = useKidApp(); const p = v.pick; const bot = freeBot(p); const saved = useSaved(kid.id);
   return (
     <Page>
-      <ArenaGame bot={bot} kid={kid} px={px} onSay={say} onWin={() => {}} onExit={() => go({ k: 'free' })} exitLabel="Mudar a partida"
+      <ArenaGame bot={bot} kid={kid} px={px} onSay={say} onWin={() => {}} onExit={() => go({ k: 'free' })} exitLabel="Mudar a partida" keep={saved.keep({ kind: 'livre', foe: p.foe, pick: p }, !v.resume)}
         avatar={mentorById(p.foe) ? (mood, size) => <FoeArt bot={bot} size={size} mood={mood} /> : undefined}
         free={{ move: fen => foeMove(fen, p), hint: hintMove, skin: p.skin, help: p.help }}
-        onEnd={(r, stars, game) => {
+        onOver={(r, stars, game, why) => go({ k: 'freeEnd', pick: p, r, stars, game: [...game], why })}
+        onEnd={r => {
           countEvent(`xequinho/livre/${r}`);
           save(k => { const f = k.free ?? {}; const beat = f.beat ?? {}; return { ...k, free: { ...f, ...p, games: (f.games ?? 0) + 1, beat: r === 'win' ? { ...beat, [p.foe]: Math.max(beat[p.foe] ?? 0, p.rating) } : beat } }; });
-          setTimeout(() => go({ k: 'freeEnd', pick: p, r, stars, game: [...game] }), r === 'win' ? 3200 : 2600);
         }} />
     </Page>
   );
@@ -156,7 +159,7 @@ export function FreeEndScreen({ v }: { v: Extract<KView, { k: 'freeEnd' }> }) {
           <KCard style={{ alignItems: 'center', gap: 10, paddingVertical: 20, marginTop: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><KidPiece kind={kid.avatar} size={104} mood="animado" skin={p.skin} /><FoeArt bot={bot} size={92} mood={v.r === 'loss' ? 'vitoria' : 'feliz'} /></View>
             <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, textAlign: 'center' }}>{v.r === 'draw' ? 'Empate!' : `${O(bot)} venceu esta.`}</Text>
-            <Text style={{ fontFamily: KF.semi, fontSize: 17, lineHeight: 23, color: K.ink, textAlign: 'center' }}>{v.r === 'draw' ? 'Partida equilibrada até o fim.' : 'Valeu a partida! Aqui perder não tira nada.'}</Text>
+            <Text style={{ fontFamily: KF.semi, fontSize: 17, lineHeight: 23, color: K.ink, textAlign: 'center' }}>{v.r === 'draw' ? v.why ?? 'Partida equilibrada até o fim.' : 'Valeu a partida! Aqui perder não tira nada.'}</Text>
           </KCard>
         )}
         <KCard style={{ alignItems: 'center', gap: 4, paddingVertical: 12 }}>

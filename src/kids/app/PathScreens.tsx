@@ -9,6 +9,7 @@ import { EvolveCard, kidStage, MentorHome, MentorPick, PathList, soft } from '..
 import { SkinPrize } from '../Pieces';
 import { dailyOf, firstGameDone, Kid } from '../profiles';
 import type { Played } from '../replay';
+import { useSaved } from '../saved';
 import { Victory } from '../Result';
 import { sfx } from '../sfx';
 import { masterSkin } from '../skins';
@@ -90,10 +91,10 @@ export function StepDoneScreen({ m, v }: { m: Mentor; v: Extract<KView, { k: 'pa
 }
 
 export function DuelScreen({ m }: { m: Mentor }) {
-  const { kid, save, go, say, px } = useKidApp(); const duel = m.path[m.path.length - 1]; const first = useRef(false);
+  const { kid, save, go, say, px } = useKidApp(); const duel = m.path[m.path.length - 1]; const first = useRef(false); const saved = useSaved(kid.id);
   return (
     <Page>
-      <ArenaGame bot={mentorBot(m)} kid={kid} px={px} onSay={say} exitLabel="Voltar ao caminho" onExit={() => go({ k: 'path' })}
+      <ArenaGame bot={mentorBot(m)} kid={kid} px={px} onSay={say} exitLabel="Voltar ao caminho" keep={saved.keep({ kind: 'mestre', foe: m.id })} onExit={() => go({ k: 'path' })}
         onReplay={game => go(replayView(m, game))}
         onEnd={(r, stars) => { if (r !== 'win') return; first.current = !kid.path?.[duel.id]; save(k => withStep(k, duel.id, stars)); }}
         onWin={(stars, note, game) => go({ k: 'duelWin', stars, note, first: first.current, game })} />

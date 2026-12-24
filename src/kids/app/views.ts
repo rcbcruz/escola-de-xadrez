@@ -18,11 +18,11 @@ export type KView =
   | { k: 'league' }
   | { k: 'leagueGame'; bot: BotId; run: number } | { k: 'leagueWin'; bot: BotId; stars: number; note?: string; first: boolean; coins: number; game: Played[] }
   | { k: 'leaguePrep'; bot: BotId; run: number } | { k: 'leaguePrepDone'; bot: BotId; stars: number; note?: string }
-  | { k: 'trainGame'; run: number } | { k: 'trainEnd'; r: 'win' | 'loss' | 'draw'; stars: number; from: number; to: number; coins: number; game: Played[] }
+  | { k: 'trainGame'; run: number } | { k: 'trainEnd'; r: 'win' | 'loss' | 'draw'; stars: number; from: number; to: number; coins: number; game: Played[]; /** Motivo do empate. */ why?: string }
   // Rever a partida que acabou: `foe` = peças e tabuleiro do adversário; `back` = para onde voltar.
   | { k: 'replay'; game: Played[]; foe: string; back: KView }
   // Modo livre: escolher tudo, jogar, fim e a análise (só se a criança quiser).
-  | { k: 'free' } | { k: 'freeGame'; pick: FreePick; run: number } | { k: 'freeEnd'; pick: FreePick; r: 'win' | 'loss' | 'draw'; stars: number; game: Played[] }
+  | { k: 'free' } | { k: 'freeGame'; pick: FreePick; run: number; /** Continua a partida guardada (`saved.ts`). */ resume?: boolean } | { k: 'freeEnd'; pick: FreePick; r: 'win' | 'loss' | 'draw'; stars: number; game: Played[]; why?: string }
   | { k: 'analysis'; game: Played[]; pick: FreePick; back: KView }
   // Desafio do dia e jogar com alguém de casa.
   | { k: 'daily'; run: number } | { k: 'dailyDone'; stars: number; coins: number }
