@@ -1,6 +1,7 @@
 // Área dos pais, um cartão por criança: como está indo, quanto tempo jogou, o tempo combinado e os ajustes.
 import React, { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
+import { seasonSongs } from '../kids/app/session';
 import { BOTS } from '../kids/arena';
 import { ALL_LEVELS, AVATARS, MAX_STARS, TIPS_FOR_PARENTS, TRAIL, WORLDS } from '../kids/data';
 import { mentorById, STAGES, stageOf } from '../kids/mentors';
@@ -132,6 +133,7 @@ function KidSettings({ k, save }: { k: Kid; save: Save }) {
       </View>
       {row('Ler em voz alta', !!k.voice, voice => ({ voice }))}
       {row('Sons do jogo', k.sound !== false, sound => ({ sound }))}
+      {seasonSongs() ? row('Música da festa', k.music !== false, music => ({ music })) : null}
       {row('Animações', !k.calm, on => ({ calm: !on }))}
       {row('Modo daltônico', !!k.colorblind, colorblind => ({ colorblind }))}
       <View style={{ gap: 6 }}>

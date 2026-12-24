@@ -70,6 +70,7 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 - **Toque com folga e área dos pais (#78, 24/12):** tocar ou soltar a peça pertinho da casa certa vale; a primeira vez vai mais direto para o jogo; a área dos pais ganhou tempo combinado por dia (opcional), ajustes recolhidos e a página de privacidade, com a opção de não participar da contagem.
 - **Rever a partida (#79, 24/12):** no fim de cada partida a criança revê a melhor jogada e tenta de novo até duas posições em que podia ter jogado melhor. O app também abre mais rápido, porque as respostas das aulas só são calculadas na hora.
 - **Modo livre (#85, 24/12):** a criança escolhe quem enfrentar (mestres ou robôs), o rating de 250 a 2000 e as peças, sem prêmio nem punição. No fim, a análise da partida abre só para quem quiser. As forças foram medidas contra o próprio Stockfish com rating limitado.
+- **Música de Natal (#89, 24/12):** caixinha de música no mapa e nos menus durante o evento, com melodias de domínio público feitas pelo próprio app.
 - **Issues em dia (24/12):** as 27 já entregues foram fechadas com o número do PR; só ficaram abertas as pendentes da tabela abaixo.
 - **Para a App Store Kids (#5):** decidir o contador GoatCounter (é de terceiros) e voltar com o portão dos pais antes dos links para fora.
 

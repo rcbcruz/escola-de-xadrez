@@ -83,6 +83,7 @@ if (web()) setTimeout(() => { preloadVoices(); }, 0);
 // ---- Tocar ----
 let playing: HTMLAudioElement | null = null;
 export function stopRecorded() { if (playing) { try { playing.pause(); } catch {} playing = null; } }
+export const recordedPlaying = () => !!playing && !playing.paused && !playing.ended;
 /** Toca a gravação da fala, se houver (na hora, sem esperar). false = usar a voz automática. */
 export function playRecorded(text: string): boolean {
   if (!web()) return false;
