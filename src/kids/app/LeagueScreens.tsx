@@ -91,16 +91,19 @@ export function LeagueGameScreen({ v }: { v: Extract<KView, { k: 'leagueGame' }>
 export function LeagueWinScreen({ v }: { v: Extract<KView, { k: 'leagueWin' }> }) {
   const { kid, save, go, say } = useKidApp(); const bot = botFor(kid, v.bot); const prize = skinOfBot(bot.id);
   const next = nextFoe(bot.id, kid.arena); const fresh = v.first && !isSeason(bot.id) ? next : null;
+  // Venceu o Lorde e ainda não viu o final da história: ele vem primeiro, e o torneio continua ao lado.
+  const finale = isChampion(bot.id) && !kid.seen.includes('final');
   return (
     <EndPage party={partyOf(bot, v.first && bot.boss ? 3 : 2)} coins={v.coins}
-      footer={<EndButtons main={next ? [`Enfrentar ${o(next)}`, () => go({ k: 'leagueGame', bot: next.id, run: Date.now() })] : ['Torneio sem fim', () => go({ k: 'trainGame', run: Date.now() })]}
+      footer={finale ? <EndButtons main={['Ver o final da história!', () => go({ k: 'finale' })]} others={[['Torneio sem fim', () => go({ k: 'trainGame', run: Date.now() })], ['Liga', () => go({ k: 'league' })]]} />
+        : <EndButtons main={next ? [`Enfrentar ${o(next)}`, () => go({ k: 'leagueGame', bot: next.id, run: Date.now() })] : ['Torneio sem fim', () => go({ k: 'trainGame', run: Date.now() })]}
         others={[['Jogar de novo', () => go({ k: 'leagueGame', bot: bot.id, run: Date.now() })], ['Liga', () => go({ k: 'league' })]]} />}>
       {gain => (
         <View style={{ gap: 14 }}>
           <Victory hero={kid.avatar} avatar={kid.avatar} color={bot.color} stars={v.stars} note={v.note} onSay={say} under={gain} partner={<Robot color={bot.color} size={92} look={bot.look} mood={bot.boss ? 'amigo' : 'tonto'} />} />
           {v.first && isChampion(bot.id) ? (
             <KCard style={{ alignItems: 'center', gap: 6, backgroundColor: '#fff7d6' }}>
-              <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, textAlign: 'center' }}>Você é campeã(o) da Liga dos Robôs!</Text>
+              <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, textAlign: 'center' }}>Você venceu a Liga dos Robôs!</Text>
               <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink, textAlign: 'center' }}>Agora dá para jogar com pessoas de verdade, com um adulto ajudando.</Text>
             </KCard>
           ) : null}

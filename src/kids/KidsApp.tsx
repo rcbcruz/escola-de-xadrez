@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { ParentGate, PhaseDots } from './app/bits';
 import { useBack } from './app/back';
+import { o } from './arena';
 import { allowMore } from './breaks';
 import { KidApp, KidAppCtx } from './app/ctx';
 import { DockRoom, SlotOut } from './app/dock';
@@ -23,10 +24,12 @@ import { Gear, SettingsSheet } from './Chrome';
 import { CoinBadge, CoinSky, useGaining } from './CoinFly';
 import Coronation from './Coronation';
 import { Level, TRAIL, World } from './data';
+import Finale from './Finale';
+import { nextGoal } from './goal';
 import { kidStage } from './MentorScreens';
 import { mentorById, stageName, stageOf } from './mentors';
 import { pieceStyle } from './prefs';
-import { countToday, firstGameDone, Kid, syncBelts, today, totalStars, useKids, worldDone } from './profiles';
+import { countToday, Kid, syncBelts, today, totalStars, useKids, worldDone } from './profiles';
 import { Scene } from './Scene';
 import { sfx } from './sfx';
 import { coinsOf, goldToday, kidBoard, kidSkin, SkinCtx } from './skins';
@@ -34,8 +37,10 @@ import { phaseCoins } from './shop';
 import Story from './Story';
 import { FRAME, K, KF, KidPiece, novaTela, speak, Star, stopSpeak } from './ui';
 
-/** Primeira tela: a história, a escolha do mestre (quem já jogou uma partida completa) ou o mapa. */
-const firstView = (k: Kid | null): KView => (!k?.seen.includes('historia') ? { k: 'story' } : !k.mentor && firstGameDone(k) ? { k: 'mentorPick' } : { k: 'map' });
+/** Depois da história: a escolha do campeão, quando é a vez dela (nunca antes da Festa da Coroação), ou o mapa. */
+const afterStory = (k: Kid): KView => (nextGoal(k).k === 'pick' ? { k: 'mentorPick' } : { k: 'map' });
+/** Primeira tela: a história, a escolha do campeão ou o mapa. */
+const firstView = (k: Kid | null): KView => (!k?.seen.includes('historia') ? { k: 'story' } : afterStory(k));
 
 export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () => void }) {
   const { get, update, kids } = useKids(); const kid = get(kidId);
@@ -97,9 +102,15 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     play: (w, l) => { go({ k: 'level', w: w.id, l: l.id, run: Date.now() }); say(l.say); },
   };
   const seen = (what: string) => save(k => ({ ...k, seen: k.seen.includes(what) ? k.seen : [...k.seen, what] }));
-  const storyDone = () => { seen('historia'); go(kid.mentor || !firstGameDone(kid) ? { k: 'map' } : { k: 'mentorPick' }); };
+  const storyDone = () => { seen('historia'); go(afterStory(kid)); };
   // Filmes: ocupam a tela toda, sem o topo.
-  if (v.k === 'party') return <Coronation name={kid.name} voice={!!kid.voice} onDone={() => { seen('coroacao'); go({ k: 'map' }); }} />;
+  if (v.k === 'party') {
+    // Enquanto o Lorde Bagunça não perder, a Festa acaba com o desafio dele, e o botão leva ao próximo capítulo.
+    const g = nextGoal({ ...kid, seen: [...kid.seen, 'coroacao'] });
+    const [next, to]: [string | undefined, KView] = kid.arena?.bagunca?.wins ? [undefined, { k: 'map' }] : g.k === 'pick' ? ['Escolher meu campeão!', { k: 'mentorPick' }] : g.k === 'bot' ? [`Enfrentar ${o(g.bot)}!`, { k: 'leagueGame', bot: g.bot.id, run: Date.now() }] : ['Vamos lá!', { k: 'map' }];
+    return <Coronation name={kid.name} voice={!!kid.voice} next={next} onDone={on => { seen('coroacao'); go(on ? to : { k: 'map' }); }} />;
+  }
+  if (v.k === 'finale') return <Finale kid={kid} onDone={() => { seen('final'); go({ k: 'map' }); }} />;
   if (v.k === 'story') return <Story name={kid.name} voice={!!kid.voice} onDone={storyDone} />;
 
   const screen = () => {
@@ -150,7 +161,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
             <React.Fragment key={viewKey(v)}>{screen()}</React.Fragment>
           </DockRoom>
           <CoinSky />
-          {gear ? <SettingsSheet onClose={() => setGear(false)} onStory={() => { setGear(false); go({ k: 'story' }); }} onExit={onExit} opts={[
+          {gear ? <SettingsSheet onClose={() => setGear(false)} onStory={() => { setGear(false); go({ k: 'story' }); }} onFinale={kid.arena?.bagunca?.wins ? () => { setGear(false); go({ k: 'finale' }); } : undefined} onExit={onExit} opts={[
             { id: 'voice', label: 'Voz', sub: 'Os personagens falam as frases em voz alta.', on: !!kid.voice, set: x => save(k => ({ ...k, voice: x })) },
             { id: 'sound', label: 'Sons', sub: 'Musiquinhas e barulhos das jogadas.', on: kid.sound !== false, set: x => save(k => ({ ...k, sound: x })) },
             ...(seasonSongs() ? [{ id: 'music', label: 'Música da festa', sub: 'Toca no mapa e nos menus. Fica quieta nas partidas.', on: kid.music !== false, set: (x: boolean) => save(k => ({ ...k, music: x })) }] : []),

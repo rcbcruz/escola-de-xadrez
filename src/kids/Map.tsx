@@ -6,6 +6,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { TRAIL, World } from './data';
 import { Kid, trailDone, unlocked, worldDone, worldStars } from './profiles';
 import { Faisca, Twinkle } from './Faisca';
+import { at, Burst, useRun } from './fxKit';
 import { useCalm } from './motion';
 import { Flower, Tree } from './Scene';
 import { sfx } from './sfx';
@@ -80,10 +81,32 @@ function WorldProp({ id, s }: { id: string; s: number }) {
     </Svg>);
 }
 
-export function TrailMap({ kid, width, onOpen, onFinale }: { kid: Kid; width: number; onOpen: (w: World, i: number) => void; onFinale: () => void }) {
+/** Quanto dura a ilha abrindo; o começo é a rolagem do mapa até ela. */
+export const OPEN_MS = 1450;
+/** Altura do centro da ilha `i` dentro do mapa. */
+export const islandY = (i: number) => 70 + i * ROW;
+/** O cadeado treme, quebra e cai, e a ilha ganha cor. Fica por cima da ilha já aberta e some. */
+function Unlock({ color }: { color: string }) {
+  const v = useRun(OPEN_MS);
+  useEffect(() => { const t = setTimeout(() => sfx('open'), OPEN_MS * 0.62); return () => clearTimeout(t); }, []);
+  const part = (up: boolean) => (
+    <Animated.View style={{ position: 'absolute', left: NODE / 2 - 22, top: NODE / 2 - 24, opacity: at(v, 0.7, 0.88, [1, 0]), transform: [{ translateY: at(v, 0.62, 0.88, up ? [0, -34] : [0, 30]) }, { translateX: at(v, 0.62, 0.88, up ? [0, 16] : [0, -8]) }, { rotate: at(v, 0.3, 0.62, ['0deg', '-13deg', '13deg', '-13deg', '13deg', '0deg']) }, { rotate: at(v, 0.62, 0.88, up ? ['0deg', '55deg'] : ['0deg', '-28deg']) }] }}>
+      <Svg width={44} height={44} viewBox="0 0 24 24">{up ? <Path d="M7 11V8a5 5 0 0 1 10 0v3" stroke={K.ink} strokeWidth={2.6} fill="none" strokeLinecap="round" /> : <Rect x={4.5} y={11} width={15} height={10} rx={3} fill="#e8eef5" stroke={K.ink} strokeWidth={2.4} />}</Svg>
+    </Animated.View>
+  );
+  return (
+    <View testID="ilha-abrindo" pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: NODE, height: NODE }}>
+      <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: NODE, height: NODE - 7, borderRadius: NODE, backgroundColor: '#c9d6e3', borderWidth: 4, borderColor: K.ink, opacity: at(v, 0.64, 0.92, [1, 0]) }} />
+      {part(true)}{part(false)}
+      <Burst s={NODE} v={v} a={0.62} b={1} n={10} reach={0.75} colors={[color, K.yellow, '#ffffff']} m="estrela" />
+    </View>
+  );
+}
+
+export function TrailMap({ kid, width, onOpen, onFinale, opening }: { kid: Kid; width: number; onOpen: (w: World, i: number) => void; onFinale: () => void; /** Ilha que está abrindo agora. */ opening?: string | null }) {
   const n = TRAIL.length + 1; // a última parada é a Festa da Coroação
   const xs = Array.from({ length: n }, (_, i) => (i === n - 1 ? 0.5 : i % 2 === 0 ? 0.3 : 0.7) * width);
-  const ys = Array.from({ length: n }, (_, i) => 70 + i * ROW);
+  const ys = Array.from({ length: n }, (_, i) => islandY(i));
   const allDone = trailDone(kid);
   const party = kid.seen.includes('coroacao');
   const current = TRAIL.findIndex((w, i) => unlocked(kid, i) && !worldDone(kid, w.id));
@@ -125,6 +148,7 @@ export function TrailMap({ kid, width, onOpen, onFinale }: { kid: Kid; width: nu
                   {open ? <KidPiece kind={w.hero} size={70} mood={here ? 'animado' : done ? 'feliz' : 'feliz'} still={!here && !done} /> : <Lock />}
                 </View>
               </Pressable>
+              {opening === w.id ? <Unlock color={w.color} /> : null}
               {done ? <View style={{ position: 'absolute', right: -6, top: -4, backgroundColor: '#ffffff', borderRadius: 16, borderWidth: 3, borderColor: K.ink, padding: 3 }}><Star size={20} /></View> : null}
             </View>
             {/* Plaquinha com o nome e as estrelas */}
@@ -134,7 +158,7 @@ export function TrailMap({ kid, width, onOpen, onFinale }: { kid: Kid; width: nu
                 <Star size={14} on={st > 0} /><Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute }}>{Math.min(st, max)}/{max}</Text>
               </View>
             </View>
-            {here ? (
+            {here && opening !== w.id ? (
               // Um personagem só: o herói da ilha fala "Vamos!" num balão, e a Faísca voa do lado.
               <View pointerEvents="none" style={{ position: 'absolute', top: -14, [left ? 'left' : 'right']: NODE - 26, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
                 <View style={{ backgroundColor: K.yellow, borderRadius: 14, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 10, paddingVertical: 3 }}><Text style={{ fontFamily: KF.title, fontSize: 15, color: K.ink }}>Vamos!</Text></View>

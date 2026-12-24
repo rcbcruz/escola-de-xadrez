@@ -92,7 +92,7 @@ const STYLES: { id: PieceStyle; label: string }[] = [{ id: 'claras', label: 'Fá
 const Sample = ({ id, kind, size }: { id: PieceStyle; kind: Kind; size: number }) => id === 'classicas'
   ? <SvgXml xml={PIECES['w' + kind.toUpperCase()]} width={size} height={size} /> : <KidPiece kind={kind} size={size} still board={id === 'claras'} />;
 
-export function SettingsSheet({ opts, pieces, onPieces, onClose, onStory, onExit }: { opts: Opt[]; pieces: PieceStyle; onPieces: (p: PieceStyle) => void; onClose: () => void; onStory: () => void; onExit: () => void }) {
+export function SettingsSheet({ opts, pieces, onPieces, onClose, onStory, onFinale, onExit }: { opts: Opt[]; pieces: PieceStyle; onPieces: (p: PieceStyle) => void; onClose: () => void; onStory: () => void; /** Só depois de vencer o Lorde Bagunça. */ onFinale?: () => void; onExit: () => void }) {
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(38,50,77,0.55)', justifyContent: 'center', padding: 16 }}>
       <View style={{ backgroundColor: K.card, borderRadius: 26, borderWidth: 4, borderColor: K.ink, padding: 16, gap: 10, maxWidth: 480, width: '100%', maxHeight: '100%', alignSelf: 'center' }}>
@@ -134,8 +134,9 @@ export function SettingsSheet({ opts, pieces, onPieces, onClose, onStory, onExit
         </ScrollView>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <KBtn small tight kind="white" title="Ver a história" onPress={onStory} style={{ flex: 1 }} />
-          <KBtn small kind="white" title="Sair" onPress={onExit} style={{ flex: 0.7 }} />
+          {onFinale ? <KBtn small tight kind="white" title="Ver o final" onPress={onFinale} style={{ flex: 1 }} /> : <KBtn small kind="white" title="Sair" onPress={onExit} style={{ flex: 0.7 }} />}
         </View>
+        {onFinale ? <KBtn small kind="white" title="Sair" onPress={onExit} /> : null}
       </View>
     </View>
   );

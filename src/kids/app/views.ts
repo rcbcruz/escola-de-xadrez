@@ -9,7 +9,7 @@ import type { Played } from '../replay';
 /** Abas da Coleção e da Loja. */
 export type ShopTab = 'pecas' | 'tabuleiros';
 export type KView =
-  | { k: 'map' } | { k: 'story' } | { k: 'party' } | { k: 'album' } | { k: 'colecao'; tab?: ShopTab } | { k: 'loja'; tab?: ShopTab }
+  | { k: 'map' } | { k: 'story' } | { k: 'party' } | { k: 'finale' } | { k: 'album' } | { k: 'colecao'; tab?: ShopTab } | { k: 'loja'; tab?: ShopTab }
   // Um conjunto ou tabuleiro de perto (aberto na Coleção ou na Loja).
   | { k: 'item'; id: string; back: Extract<KView, { k: 'colecao' | 'loja' }> }
   // Pausa depois de um tempo seguido ou fim do tempo combinado com os pais.
@@ -37,7 +37,7 @@ export type KView =
   | { k: 'duel'; run: number } | { k: 'duelWin'; stars: number; coins: number; note?: string; first: boolean; game: Played[] };
 
 /** Telas com uma partida ou fase em andamento: a pausa e o fim do tempo combinado esperam ela terminar. */
-export const PLAYING: KView['k'][] = ['level', 'leaguePrep', 'leagueGame', 'trainGame', 'daily', 'homeGame', 'pathStep', 'duel', 'replay', 'freeGame', 'analysis', 'story', 'party'];
+export const PLAYING: KView['k'][] = ['level', 'leaguePrep', 'leagueGame', 'trainGame', 'daily', 'homeGame', 'pathStep', 'duel', 'replay', 'freeGame', 'analysis', 'story', 'party', 'finale'];
 export const worldById = (id: string): World => WORLDS.find(w => w.id === id)!;
 
 const TITLE: Partial<Record<KView['k'], string>> = {

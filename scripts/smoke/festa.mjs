@@ -70,7 +70,7 @@ export default async function ({ part, kid, kids, FULL, childMove, Chess, PHONE 
   });
   await part('festa: vencer o chefão do evento', { data: kids({ ...FULL, coins: 100, badges: without('evento'), arena: { bip: { wins: 1, games: 1, stars: 3 } }, skin: undefined }) }, async a => {
     await easy(a, '2026-12-24T15:00:00-03:00'); await a.tap('Ana', 1200); await a.tap(a.label('Evento: Natal no Xequinho'), 900); await a.tap('Aceitar o desafio!', 1000);
-    const n = await play(a, /virou seu amigo/); await inView(a, 'Enfrentar o Bop'); await inView(a, 'Jogar de novo'); must(!(await has(a, /da Liga dos Robôs!/)), 'chefão de evento deu o título da Liga');
+    const n = await play(a, /virou seu amigo/); await inView(a, 'Enfrentar o Bop'); await inView(a, 'Jogar de novo'); must(!(await has(a, /venceu a Liga dos Robôs!/)), 'chefão de evento deu o título da Liga');
     await a.page.waitForTimeout(700); await a.shot('78-festa-chefao'); await a.sees('Festeiro'); await a.page.waitForTimeout(700); await a.shot('79-festa-chefao-medalha');
     const k = await saved(a); must(k.arena.natal.wins === 1 && k.coins === 100 + 50 + 10 && k.daily.levels === 1, 'vitória mal guardada: ' + JSON.stringify([k.coins, k.daily])); console.log(`   (${n} jogadas)`);
     await a.page.waitForTimeout(600); await a.tap(a.label('Fechar a conquista'), 400); await a.shot('80-festa-chefao-fim'); await a.tap('Enfrentar o Bop', 1200); await a.sees('Bop'); await a.board();

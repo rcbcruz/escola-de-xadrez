@@ -26,7 +26,7 @@ export const KidAppCtx = createContext<KidApp>(null as any);
 export const useKidApp = () => useContext(KidAppCtx);
 
 /** Conteúdo que rola e, se houver, botões fixos embaixo (nunca precisa rolar para achar o próximo passo). */
-export function Page({ children, footer, bottom = 32, dock }: { children: React.ReactNode; footer?: React.ReactNode; /** Espaço no fim da rolagem. */ bottom?: number; /** Os botões do minijogo (`<Dock>`) ficam fixos embaixo. */ dock?: boolean }) {
+export function Page({ children, footer, bottom = 32, dock, scroll }: { /** Para a tela rolar sozinha (o mapa, quando uma ilha abre). */ scroll?: React.Ref<React.ComponentRef<typeof ScrollView>>; children: React.ReactNode; footer?: React.ReactNode; /** Espaço no fim da rolagem. */ bottom?: number; /** Os botões do minijogo (`<Dock>`) ficam fixos embaixo. */ dock?: boolean }) {
   const { pad, W } = useKidApp(); const ins = useSafeAreaInsets();
   // O rodapé do minijogo ocupa o próprio espaço (a rolagem acaba em cima dele), com a altura que tiver.
   if (dock) return (
@@ -37,7 +37,7 @@ export function Page({ children, footer, bottom = 32, dock }: { children: React.
   );
   return (
     <>
-      <ScrollView contentContainerStyle={{ padding: pad, paddingBottom: ins.bottom + (footer ? 150 : bottom), width: '100%', maxWidth: W, alignSelf: 'center' }}>{children}</ScrollView>
+      <ScrollView ref={scroll} contentContainerStyle={{ padding: pad, paddingBottom: ins.bottom + (footer ? 150 : bottom), width: '100%', maxWidth: W, alignSelf: 'center' }}>{children}</ScrollView>
       {footer ? <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 10, paddingBottom: ins.bottom + 10, backgroundColor: '#ffffff', borderTopWidth: 3, borderColor: K.ink }}><View style={{ maxWidth: 528, width: '100%', alignSelf: 'center' }}>{footer}</View></View> : null}
     </>
   );
