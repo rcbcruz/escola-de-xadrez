@@ -66,6 +66,7 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 - **Capturas caprichadas (#72, 24/12):** cada peça captura com um golpe próprio, vem a pancada com palavra de quadrinho e os pontos, e a peça capturada voa para fora da casa, onde acontece a cena do conjunto (20 cenas novas, com som). Também: festa na promoção, "XEQUE!", "XEQUE-MATE!", torre do roque deslizando e en passant com efeito.
 - **Peças fáceis de ver (#74, 24/12):** o Rodrigo não conseguia saber qual era a rainha, qual era o bispo. No tabuleiro, as peças agora têm a forma do xadrez bem marcada (iguais em todos os conjuntos, nas cores de cada um), claras bem claras e escuras bem escuras; os personagens fantasiados ficam nas falas, no mapa e na Coleção, ou no tabuleiro para quem escolher na engrenagem. Tabuleiro de ponta a ponta no celular, casas mais limpas, bolinhas amarelas e nome da peça ao tocar. Prints em `docs/prints/pecas/`.
 - **Base confiável (#76, 24/12):** cópia do perfil por link (área dos pais), dados conferidos ao abrir, tela de erro amigável, app adulto carregado à parte (o link do Xequinho baixa uns 25% menos), cartão bonito ao mandar o link e um teste automático que abre o app e joga em todo pull request.
+- **Código das telas reorganizado (#77, 24/12):** o `KidsApp.tsx` passou de 70 KB para 12 KB; cada grupo de telas tem o seu arquivo em `src/kids/app/`. Nada mudou para a criança (fotos das telas iguais antes e depois).
 
 ## Pendente (está nas Issues)
 

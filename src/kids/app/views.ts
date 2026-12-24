@@ -1,0 +1,46 @@
+// As telas do Xequinho: cada `KView` é uma tela com o que ela precisa saber. Quem troca de tela é o `go` do `useKidApp`.
+import type { BotId } from '../arena';
+import { TRAIL, World, WORLDS } from '../data';
+import type { HomeKind, Player } from '../HomeGame';
+import type { Kid } from '../profiles';
+
+export type KView =
+  | { k: 'map' } | { k: 'story' } | { k: 'party' } | { k: 'album' } | { k: 'rest' } | { k: 'colecao' } | { k: 'loja' }
+  // Trilha: `step` = fala da abertura do mundo (a partir de `intro.length`, a lista de fases).
+  | { k: 'world'; w: string; step: number }
+  | { k: 'level'; w: string; l: string; run: number }
+  | { k: 'result'; w: string; l: string; stars: number; best: number; belt?: string; prev: number; now: number; note?: string; evolve?: number }
+  // Liga dos Robôs e Torneio sem fim.
+  | { k: 'league' }
+  | { k: 'leagueGame'; bot: BotId; run: number } | { k: 'leagueWin'; bot: BotId; stars: number; note?: string; first: boolean; coins: number }
+  | { k: 'leaguePrep'; bot: BotId; run: number } | { k: 'leaguePrepDone'; bot: BotId; stars: number; note?: string }
+  | { k: 'trainGame'; run: number } | { k: 'trainEnd'; r: 'win' | 'loss' | 'draw'; stars: number; from: number; to: number; coins: number }
+  // Desafio do dia e jogar com alguém de casa.
+  | { k: 'daily'; run: number } | { k: 'dailyDone'; stars: number; coins: number }
+  | { k: 'homeSetup' } | { k: 'homeGame'; g: HomeKind; w: Player; b: Player; run: number } | { k: 'homeEnd'; g: HomeKind; w: Player; b: Player; end: { winner: 'w' | 'b' | 'd'; why: string } }
+  // Estilo do mestre e Caminho do Mestre.
+  | { k: 'mentorPick' } | { k: 'mentor' } | { k: 'path' }
+  | { k: 'pathStep'; i: number; run: number } | { k: 'pathDone'; i: number; stars: number; note?: string; evolve?: number }
+  | { k: 'duel'; run: number } | { k: 'duelWin'; stars: number; note?: string; first: boolean };
+
+export const worldById = (id: string): World => WORLDS.find(w => w.id === id)!;
+
+const TITLE: Partial<Record<KView['k'], string>> = {
+  colecao: 'Coleção', loja: 'Loja', album: 'Meu álbum', mentorPick: 'Escolha seu estilo', mentor: 'Meu estilo', path: 'Caminho do Mestre',
+  daily: 'Desafio do dia', dailyDone: 'Desafio do dia', homeSetup: 'Jogar em casa', homeGame: 'Jogar em casa', homeEnd: 'Jogar em casa',
+};
+export const titleOf = (v: KView, kid: Kid) => (v.k === 'map' ? kid.name : v.k === 'level' ? worldById(v.w).levels.find(l => l.id === v.l)?.name ?? '' : TITLE[v.k] ?? '');
+
+/** Para onde o botão de voltar leva (sem lista: mapa). */
+const BACK: Partial<Record<KView['k'], KView>> = {
+  path: { k: 'mentor' }, pathStep: { k: 'path' }, pathDone: { k: 'path' }, duel: { k: 'path' }, duelWin: { k: 'path' },
+  leagueGame: { k: 'league' }, leagueWin: { k: 'league' }, leaguePrep: { k: 'league' }, leaguePrepDone: { k: 'league' }, trainGame: { k: 'league' }, trainEnd: { k: 'league' },
+};
+export const backOf = (v: KView): KView => (v.k === 'level' ? { k: 'world', w: v.w, step: 99 } : BACK[v.k] ?? { k: 'map' });
+
+/** Tela do mundo: a abertura, se a criança ainda não viu, ou a lista de fases. */
+export const openWorld = (kid: Kid, w: World): KView => ({ k: 'world', w: w.id, step: kid.seen.includes(w.id) ? 99 : 0 });
+/** Cada tela nova começa do topo; voltar à mesma tela (outra fase do mesmo mundo, outra partida) também. */
+export const viewKey = (v: KView) => [v.k, 'w' in v && typeof v.w === 'string' ? v.w : '', 'run' in v ? v.run : '', v.k === 'result' ? `${v.l}-${v.now}-${v.stars}` : '', 'i' in v ? v.i : ''].join('-');
+/** O próximo mundo da trilha, se houver. */
+export const nextInTrail = (w: World) => { const i = TRAIL.findIndex(x => x.id === w.id); return i >= 0 ? TRAIL[i + 1] ?? null : null; };
