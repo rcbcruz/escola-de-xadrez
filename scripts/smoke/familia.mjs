@@ -35,22 +35,23 @@ export default async function ({ part, kid, kids, URL_ADULT }) {
   await part('familia: restaurar o backup do adulto mantém as crianças', { url: URL_ADULT, data: { profile: JSON.stringify({ name: 'Rodrigo' }), ...two() } }, async a => {
     const file = join(tmpdir(), `rcpolgar-backup-${process.pid}.json`);
     writeFileSync(file, JSON.stringify({ app: 'rcpolgar', v: 1, at: '2026-12-01T00:00:00Z', data: { profile: JSON.stringify({ name: 'Rodrigo' }) } }));
-    await a.tap('Rodrigo', 1500); await a.tap(a.label('Ajustes'), 900);
+    await a.tap('Rodrigo', 1500); await a.tap(a.label('Ajustes e perfil'), 900);
     await a.tap('Restaurar backup', 400); await a.page.getByText('Escolher arquivo e substituir').scrollIntoViewIfNeeded(); await a.shot('71-backup-aviso');
     const chooser = a.page.waitForEvent('filechooser'); await a.tap('Escolher arquivo e substituir', 100); await (await chooser).setFiles(file);
     await a.page.waitForEvent('load', { timeout: 8000 }); await a.sees('Nina'); await a.sees('Beto');
     if ((await stored(a, 'kids'))[0].stars.p1 !== 3) throw new Error('estrelas perdidas');
   });
 
-  // Relógio controlado: os minutos passam sem esperar.
-  await part('familia: a pausa vale saindo e voltando', { data: kids(kid({ name: 'Nina', stars: { p1: 3 } })) }, async a => {
+  // Relógio controlado: os minutos passam sem esperar (salta de um em um, sem desenhar cada quadro).
+  await part('familia: a pausa vale saindo e voltando', { data: kids(kid({ name: 'Nina', stars: { p1: 3 }, calm: true })) }, async a => {
     await a.page.clock.install({ time: new Date('2026-12-10T15:00:00-03:00') }); await a.page.reload(); await a.page.clock.runFor(3000);
     const tap = async what => { await a.page.getByText(what, { exact: true }).last().click(); await a.page.clock.runFor(1000); };
     await tap('Nina');
-    for (let i = 0; i < 20; i++) await a.page.clock.runFor(60000);
+    const pass = async min => { for (let i = 0; i < min; i++) { await a.page.clock.fastForward(60000); await a.page.clock.runFor(100); } };
+    await pass(20);
     await a.sees('O Caco cansou!'); await a.sees('Volte daqui a pouco!'); await a.shot('72-pausa');
-    await tap('Tchau por hoje!'); await a.page.clock.runFor(60000); await tap('Nina'); await a.sees('O Caco cansou!');
-    await tap('Tchau por hoje!'); await a.page.clock.runFor(6 * 60000); await tap('Nina');
+    await tap('Tchau por hoje!'); await pass(1); await tap('Nina'); await a.sees('O Caco cansou!');
+    await tap('Tchau por hoje!'); await pass(6); await tap('Nina');
     if (await a.page.getByText('O Caco cansou!').count()) throw new Error('5 minutos de descanso não zeraram a conta');
   });
 
@@ -65,7 +66,7 @@ export default async function ({ part, kid, kids, URL_ADULT }) {
 
   await part('familia: link de cópia cortado avisa', {}, async a => {
     await a.page.goto('about:blank'); await a.page.goto(URL_ADULT + 'xequinho/#XQ1.q1ZKVrIqKSpN1VFKy8zJU7Iy%');
-    await a.sees('O link chegou cortado'); await a.shot('74-link-cortado'); await a.tap('Entendi', 400);
+    await a.page.locator('#splash').waitFor({ state: 'detached', timeout: 15000 }); await a.sees('O link chegou cortado'); await a.shot('74-link-cortado'); await a.tap('Entendi', 400);
     if (await a.page.evaluate(() => location.hash)) throw new Error('o endereço ficou com o link quebrado');
   });
 }
