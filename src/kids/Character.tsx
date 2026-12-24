@@ -10,6 +10,7 @@ import type { Kind } from './engine';
 import { Deco, Paint, Pattern, skinById, SkinId, TURMA_B, TURMA_W, useSkinSet } from './skins';
 import { SkinLayer } from './SkinFx';
 import { BODIES, BodyFn, Shape, WINGS } from './bodies';
+import { BoardArt } from './BoardPiece';
 
 export type Mood = 'feliz' | 'animado' | 'ops' | 'tonto' | 'vitoria' | 'perigo' | 'dormindo' | 'triste' | 'surpreso' | 'pensando';
 export const CHAR = { creme: '#fff4dc', uva: '#6b4fa0', tinta: '#26324d', sol: '#ffc93c', morango: '#ff6b6b', rosa: '#ff8fb1' };
@@ -236,7 +237,8 @@ const IDLE: Record<Kind, (v: Animated.Value, s: number) => any[]> = {
 
 /** Personagem vivo: respira, pisca, olha em volta, acena e reage ao humor (pula animado, balança no "ops", dança na vitória, treme em perigo).
  *  Com `tickle`, tocar nele faz cócegas: ele ri, pula e acena. */
-export const Character = memo(function Character({ kind, color = 'w', size, mood = 'feliz', still, tickle, gaze, skin, gold }: { kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; still?: boolean; tickle?: boolean;
+export const Character = memo(function Character({ kind, color = 'w', size, mood = 'feliz', still, tickle, gaze, skin, gold, board }: { kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; still?: boolean; tickle?: boolean;
+  /** Peça do tabuleiro: a silhueta do xadrez (`BoardArt`) com a mesma vida do personagem. */ board?: boolean;
   /** Conjunto de peças; sem ele, vale o do `SkinCtx` para a cor. */ skin?: SkinId;
   /** Brilho dourado do baú do dia (padrão: o do `SkinCtx`, só nas brancas). */ gold?: boolean;
   /** Direção para onde o personagem prefere olhar (-1 a 1): o herói olha para a jogada boa. */ gaze?: [number, number] | null }) {
@@ -319,10 +321,10 @@ export const Character = memo(function Character({ kind, color = 'w', size, mood
   const qy = squash.interpolate({ inputRange: [0, 0.3, 0.6, 1], outputRange: [1, 0.85, 1.07, 1] });
   const art = (
     <Animated.View style={{ width: size, height: size, transform: [...tf, { translateY: size * 0.42 }, { scaleX: Animated.multiply(sx, qx) }, { scaleY: Animated.multiply(sy, qy) }, { translateY: -size * 0.42 }] }}>
-      <CharArt kind={kind} color={color} size={size} mood={m} blink={blink && !tick} look={look} phase={phase} paint={sk[color]} deco={sk.deco} pattern={sk.pattern} body={BODIES[sk.id]?.[kind]} wings={(kind === 'q' || kind === 'k') && WINGS[sk.id] ? WINGS[sk.id](sk[color]) : undefined} glow={sk.eyes === 'brilho'} fangs={sk.fangs} helmet={sk.deco === 'capacete'} />
+      {board ? <BoardArt kind={kind} color={color} size={size} mood={m} blink={blink && !tick} look={look} skin={sk} gold={shine} /> : <CharArt kind={kind} color={color} size={size} mood={m} blink={blink && !tick} look={look} phase={phase} paint={sk[color]} deco={sk.deco} pattern={sk.pattern} body={BODIES[sk.id]?.[kind]} wings={(kind === 'q' || kind === 'k') && WINGS[sk.id] ? WINGS[sk.id](sk[color]) : undefined} glow={sk.eyes === 'brilho'} fangs={sk.fangs} helmet={sk.deco === 'capacete'} />}
     </Animated.View>
   );
   const bd = useMemo(() => BODIES[sk.id]?.[kind]?.(sk[color], color === 'w'), [sk, kind, color]);
-  const dressed = sk.id === 'turma' && !shine ? art : <SkinLayer skin={sk} kind={kind} color={color} size={size} gold={shine} top={bd?.top} nodeco={bd?.deco === false}>{art}</SkinLayer>;
+  const dressed = board || (sk.id === 'turma' && !shine) ? art : <SkinLayer skin={sk} kind={kind} color={color} size={size} gold={shine} top={bd?.top} nodeco={bd?.deco === false}>{art}</SkinLayer>;
   return tickle ? <Pressable accessibilityLabel="Fazer cócegas" onPress={onTickle}>{dressed}</Pressable> : dressed;
 });

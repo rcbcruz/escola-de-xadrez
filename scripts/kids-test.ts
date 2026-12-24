@@ -5,6 +5,7 @@ import { dailyLevel } from '../src/kids/daily';
 import { activeSeason, easter, SEASONS } from '../src/kids/season';
 import { SKINS } from '../src/kids/skins';
 import { BODIES } from '../src/kids/bodies';
+import { BOARD_SHAPES, boardPaint, lum } from '../src/kids/boardPieces';
 import { stageOf } from '../src/kids/stage';
 import { botById } from '../src/kids/arena';
 import { BADGES, badgesOf } from '../src/kids/badges';
@@ -98,6 +99,36 @@ console.log('ok escola de táticas');
   if (e(2025) !== '2025-04-20' || e(2026) !== '2026-04-05' || e(2027) !== '2027-03-28') fail('data da Páscoa');
   for (const s of SEASONS) { if (!SKINS.some(k => k.from === s.id && k.season === s.id)) fail(`evento ${s.id} sem peças`); if (botById(s.id).name !== s.boss) fail(`evento ${s.id} sem chefão`); }
   console.log('ok eventos da época');
+}
+// Peças do tabuleiro ("Fáceis de ver"): a parte de cima (que diz qual é a peça) não pode se parecer com a de outra, as alturas
+// seguem a ordem do xadrez e, em todo conjunto, as claras são bem claras e as escuras bem escuras.
+{
+  const N = 100; const KINDS = ['p', 'n', 'b', 'r', 'q', 'k'] as const;
+  const poly = (d: string) => {
+    const t = d.match(/[MLHVCQZ]|-?\d+(?:\.\d+)?/g)!; if (/[a-z]|[AST]/.test(d)) fail(`comando não aceito em boardPieces: ${d}`);
+    const out: [number, number][] = []; let i = 0, c = '', x = 0, y = 0; const num = () => +t[i++];
+    while (i < t.length) {
+      if (/[A-Z]/.test(t[i])) c = t[i++]; if (c === 'Z') continue;
+      if (c === 'H') x = num(); else if (c === 'V') y = num();
+      else if (c === 'C' || c === 'Q') {
+        const p = [[x, y]]; for (let k = 0; k < (c === 'C' ? 3 : 2); k++) p.push([num(), num()]);
+        for (let s = 1; s <= 8; s++) { let q = p; const u = s / 8; while (q.length > 1) q = q.slice(1).map((b, k) => [q[k][0] + (b[0] - q[k][0]) * u, q[k][1] + (b[1] - q[k][1]) * u]); out.push([q[0][0], q[0][1]]); }
+        [x, y] = p[p.length - 1]; continue;
+      } else { x = num(); y = num(); }
+      out.push([x, y]);
+    }
+    return out;
+  };
+  const inside = (P: [number, number][], x: number, y: number) => { let r = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > y !== P[j][1] > y && x < ((P[j][0] - P[i][0]) * (y - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) r = !r; return r; };
+  const mask = Object.fromEntries(KINDS.map(k => { const ps = BOARD_SHAPES[k].parts.filter(q => !q.line).map(q => poly(q.d)); return [k, Array.from({ length: N * N }, (_, i) => ps.some(P => inside(P, (i % N) + 0.5, Math.floor(i / N) + 0.5)))]; })) as Record<string, boolean[]>;
+  const height = (k: string) => N - Math.floor(mask[k].indexOf(true) / N);
+  if (!(height('p') < height('r') && height('r') < height('n') && height('n') <= height('q') + 3 && height('p') < height('k') * 0.8)) fail('alturas das peças do tabuleiro');
+  for (const a of KINDS) for (const b of KINDS) if (a < b) {
+    let and = 0, or = 0; for (let i = 0; i < N * 56; i++) { if (mask[a][i] && mask[b][i]) and++; if (mask[a][i] || mask[b][i]) or++; }
+    if (process.env.VER) console.log(a, b, (and / or).toFixed(2)); if (and / or > 0.72) fail(`peças parecidas demais no tabuleiro: ${a} e ${b} (${(and / or).toFixed(2)})`);
+  }
+  for (const s of SKINS) { const w = lum(boardPaint(s.w, true).body), b = lum(boardPaint(s.b, false).body); if (w < 0.9 || b > 0.28) fail(`cores do tabuleiro em ${s.id}: clara ${w.toFixed(2)}, escura ${b.toFixed(2)}`); }
+  console.log('ok peças do tabuleiro');
 }
 // Conjuntos: as 6 peças com corpo próprio (só a Turma usa o desenho original), com caminhos SVG sem número quebrado.
 {

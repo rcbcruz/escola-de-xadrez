@@ -1,4 +1,5 @@
 // Perfis infantis: só o primeiro nome e um personagem como avatar (nada de e-mail ou dado pessoal).
+import type { PieceStyle } from './prefs';
 import { useStore } from '../store';
 import { ALL_LEVELS, BELTS, WORLDS, TRAIL, LEAGUE_AFTER, LEGACY_CORE } from './data';
 import { Kind } from './engine';
@@ -12,7 +13,7 @@ export type Kid = {
   /** Mentor escolhido e estrelas de cada passo do Caminho do Mestre (por id do passo). */ mentor?: string; path?: Record<string, number>;
   /** Já trocou de mestre ou escolheu o primeiro depois da partida completa (aí o nível conta só pelos passos do caminho, começando em Iniciante) e mestres cujo prêmio a criança já ganhou (fica com ela mesmo trocando). */ switched?: boolean; masters?: string[];
   /** Liga dos Robôs: vitórias, partidas e melhores estrelas contra cada robô. */ arena?: Partial<Record<string, { wins: number; games: number; stars: number }>>;
-  /** Ajustes da engrenagem: cores para daltonismo e peças clássicas do xadrez no tabuleiro. */ colorblind?: boolean; classic?: boolean;
+  /** Ajustes da engrenagem: cores para daltonismo e desenho das peças no tabuleiro (`pieceStyle`; `classic` é o ajuste antigo). */ colorblind?: boolean; classic?: boolean; pieces?: PieceStyle;
   /** Como foi cada fase (só no aparelho, para os pais verem onde a criança trava): vezes que entrou, terminou, saiu sem terminar e tempo total. */ stats?: Record<string, LevelStat>;
   /** Conquistas que a criança já viu (e pegou as moedas). */ badges?: string[];
   /** Torneio sem fim: nível atual, partidas, vitórias e o maior nível alcançado. */ train?: { level: number; games: number; wins: number; best: number };

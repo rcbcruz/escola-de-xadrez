@@ -1,15 +1,19 @@
-// Ajustes da criança (engrenagem do Xequinho): modo daltônico, peças clássicas e voz.
-// "Sem animações" usa o `setCalm` de motion.ts. O KidsApp liga estes valores pelo perfil (`kid.colorblind`, `kid.classic`, `kid.voice`).
+// Ajustes da criança (engrenagem do Xequinho): modo daltônico, desenho das peças no tabuleiro e voz.
+// "Sem animações" usa o `setCalm` de motion.ts. O KidsApp liga estes valores pelo perfil (`kid.colorblind`, `kid.pieces`, `kid.voice`).
 import { useEffect, useState } from 'react';
 
-export type Prefs = { classic: boolean; colorblind: boolean; voice: boolean };
-let cur: Prefs = { classic: false, colorblind: false, voice: false };
+/** Peças no tabuleiro: "claras" (padrão, silhueta do xadrez nas cores do conjunto), "personagens" (a turma fantasiada) ou "classicas". */
+export type PieceStyle = 'claras' | 'personagens' | 'classicas';
+/** Quem já tinha ligado "Peças clássicas" (`classic`, antigo) continua com elas. */
+export const pieceStyle = (kid?: { pieces?: PieceStyle; classic?: boolean } | null): PieceStyle => kid?.pieces ?? (kid?.classic ? 'classicas' : 'claras');
+export type Prefs = { pieces: PieceStyle; colorblind: boolean; voice: boolean };
+let cur: Prefs = { pieces: 'claras', colorblind: false, voice: false };
 const subs = new Set<(p: Prefs) => void>();
 
 export const getPrefs = () => cur;
 export function setPrefs(p: Partial<Prefs>) {
   const n = { ...cur, ...p };
-  if (n.classic === cur.classic && n.colorblind === cur.colorblind && n.voice === cur.voice) return;
+  if (n.pieces === cur.pieces && n.colorblind === cur.colorblind && n.voice === cur.voice) return;
   cur = n; subs.forEach(f => f(cur));
 }
 export function usePrefs() {

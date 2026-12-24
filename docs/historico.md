@@ -64,6 +64,7 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 - **Conquistas (#61, 08/12):** 17 medalhas no álbum, com quanto falta, e aviso de conquista nova no mapa com moedas.
 - **Personagens 2.0 (#70, 24/12):** olhos e volume novos, peças escuras legíveis, 56 peças novas (os 6 eventos e os 5 mestres agora têm os 6 corpos próprios), capturas e movimentos novos, tabuleiro vivo, peças que reagem a xeque e mate, chefões dos eventos fantasiados e cenário que muda com a hora e a época.
 - **Capturas caprichadas (#72, 24/12):** cada peça captura com um golpe próprio, vem a pancada com palavra de quadrinho e os pontos, e a peça capturada voa para fora da casa, onde acontece a cena do conjunto (20 cenas novas, com som). Também: festa na promoção, "XEQUE!", "XEQUE-MATE!", torre do roque deslizando e en passant com efeito.
+- **Peças fáceis de ver (#74, 24/12):** o Rodrigo não conseguia saber qual era a rainha, qual era o bispo. No tabuleiro, as peças agora têm a forma do xadrez bem marcada (iguais em todos os conjuntos, nas cores de cada um), claras bem claras e escuras bem escuras; os personagens fantasiados ficam nas falas, no mapa e na Coleção, ou no tabuleiro para quem escolher na engrenagem. Tabuleiro de ponta a ponta no celular, casas mais limpas, bolinhas amarelas e nome da peça ao tocar. Prints em `docs/prints/pecas/`.
 
 ## Pendente (está nas Issues)
 

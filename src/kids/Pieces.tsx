@@ -15,18 +15,19 @@ import { daDo, mentorById } from './mentors';
 import { useCalm } from './motion';
 import { AURA, Motif } from './BoardFx';
 import { sfx } from './sfx';
-import { Coin, K, KBtn, KCard, KF, KidPiece, Lock } from './ui';
+import { Coin, K, KBtn, KCard, KF, KidPiece, Lock, PieceOn } from './ui';
+import { usePrefs } from './prefs';
 
 const ND = Platform.OS !== 'web';
 const TEAM: Kind[] = ['p', 'n', 'b', 'r', 'q', 'k'];
 
-/** Fileira do tabuleiro do conjunto com as seis peças em cima. */
-export function SkinRow({ skin, size, color = 'w', still, gold }: { skin: Skin; size: number; color?: 'w' | 'b'; still?: boolean; gold?: boolean }) {
+/** Fileira do tabuleiro do conjunto com as seis peças em cima: os personagens de perto ou, com `board`, como ficam na partida. */
+export function SkinRow({ skin, size, color = 'w', still, gold, board }: { skin: Skin; size: number; color?: 'w' | 'b'; still?: boolean; gold?: boolean; board?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', alignSelf: 'center', borderRadius: 10, borderWidth: 3, borderColor: skin.board.frame, overflow: 'visible' }}>
       {TEAM.map((k, i) => (
         <View key={k} style={{ width: size, height: size, backgroundColor: i % 2 ? skin.board.dark : skin.board.light, alignItems: 'center', justifyContent: 'center', borderTopLeftRadius: i === 0 ? 7 : 0, borderBottomLeftRadius: i === 0 ? 7 : 0, borderTopRightRadius: i === 5 ? 7 : 0, borderBottomRightRadius: i === 5 ? 7 : 0 }}>
-          <KidPiece kind={k} color={color} size={size * 0.9} skin={skin.id} still={still} gold={gold} />
+          {board ? <PieceOn kind={k} color={color} size={size * 0.93} skin={skin.id} still={still} gold={gold} /> : <KidPiece kind={k} color={color} size={size * 0.9} skin={skin.id} still={still} gold={gold} />}
         </View>
       ))}
     </View>
@@ -43,7 +44,7 @@ const Giver = ({ skin, beat, size }: { skin: Skin; beat: boolean; size: number }
 
 /** Coleção: todos os conjuntos, os que a criança tem (para usar) e os que faltam (de quem ganhar ou quanto custam). */
 export function CollectionScreen({ kid, onPick, onLeague, onShop }: { kid: Kid; onPick: (id: SkinId) => void; onLeague: () => void; onShop: () => void }) {
-  const cur = kidSkin(kid); const gold = goldToday(kid);
+  const cur = kidSkin(kid); const gold = goldToday(kid); const pieces = usePrefs().pieces;
   const shown = skinsShown(kid); const got = shown.filter(s => hasSkin(kid, s.id)).length;
   return (
     <View style={{ gap: 14 }}>
@@ -51,7 +52,10 @@ export function CollectionScreen({ kid, onPick, onLeague, onShop }: { kid: Kid; 
         <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute }}>Suas peças agora</Text>
         <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, textAlign: 'center' }}>{cur.name}</Text>
         <SkinRow skin={cur} size={52} gold={gold} />
-        <SkinRow skin={cur} size={40} color="b" still />
+        {pieces === 'personagens' ? <SkinRow skin={cur} size={52} color="b" still /> : <>
+          <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute }}>No tabuleiro elas ficam assim</Text>
+          <View><SkinRow skin={cur} size={52} gold={gold} still board /><SkinRow skin={cur} size={52} color="b" still board /></View>
+        </>}
         <Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink, textAlign: 'center' }}>Elas jogam nos minijogos e na Liga.{gold ? ' Hoje brilham: presente do baú!' : ''}</Text>
       </KCard>
       <KCard style={{ gap: 8, paddingVertical: 10 }}>
@@ -100,8 +104,8 @@ export function CaptureStage({ skin, size, kind, victim = 'p', run, onDone }: { 
     const a = setTimeout(() => setOn(true), hit), b = setTimeout(() => onDone?.(), hit + 1900);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [run]);
-  const who = <KidPiece kind={kind} color="w" size={s * 0.94} skin={skin.id} still mood={on ? 'animado' : 'feliz'} />;
-  const foe = (mood: 'perigo' | 'tonto') => <KidPiece kind={victim} color="b" size={s * 0.94} skin={skin.id} still mood={mood} />;
+  const who = <PieceOn kind={kind} color="w" size={s * 0.94} skin={skin.id} still mood={on ? 'animado' : 'feliz'} />;
+  const foe = (mood: 'perigo' | 'tonto') => <PieceOn kind={victim} color="b" size={s * 0.94} skin={skin.id} still mood={mood} />;
   const at = (x: number, y: number, z: number, child: React.ReactNode, key: string) => <View key={key} pointerEvents="none" style={{ position: 'absolute', left: x * s, top: y * s, width: s, height: s, zIndex: z, alignItems: 'center', justifyContent: 'center' }}>{child}</View>;
   return (
     <View style={{ borderRadius: 12, borderWidth: 4, borderColor: skin.board.frame, overflow: 'hidden', alignSelf: 'center' }}>
