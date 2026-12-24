@@ -49,7 +49,7 @@ export default async function ({ part, kid, kids, FULL }) {
     const play = async () => { const b = await a.board(); const q = b.width / 5; for (const row of [2, 3, 4]) { await a.page.mouse.click(b.x + 2.5 * q, b.y + (5.5 - row) * q); await a.page.waitForTimeout(700); } await a.page.getByText(/^Próxima: /).waitFor({ timeout: 8000 }); };
     await a.tap('Passo a passo', 1500); if ((await a1(a)) !== 'rgb(231, 154, 196)') fail('a fase não usa o tabuleiro: ' + (await a1(a))); await a.shot('95-fase-doces'); await play();
     let k = await saved(a); if (k.coins !== 11 || k.daily.again !== 5) fail('primeira repetição: ' + JSON.stringify([k.coins, k.daily]));
-    await a.page.waitForTimeout(2600); await a.sees('+1 moeda para a Loja'); await a.tap('Jogar de novo', 1500); await play(); k = await saved(a); if (k.coins !== 11) fail('passou do teto do dia: ' + k.coins);
+    await a.page.waitForTimeout(2600); await a.sees(/^\+1 moeda$/); await a.tap('Jogar de novo', 1500); await play(); k = await saved(a); if (k.coins !== 11) fail('passou do teto do dia: ' + k.coins);
     await a.page.waitForTimeout(2600); if (await a.page.getByText(/^\+\d+ moeda/).count()) fail('mostrou moeda que não veio');
   });
 }

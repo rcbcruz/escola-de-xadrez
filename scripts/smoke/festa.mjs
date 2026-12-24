@@ -79,10 +79,10 @@ export default async function ({ part, kid, kids, FULL, childMove, Chess, PHONE 
     await easy(a); await a.tap('Ana', 1000); await a.tap('Liga', 900); await a.tap(a.page.getByLabel(/^Torneio sem fim/), 1200); await play(a, 'Próxima partida'); await a.sees(/Você subiu para o nível/);
     await inView(a, 'Próxima partida'); await a.page.waitForTimeout(1200); await a.shot('81-festa-torneio'); let k = await saved(a); must(k.daily.levels === 1 && k.daily.stars > 0, 'o Torneio não contou: ' + JSON.stringify(k.daily)); const got = k.coins;
     await a.tap('Voltar para a Liga', 700); await a.tap(a.label('Voltar'), 900); await a.tap('Desafio do dia', 1200); await solve(a, 'Desafio feito!'); await a.page.waitForTimeout(700); await a.shot('82-festa-desafio');
-    k = await saved(a); must(k.daily.levels === 2, 'o desafio não contou: ' + JSON.stringify(k.daily)); await a.sees('Primeiro desafio'); await a.page.waitForTimeout(400); k = await saved(a); const st = Object.values(k.challenge)[0]; must(k.coins === got + st + 5 + 10, `moedas do desafio: ${got} → ${k.coins} com ${st} estrelas`);
+    k = await saved(a); must(k.daily.levels === 2, 'o desafio não contou: ' + JSON.stringify(k.daily)); await a.sees('Nova conquista!'); await a.page.waitForTimeout(400); k = await saved(a); const st = Object.values(k.challenge)[0]; must(k.coins === got + st + 5 + 10, `moedas do desafio: ${got} → ${k.coins} com ${st} estrelas`);
   });
   await part('festa: o Caminho do Mestre paga estrela nova', { data: kids({ ...FULL, coins: 100, mentor: 'fischer', path: {}, masters: [], switched: true, badges: ALL }) }, async a => {
-    await a.tap('Ana', 1000); await a.tap('Estilo', 700); await a.tap(a.page.getByText('Caminho do Mestre').last(), 900); await a.tap(a.label('1.e4, o melhor'), 1200);
+    await a.tap('Ana', 1000); await a.tap('Estilo', 700); await a.tap(a.page.getByText('Caminho do Mestre', { exact: true }).last(), 900); await a.tap(a.label('1.e4, o melhor'), 1200);
     for (const [from, to] of [['e2', 'e4'], ['g1', 'f3'], ['f1', 'b5']]) { await click(a, from); await a.page.waitForTimeout(80); await click(a, to); await a.page.waitForTimeout(2600); } await inView(a, /^Próximo: /); await a.shot('83-festa-caminho');
     const k = await saved(a); must(k.path.fischer1 === 3 && k.coins === 106, 'passo mal pago: ' + JSON.stringify([k.coins, k.path]));
   });
