@@ -89,15 +89,16 @@ await part('telas: todas abrem', { data: kids(FULL) }, async a => {
 await part('partida: jogar contra o Bip', { data: kids(FULL) }, async a => {
   await a.tap('Ana', 1000); await a.tap('Liga', 900); await a.tap(a.page.getByText('Bip', { exact: true }).first(), 1200);
   const b = await a.board(); const q = b.width / 8; const at = s => [b.x + ('abcdefgh'.indexOf(s[0]) + 0.5) * q, b.y + (8.5 - +s[1]) * q];
-  const fen = () => a.page.getByLabel('Tabuleiro', { exact: true }).first().getAttribute('data-fen');
+  // Lê direto da página: com o robô pensando o `data-fen` some, e esperar por ele esconderia o motivo da falha.
+  const fen = () => a.page.evaluate(() => document.querySelector('[data-fen]')?.getAttribute('data-fen') ?? null);
   /** A peça branca chegou na casa e o robô devolveu a vez (`n` = número da jogada que vem). */
   const answered = async (sq, n) => {
     const t0 = Date.now(); let f;
     do {
       await a.page.waitForTimeout(200); f = await fen();
       const warned = a.page.getByText('Seguir assim', { exact: true }); if (await warned.count()) await warned.first().click();
-      if (Date.now() - t0 > 12000) throw new Error(new Chess(f).get(sq)?.color === 'w' ? `o robô não devolveu a vez: ${f}` : `a peça não andou até ${sq}: ${f}`);
-    } while (!(f.split(' ')[1] === 'w' && +f.split(' ')[5] === n && new Chess(f).get(sq)?.color === 'w'));
+      if (Date.now() - t0 > 12000) throw new Error(f && new Chess(f).get(sq)?.color !== 'w' ? `a peça não andou até ${sq}: ${f}` : `o robô não devolveu a vez depois da jogada até ${sq}`);
+    } while (!(f && f.split(' ')[1] === 'w' && +f.split(' ')[5] === n && new Chess(f).get(sq)?.color === 'w'));
   };
   await a.page.mouse.click(...at('e2')); await a.sees('Peão'); await a.shot('20-escolhida');
   // Toque um pouco fora da casa certa (na e5, encostado na e4) também vale.

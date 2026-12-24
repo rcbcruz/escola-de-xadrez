@@ -21,6 +21,8 @@ export default async function ({ part, kids, FULL, Chess }) {
   const button = (a, name) => a.page.getByRole('button', { name }).first();
   const boardEl = a => a.page.getByLabel('Tabuleiro', { exact: true }).first();
   const attr = (a, name) => boardEl(a).getAttribute(name, { timeout: 8000 });
+  /** Posição do tabuleiro grande (`null` enquanto ninguém pode mexer). */
+  const fenNow = a => a.page.evaluate(() => document.querySelector('[data-fen]')?.getAttribute('data-fen') ?? null);
   /** Espera uma condição, passando pelo aviso "Seguir assim" se ele aparecer. */
   const until = async (a, what, cond, ms = 15000) => {
     const t0 = Date.now();
@@ -122,7 +124,7 @@ export default async function ({ part, kids, FULL, Chess }) {
 
   /** Joga uma posição do tabuleiro grande: erra uma vez (se `miss`), acerta e confere que a peça andou. */
   const solve = async (a, fen, right, miss, what) => {
-    const same = async () => ((await attr(a, 'data-fen')) ?? '').split(' ')[0] === fen.split(' ')[0];
+    const same = async () => ((await fenNow(a)) ?? '').split(' ')[0] === fen.split(' ')[0];
     await until(a, `${what}: a posição não apareceu`, same);
     const all = new Chess(fen).moves({ verbose: true });
     if (miss) {
@@ -177,7 +179,7 @@ export default async function ({ part, kids, FULL, Chess }) {
     await until(a, 'Jogar em casa: a Guerra dos Peões não terminou', async () => (await games()) === 1);
     await a.sees(/ganhou!|Empate!/); await a.shot('77-casa-fim');
     await a.tap(button(a, /Outro jogo/), 900); await a.tap(a.label('Partida completa'), 300); await a.tap('Começar!', 1200);
-    const fen = () => attr(a, 'data-fen');
+    const fen = () => fenNow(a);
     for (const [from, to] of [['f2', 'f3'], ['e7', 'e5'], ['g2', 'g4'], ['d8', 'h4']]) {
       const f = await fen(); await click(a, from); await click(a, to);
       if (to !== 'h4') await until(a, `Jogar em casa: ${from}-${to} não saiu na partida completa`, async () => (await fen()) !== f, 4000);
