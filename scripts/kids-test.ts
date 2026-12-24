@@ -1,6 +1,6 @@
 // Confere as fases do Kids: par mínimo das coletas, rodadas de fuga possíveis, quiz e mates.
 import { Chess } from 'chess.js';
-import { acabou, esvaziar, pedir, SEM_FALA, trocarTela } from '../src/kids/falas';
+import { acabou, esvaziar, Fila, pedir, SEM_FALA, trocarTela } from '../src/kids/falas';
 import { CORE, TRAIL, WORLDS } from '../src/kids/data';
 import { dailyLevel, rng } from '../src/kids/daily';
 import { activeSeason, easter, SEASONS } from '../src/kids/season';
@@ -278,7 +278,7 @@ if (TRAIL[TRAIL.length - 1]?.id !== 'amigo') fail('a trilha não termina na part
 console.log('trilha:', TRAIL.map(w => `${w.id}(${w.levels.filter(l => !l.bonus).length})`).join(' → '), '=', TRAIL.reduce((a, w) => a + w.levels.filter(l => !l.bonus).length, 0), 'fases');
 // Fila de falas: a instrução não é cortada, só o último recado espera, pergunta fura e troca de tela limpa.
 {
-  const is = (p: { tocar: string | null; parar: boolean; fila: { now: { t: string } | null; next: { t: string } | null } }, want: unknown[], what: string) => { const got = [p.tocar, p.parar, p.fila.now?.t ?? null, p.fila.next?.t ?? null]; if (JSON.stringify(got) !== JSON.stringify(want)) fail(`fila de falas, ${what}: ${JSON.stringify(got)}`); return p.fila; };
+  const is = (p: { tocar: string | null; parar: boolean; fila: Fila }, want: unknown[], what: string) => { const got = [p.tocar, p.parar, p.fila.now?.t ?? null, p.fila.next?.t ?? null]; if (JSON.stringify(got) !== JSON.stringify(want)) fail(`fila de falas, ${what}: ${JSON.stringify(got)}`); return p.fila; };
   let f = is(pedir(SEM_FALA, 'instrução', false, 0), ['instrução', false, 'instrução', null], 'primeira sai na hora');
   f = is(pedir(f, 'recado velho', false, 10), [null, false, 'instrução', 'recado velho'], 'recado espera');
   f = is(pedir(f, 'recado novo', false, 500), [null, false, 'instrução', 'recado novo'], 'só o último espera');
