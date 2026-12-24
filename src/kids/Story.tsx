@@ -36,7 +36,7 @@ const BoxLid = ({ w }: { w: number }) => (
 );
 
 /** O Vento Bagunça: uma nuvem travessa de bochechas cheias, soprando. */
-const Wind = ({ size }: { size: number }) => (
+export const Wind = ({ size }: { size: number }) => (
   <Svg width={size} height={size * 0.7} viewBox="0 0 160 112">
     <Path d="M30 86 Q4 86 8 64 Q10 44 32 46 Q34 18 62 20 Q78 2 102 14 Q130 8 136 34 Q156 38 154 60 Q152 86 126 84 Z" fill="#dff3ff" stroke={INK} strokeWidth={5} strokeLinejoin="round" />
     <Path d="M52 58 q6 -8 12 0" stroke={INK} strokeWidth={4.5} fill="none" strokeLinecap="round" />

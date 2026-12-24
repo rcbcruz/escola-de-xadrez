@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { ParentGate, PhaseDots } from './app/bits';
 import { useBack } from './app/back';
+import { o } from './arena';
 import { allowMore } from './breaks';
 import { KidApp, KidAppCtx } from './app/ctx';
 import { DockRoom, SlotOut } from './app/dock';
@@ -23,6 +24,7 @@ import { Gear, SettingsSheet } from './Chrome';
 import { CoinBadge, CoinSky, useGaining } from './CoinFly';
 import Coronation from './Coronation';
 import { Level, TRAIL, World } from './data';
+import { nextGoal } from './goal';
 import { kidStage } from './MentorScreens';
 import { mentorById, stageName, stageOf } from './mentors';
 import { pieceStyle } from './prefs';
@@ -99,7 +101,12 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   const seen = (what: string) => save(k => ({ ...k, seen: k.seen.includes(what) ? k.seen : [...k.seen, what] }));
   const storyDone = () => { seen('historia'); go(kid.mentor || !firstGameDone(kid) ? { k: 'map' } : { k: 'mentorPick' }); };
   // Filmes: ocupam a tela toda, sem o topo.
-  if (v.k === 'party') return <Coronation name={kid.name} voice={!!kid.voice} onDone={() => { seen('coroacao'); go({ k: 'map' }); }} />;
+  if (v.k === 'party') {
+    // Enquanto o Lorde Bagunça não perder, a Festa acaba com o desafio dele, e o botão leva ao próximo capítulo.
+    const g = nextGoal({ ...kid, seen: [...kid.seen, 'coroacao'] });
+    const [next, to]: [string | undefined, KView] = kid.arena?.bagunca?.wins ? [undefined, { k: 'map' }] : g.k === 'pick' ? ['Escolher meu campeão!', { k: 'mentorPick' }] : g.k === 'bot' ? [`Enfrentar ${o(g.bot)}!`, { k: 'leagueGame', bot: g.bot.id, run: Date.now() }] : ['Vamos lá!', { k: 'map' }];
+    return <Coronation name={kid.name} voice={!!kid.voice} next={next} onDone={on => { seen('coroacao'); go(on ? to : { k: 'map' }); }} />;
+  }
   if (v.k === 'story') return <Story name={kid.name} voice={!!kid.voice} onDone={storyDone} />;
 
   const screen = () => {
