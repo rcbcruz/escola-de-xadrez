@@ -16,11 +16,11 @@ import { LevelScreen, ResultScreen, WorldScreen } from './app/TrailScreens';
 import { seasonSongs, useKidSettings, useLevelStats, useMusic, usePlayTime } from './app/session';
 import { backOf, KView, openWorld, titleOf, viewKey, worldById } from './app/views';
 import { Gear, SettingsSheet } from './Chrome';
+import { CoinBadge, CoinSky, useGaining } from './CoinFly';
 import Coronation from './Coronation';
 import { Level, TRAIL, World } from './data';
 import { kidStage } from './MentorScreens';
 import { mentorById, stageName, stageOf } from './mentors';
-import { CoinPill } from './Pieces';
 import { pieceStyle } from './prefs';
 import { dailyOf, firstGameDone, Kid, syncBelts, today, totalStars, useKids, worldDone } from './profiles';
 import { Scene } from './Scene';
@@ -129,6 +129,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
           <View style={{ height: ins.top }} />
           <TopBar v={v} app={app} tight={width < 390} onGear={() => setGear(true)} />
           <React.Fragment key={viewKey(v)}>{screen()}</React.Fragment>
+          <CoinSky />
           {gear ? <SettingsSheet onClose={() => setGear(false)} onStory={() => { setGear(false); go({ k: 'story' }); }} onExit={onExit} opts={[
             { id: 'voice', label: 'Voz', sub: 'Os personagens falam as frases em voz alta.', on: !!kid.voice, set: x => save(k => ({ ...k, voice: x })) },
             { id: 'sound', label: 'Sons', sub: 'Musiquinhas e barulhos das jogadas.', on: kid.sound !== false, set: x => save(k => ({ ...k, sound: x })) },
@@ -149,7 +150,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
 
 /** Topo: voltar (ou o avatar, no mapa), nome da tela, estrelas e, onde faz sentido, moedas e ajustes. */
 function TopBar({ v, app, tight, onGear }: { v: KView; app: KidApp; /** Celular estreito: tudo mais junto, para o nome caber. */ tight: boolean; onGear: () => void }) {
-  const { kid, go, mentor } = app; const map = v.k === 'map'; const home = map || v.k === 'rest'; const small = tight && map;
+  const { kid, go, mentor } = app; const gaining = useGaining(); const map = v.k === 'map'; const home = map || v.k === 'rest'; const small = tight && map;
   const round = { alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: K.ink } as const;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: small ? 6 : 10, paddingHorizontal: small ? 10 : 16, paddingTop: 8, paddingBottom: 6 }}>
@@ -166,8 +167,8 @@ function TopBar({ v, app, tight, onGear }: { v: KView; app: KidApp; /** Celular 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: small ? 7 : 11, paddingVertical: 6 }}>
         <Star size={small ? 17 : 20} /><Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }}>{totalStars(kid)}</Text>
       </View>
-      {map || v.k === 'colecao' || v.k === 'loja' || v.k === 'leagueWin' || v.k === 'result' ? (
-        <Pressable accessibilityLabel={`${coinsOf(kid)} moedas, abrir a Loja`} onPress={() => { sfx('pop'); go({ k: 'loja' }); }}><CoinPill big={!small} n={coinsOf(kid)} /></Pressable>
+      {map || gaining || v.k === 'colecao' || v.k === 'loja' || v.k === 'leagueWin' || v.k === 'result' ? (
+        <Pressable accessibilityLabel={`${coinsOf(kid)} moedas, abrir a Loja`} onPress={() => { sfx('pop'); go({ k: 'loja' }); }}><CoinBadge big={!small} n={coinsOf(kid)} /></Pressable>
       ) : null}
       {map ? <Pressable accessibilityLabel="Ajustes" onPress={() => { sfx('pop'); onGear(); }} style={{ ...round, width: 44, height: 44, borderRadius: 22, backgroundColor: K.card }}><Gear size={28} /></Pressable> : null}
     </View>

@@ -1,6 +1,7 @@
 // Pecinhas usadas por várias telas do Xequinho: pergunta para o adulto, bolinhas das fases, entrada com pulinho e confete.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Text, View } from 'react-native';
+import { Party } from '../Party';
 import { K, KBtn, KF } from '../ui';
 
 export function ParentGate({ onPass, onCancel, title = 'Pergunta para um adulto' }: { onPass: () => void; onCancel: () => void; title?: string }) {
@@ -37,18 +38,5 @@ export function Pop({ children, delay = 0 }: { children: React.ReactNode; delay?
   return <Animated.View style={{ opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }}>{children}</Animated.View>;
 }
 
-/** Chuva de confete na vitória. */
-export function Confetti() {
-  const { width, height } = useWindowDimensions();
-  const bits = useMemo(() => Array.from({ length: 36 }, (_, i) => ({ x: Math.random() * width, d: 1600 + Math.random() * 1400, delay: Math.random() * 500, c: [K.yellow, K.bad, K.ok, K.sky, K.uva, '#ff9a3d'][i % 6], r: Math.random() * 720 - 360, w: 8 + Math.random() * 8, drift: Math.random() * 80 - 40 })), [width]);
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 50 }}>
-      {bits.map((b, i) => <Bit key={i} b={b} h={height} />)}
-    </View>
-  );
-}
-function Bit({ b, h }: { b: { x: number; d: number; delay: number; c: string; r: number; w: number; drift: number }; h: number }) {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(v, { toValue: 1, duration: b.d, delay: b.delay, easing: Easing.in(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start(); }, []);
-  return <Animated.View style={{ position: 'absolute', left: b.x, top: -20, width: b.w, height: b.w * 1.4, borderRadius: 3, backgroundColor: b.c, borderWidth: 1.5, borderColor: K.ink, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, h + 40] }) }, { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, b.drift] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${b.r}deg`] }) }] }} />;
-}
+/** Nome antigo da festa pequena: use `<Party level={1} />` (`Party.tsx`). */
+export const Confetti = () => <Party level={1} />;
