@@ -17,4 +17,8 @@ export default async function ({ part, kid, kids, FULL }) {
   await chapter('robo', champ(beat('bip')), 'contra o Bop', a => a.board());
   await chapter('chefao', champ(beat('bip', 'bop')), 'contra o Capitão Ferrugem', async a => { await a.sees('Chefão!'); await a.shot('81-chefao-entrada'); });
   await chapter('torneio', champ(beat('bip', 'bop', 'ferrugem', 'dragao', 'bagunca')), 'Torneio sem fim, nível 3', a => a.board());
+  // Celular pequeno com o nome mais comprido: o botão cresce para baixo, sem cortar.
+  await part('aventura: celular pequeno', { data: kids(champ(beat('bip', 'bop'))), size: { width: 360, height: 600 } }, async a => {
+    await a.tap('Ana', 1200); await a.sees('contra o Capitão Ferrugem'); await a.shot('82-jogar-pequeno');
+  });
 }
