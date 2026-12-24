@@ -24,8 +24,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx tsc --noEmit
+      # Nada vai ao ar sem passar pelas mesmas conferências do pull request (check.yml).
+      - run: npm run typecheck
+      - run: npm run test:review
+      - run: npm run test:kids
+      - run: N=0 npx tsx scripts/arena-test.ts
       - run: npm run build:web
+      - run: npm run test:app
+        env:
+          SHOTS: telas
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: telas
+          path: telas
+          retention-days: 14
       - run: touch dist/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

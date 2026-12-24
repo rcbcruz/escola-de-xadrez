@@ -105,6 +105,10 @@ const Ice = ({ size }: { size: number }) => (
 export type Cell = { kind?: Kind; color?: 'w' | 'b'; star?: boolean; rock?: boolean; shield?: boolean; hole?: boolean; portal?: boolean; ice?: boolean };
 type Trap = { kind: 'hole' | 'portal' | 'ice'; at: string; to: string } | null | undefined;
 
+/** Onde está cada peça: "c2wp c5bp" (casa, cor, peça). */
+const piecesAt = (cells: Record<string, Cell>, hero?: { kind: Kind; at: string; color?: 'w' | 'b' } | null) =>
+  [...Object.entries(cells).flatMap(([a, c]) => (c.kind ? [a + (c.color ?? 'b') + c.kind] : [])), ...(hero ? [hero.at + (hero.color ?? 'w') + hero.kind] : [])].join(' ');
+
 /** Tabuleiro pequeno (n×n) de toque. As casas entram em onda, o herói desliza e reage, e as armadilhas se mexem. */
 /** Camada que ocupa a casa inteira, com o desenho no meio. */
 const CENTER = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center' as const, justifyContent: 'center' as const };
@@ -314,7 +318,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
   return (
     <Animated.View style={{ width: px + FRAME * 2, height: px + FRAME * 2, padding: FRAME, borderRadius: 18, backgroundColor: flash === 'ok' ? tc.ok : flash === 'bad' ? tc.bad : bd.board.frame, alignSelf: 'center', transform: shake }}>
       {own && !flash ? <FrameTrim id={own.id} radius={18} /> : null}
-      <View {...pan.panHandlers} accessibilityLabel="Tabuleiro" style={{ width: px, height: px, borderRadius: 13, overflow: 'hidden', backgroundColor: K.frame }}>
+      <View {...pan.panHandlers} {...(/* o teste do app lê as peças daqui */ { dataSet: { pos: piecesAt(cells, hero) } } as object)} accessibilityLabel="Tabuleiro" style={{ width: px, height: px, borderRadius: 13, overflow: 'hidden', backgroundColor: K.frame }}>
         {squares}
         {prefs.pieces === 'personagens' ? <BoardParticles skin={bd} size={px} opacity={0.45} /> : null}
         {sel && cells[sel]?.kind ? <PieceName key={'nome' + sel} kind={cells[sel].kind!} s={s} x={xy(sel)[0]} y={n - 1 - xy(sel)[1]} n={n} /> : null}
