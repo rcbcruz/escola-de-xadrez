@@ -21,7 +21,7 @@ import { bestMove, Draw, DRAW_TIP, drawReason, drawSlip, drawText } from './aren
 import { useLater } from './later';
 import { Faisca } from './Faisca';
 import { toneColors, usePrefs } from './prefs';
-import { speak } from './ui';
+import { stopSpeak, useFala } from './ui';
 import { OOPS } from './talk';
 import { Cell, Dots, K, KBtn, KF, FRAME, KidBoard, KidPiece, PieceName, Star } from './ui';
 
@@ -40,15 +40,18 @@ const SKIN_CLEAR = kidSkin(true), SKIN_CHARS = kidSkin(false);
 export const Frame = ({ color, children }: { color: string; children: React.ReactNode }) => <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: FRAME, borderColor: color }}>{children}</View>;
 /** Tabuleiro grande com as cores e os personagens do Xequinho. */
 /** As cores do tabuleiro vêm do conjunto em uso (`SkinCtx`): o da criança, ou o do adversário na Liga. */
-export function KidChess({ children }: { children: React.ReactNode }) {
+export function KidChess({ children, rival }: { children: React.ReactNode; /** Cor do robô, quando há um: mate dele soa diferente. */ rival?: 'w' | 'b' }) {
   const bd = useBoardSkin(); const set = useSkinSet();
-  const theme = useMemo(() => ({ ...kidTheme, boardLight: bd.board.light, boardDark: bd.board.dark }), [bd]);
+  const prefs = usePrefs(); const cb = prefs.colorblind;
+  const theme = useMemo(() => ({ ...kidTheme, boardLight: bd.board.light, boardDark: bd.board.dark, ...(cb ? { check: 'rgba(224,138,0,0.85)' } : null) }), [bd, cb]);
   // Cada peça captura e anda do jeito do conjunto dela (o da criança nas brancas, o do adversário nas pretas).
-  const calm = useCalm(); const style = usePrefs().pieces; const chars = style === 'personagens';
+  const calm = useCalm(); const style = prefs.pieces; const chars = style === 'personagens';
   const pfx = useMemo(() => ({
     // Enfeite das casas bem de leve; as partículas só com os personagens (nas outras peças elas confundiam a leitura).
     aura: (size: number) => <><View pointerEvents="none" style={{ position: 'absolute', opacity: chars ? 1 : 0.5 }}><BoardPattern skin={bd} size={size} /></View>{chars ? <BoardParticles skin={bd} size={size} /> : null}</>,
-    kidDots: true, forgive: true,
+    kidDots: true, forgive: true, touch: stopSpeak,
+    // Modo daltônico: ameaça laranja e dica azul.
+    tones: cb ? { perigo: 'rgba(224,138,0,0.95)', dica: 'rgba(47,127,217,0.92)' } : undefined,
     name: (code: string, size: number, x: number, y: number) => <PieceName kind={code[1].toLowerCase() as Kind} s={size} x={x} y={y} n={8} />,
     shake: !calm,
     hit: (type: string, far: number, drop: boolean) => hitMs(type as Kind, far, drop),
@@ -58,9 +61,9 @@ export function KidChess({ children }: { children: React.ReactNode }) {
       return <CaptureFx skin={captureSkin(set, c.code[0] as 'w' | 'b', skinById)} size={c.size} info={{ kind, hit: c.hit, ox, oy, points: VALUE[kind], room: [c.x + 0.5, 7.5 - c.x] }} before={c.draw('mira')}>{c.draw('tonta')}</CaptureFx>;
     },
     promote: (code: string, size: number, delay: number, x: number) => <PromoteFx skin={skinById(set[code[0] as 'w' | 'b'])} size={size} delay={delay} room={[x + 0.5, 7.5 - x]} />,
-    check: (size: number, mate: boolean, x: number, y: number, delay: number) => <CheckFx size={size} mate={mate} x={x} y={y} delay={delay} />,
+    check: (size: number, mate: boolean, x: number, y: number, delay: number, loser: 'w' | 'b') => <CheckFx size={size} mate={mate} x={x} y={y} delay={delay} lost={!!rival && loser !== rival} />,
     move: (code: string, size: number, dx: number, dy: number, piece: React.ReactNode) => <MoveFx skin={skinById(set[code[0] as 'w' | 'b'])} size={size} dx={dx} dy={dy}>{piece}</MoveFx>,
-  }), [set.w, set.b, bd, calm, chars]);
+  }), [set.w, set.b, bd, calm, chars, cb, rival]);
   return <ThemeCtx.Provider value={theme}><PieceSkinCtx.Provider value={style === 'classicas' ? null : chars ? SKIN_CHARS : SKIN_CLEAR}><PieceFxCtx.Provider value={pfx}><BurstCtx.Provider value={bd.burst}>{children}</BurstCtx.Provider></PieceFxCtx.Provider></PieceSkinCtx.Provider></ThemeCtx.Provider>;
 }
 export const kidTheme = { ...DARK, boardLight: K.light, boardDark: K.dark, lastMove: 'rgba(255,200,60,0.55)', selected: 'rgba(56,160,255,0.78)', check: 'rgba(255,90,90,0.75)' };
@@ -69,7 +72,7 @@ export const kidTheme = { ...DARK, boardLight: K.light, boardDark: K.dark, lastM
 export function Line({ text, tone, who = 'p', face }: { text: string; tone?: 'ok' | 'bad' | null; who?: Kind; /** Outro rosto no lugar da peça (o mestre, no Caminho do Mestre). */ face?: (mood: 'feliz' | 'animado' | 'pensando' | 'triste') => React.ReactNode }) {
   const prefs = usePrefs(); const tc = toneColors(prefs);
   // Com a voz ligada, cada mensagem nova é falada (para quem ainda não lê).
-  useEffect(() => { if (prefs.voice && text) speak(text); }, [text]);
+  useFala(text);
   const mood = tone === 'bad' ? 'triste' : tone === 'ok' ? 'animado' : /\?|pensando/.test(text) ? 'pensando' : 'feliz';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 62 }}>
@@ -200,7 +203,7 @@ export function CollectGame({ level, px, onDone, teach }: { level: Collect; px: 
       {!over ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <KBtn small kind="white" title="Recomeçar" style={{ flex: 1 }} onPress={() => { setB(start()); setMoves(0); setMsg(null); setBusy(false); setHint(null); }} />
-          <KBtn small title="Faísca, me ajuda!" style={{ flex: 1.4 }} onPress={() => { if (!best) return; sfx('magic'); setHint(best); setMsg({ t: 'A Faísca voou até uma boa casa!', tone: 'ok' }); }} />
+          <KBtn small title="Faísca, me ajuda!" style={{ flex: 1.4 }} onPress={() => { if (!best) return; stopSpeak(); sfx('magic'); setHint(best); setMsg({ t: 'A Faísca voou até uma boa casa!', tone: 'ok' }); }} />
         </View>
       ) : null}
     </View>
@@ -264,7 +267,7 @@ export function RaceGame({ level, px, onDone }: { level: RaceL; px: number; onDo
   useEffect(() => {
     const w = raceWinner(r);
     if (w) { setEnd(w); setMsg(w === 'w' ? { t: 'Você venceu a Guerra dos Peões!', tone: 'ok' } : { t: 'O adversário chegou primeiro. Vamos de novo?', tone: 'bad' }); if (w === 'b') sfx('bad'); if (w === 'w') setTimeout(() => onDone(tries === 1 ? 3 : tries === 2 ? 2 : 1, tries > 1 ? 'vencer logo na primeira tentativa.' : undefined), 1300 + capturePause(took)); else setTimeout(() => setOops(true), capturePause(took)); return; }
-    if (r.turn === 'b') { const id = setTimeout(() => { const m = raceBot(r); if (m) { sfx(r.w.includes(m.to) ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 })); setR(racePlay(r, m)); } }, 650 + capturePause(took)); return () => clearTimeout(id); }
+    if (r.turn === 'b') { const id = setTimeout(() => { const m = raceBot(r); if (m) { sfx(r.w.includes(m.to) ? 'capture' : 'rival'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 })); setR(racePlay(r, m)); } }, 650 + capturePause(took)); return () => clearTimeout(id); }
   }, [r]);
   const play = (m: { from: string; to: string; cap: boolean }) => { sfx(m.cap ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 })); setR(racePlay(r, m)); setSel(null); setMsg(m.cap ? { t: 'Capturou na diagonal!', tone: 'ok' } : null); };
   // Arrastar um peão: a jogada vale se for uma das dele.
@@ -310,6 +313,7 @@ export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; 
   const [last, setLast] = useState<{ from: string; to: string; n: number } | null>(null);
   // Aviso da Faísca: a jogada deixou peça para ser capturada; o robô espera a criança decidir.
   const [ask, setAsk] = useState<{ prev: Battle; prevLast: typeof last; text: string } | null>(null);
+  useFala(ask?.text, true);
   const again = () => { setG(start()); setLast(null); setEnd(null); setOops(false); setSel(null); setAsk(null); setTries(t => t + 1); setMsg({ t: 'Você começa. Boa sorte!' }); };
   const legal = useMemo(() => (g.turn === 'w' ? battleMoves(g, 'w') : []), [g]);
   const mine = sel ? legal.filter(m => m.from === sel) : [];
@@ -330,7 +334,7 @@ export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; 
     if (g.turn === 'b') {
       const id = setTimeout(() => {
         const m = battleBot(g, level.limit); if (!m) return;
-        sfx(m.cap ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 }));
+        sfx(m.cap ? 'capture' : 'rival'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 }));
         if (m.cap) setMsg({ t: `Os Uvinhas capturaram ${suaA(m.cap)}: +${VALUE[m.cap]} para eles.`, tone: 'bad' });
         setG(battlePlay(g, m));
       }, 700 + capturePause(took));
@@ -344,8 +348,8 @@ export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; 
     setMsg(m.cap ? { t: `Capturou ${umA(m.cap)}: +${VALUE[m.cap]} ${VALUE[m.cap] === 1 ? 'ponto' : 'pontos'}!`, tone: 'ok' } : null);
     setG(battlePlay(g, m));
   };
-  const undo = () => { if (!ask) return; sfx('pop'); setG(ask.prev); setLast(ask.prevLast); setAsk(null); setMsg({ t: 'Jogada voltou. Procure uma casa com bolinha amarela!' }); };
-  const goOn = () => { setAsk(null); };
+  const undo = () => { if (!ask) return; stopSpeak(); sfx('pop'); setG(ask.prev); setLast(ask.prevLast); setAsk(null); setMsg({ t: 'Jogada voltou. Procure uma casa com bolinha amarela!' }); };
+  const goOn = () => { stopSpeak(); setAsk(null); };
   const drop = (from: string, to: string) => {
     if (end || ask || g.turn !== 'w') return;
     const m = legal.find(x => x.from === from && x.to === to);
@@ -413,8 +417,10 @@ export function QuizGame({ level, px, onDone }: { level: Quiz; px: number; onDon
   const chess = useMemo(() => new Chess(q.fen), [i]);
   const king = useMemo(() => { for (const row of chess.board()) for (const p of row) if (p && p.type === 'k' && p.color === 'w') return p.square; return 'e1'; }, [i]);
   const att = useMemo(() => chess.attackers(king as Square, 'b'), [i]);
+  useFala(ans === null ? 'O rei branco está em xeque?' : '');
   const answer = (v: boolean) => {
     if (ans !== null) return;
+    stopSpeak();
     setAns(v); sfx(v === q.check ? 'ok' : 'bad'); if (v !== q.check) setMist(m => m + 1);
   };
   const right = ans !== null && ans === q.check;
@@ -423,7 +429,7 @@ export function QuizGame({ level, px, onDone }: { level: Quiz; px: number; onDon
       <Dots n={level.items.length} i={i} label="Pergunta" />
       <KidChess>
         <Frame color={ans === null ? '#5aa874' : right ? K.ok : K.bad}>
-          <Board fx fen={q.fen} size={px} coords={false} arrows={ans !== null ? att.map(a => ({ from: a, to: king, color: 'rgba(255,80,80,0.85)' })) : []} />
+          <Board fx fen={q.fen} size={px} coords={false} arrows={ans !== null ? att.map(a => ({ from: a, to: king, color: 'rgba(255,80,80,0.85)', kind: 'perigo' as const })) : []} />
         </Frame>
       </KidChess>
       <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center' }}>O rei branco está em xeque?</Text>
@@ -475,7 +481,7 @@ export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDon
       <Dots n={level.fens.length} i={i} label="Mate" />
       <KidChess>
         <Frame color={'#5aa874'}>
-          <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} highlight={errs >= 2 && hint ? [hint.from] : []} arrows={errs >= 2 && hint && !lock ? [{ from: hint.from, to: hint.to, color: 'rgba(47,174,108,0.9)' }] : []} />
+          <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} highlight={errs >= 2 && hint ? [hint.from] : []} arrows={errs >= 2 && hint && !lock ? [{ from: hint.from, to: hint.to, color: 'rgba(47,174,108,0.9)', kind: 'dica' }] : []} />
         </Frame>
       </KidChess>
       <Line who="q" text={msg?.t ?? (errs >= 2 ? 'A Faísca mostrou o caminho: siga a seta!' : 'Você joga com as brancas.')} tone={msg?.tone} />
@@ -513,7 +519,7 @@ export function MoveGame({ level, px, onDone, face }: { level: MoveL; px: number
       <Dots n={level.items.length} i={i} />
       <KidChess>
         <Frame color={'#5aa874'}>
-          <Board fx fen={fen} size={px} coords={false} flip={side === 'b'} last={last} movable={lock ? null : side} onMove={onMove} arrows={errs >= 2 && right && !lock ? [{ ...right, color: 'rgba(47,174,108,0.9)' }] : []} />
+          <Board fx fen={fen} size={px} coords={false} flip={side === 'b'} last={last} movable={lock ? null : side} onMove={onMove} arrows={errs >= 2 && right && !lock ? [{ ...right, color: 'rgba(47,174,108,0.9)', kind: 'dica' }] : []} />
         </Frame>
       </KidChess>
       <Line who="p" face={face} text={msg?.t ?? (errs >= 2 ? (face ? 'Siga a seta: ela mostra o caminho!' : 'A Faísca mostrou o caminho: siga a seta!') : q.ask)} tone={msg?.tone} />
@@ -556,7 +562,7 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
     }
     await new Promise(r => setTimeout(r, 450 + capturePause(took)));
     if (c !== game.current) return; // recomeçou enquanto o robô pensava
-    c.move(pick); sfx(pick.captured ? 'capture' : 'move'); setFen(c.fen()); setLast({ from: pick.from, to: pick.to }); setThink(false);
+    c.move(pick); sfx(pick.captured ? 'capture' : 'rival'); setFen(c.fen()); setLast({ from: pick.from, to: pick.to }); setThink(false);
     const r = end(c); if (r) finish(r, !!pick.captured); else setMsg(c.inCheck() ? { t: 'Cuidado: seu rei está em XEQUE! Salve o rei.', tone: 'bad' } : { t: 'Sua vez!' });
   };
   const onMove = (m: { from: string; to: string; promotion?: string }) => {
@@ -578,9 +584,9 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
   const restart = () => { cancel(); game.current = new Chess(); setThink(false); setAsk(false); setFen(game.current.fen()); setLast(null); setHint(null); setOver(null); setOops(false); setMsg({ t: 'Nova partida! Você começa.' }); };
   return (
     <View style={{ gap: 14 }}>
-      <KidChess>
+      <KidChess rival="b">
         <Frame color={over === 'win' ? K.ok : '#5aa874'}>
-          <Board fx fen={fen} size={px} coords={false} last={last} movable={think || over || ask ? null : 'w'} onMove={onMove} arrows={hint ? [{ ...hint, color: 'rgba(47,174,108,0.9)' }] : []} />
+          <Board fx fen={fen} size={px} coords={false} last={last} movable={think || over || ask ? null : 'w'} onMove={onMove} arrows={hint ? [{ ...hint, color: 'rgba(47,174,108,0.9)', kind: 'dica' }] : []} />
         </Frame>
       </KidChess>
       <Line who="k" text={msg?.t ?? ''} tone={msg?.tone} />

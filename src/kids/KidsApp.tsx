@@ -27,7 +27,7 @@ import { Scene } from './Scene';
 import { sfx } from './sfx';
 import { COINS, coinsOf, goldToday, kidSkin, SkinCtx } from './skins';
 import Story from './Story';
-import { FRAME, K, KF, KidPiece, speak, Star, stopSpeak } from './ui';
+import { FRAME, K, KF, KidPiece, novaTela, speak, Star, stopSpeak } from './ui';
 
 /** Primeira tela: a história, a escolha do mestre (quem já jogou uma partida completa) ou o mapa. */
 const firstView = (k: Kid | null): KView => (!k?.seen.includes('historia') ? { k: 'story' } : !k.mentor && firstGameDone(k) ? { k: 'mentorPick' } : { k: 'map' });
@@ -35,7 +35,9 @@ const firstView = (k: Kid | null): KView => (!k?.seen.includes('historia') ? { k
 export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () => void }) {
   const { get, update, kids } = useKids(); const kid = get(kidId);
   const ins = useSafeAreaInsets(); const { width, height } = useWindowDimensions();
-  const [v, go] = useState<KView>(() => firstView(kid));
+  const [v, setView] = useState<KView>(() => firstView(kid));
+  // Trocar de tela cala a fala da tela anterior (a pedida no mesmo toque, como o enunciado, continua).
+  const go = (n: KView) => { novaTela(); setView(n); };
   const [gate, setGate] = useState(false); const [gear, setGear] = useState(false);
   const save = (fn: (k: Kid) => Kid) => update(kidId, fn);
   useKidSettings(kid, save);

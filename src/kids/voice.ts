@@ -85,13 +85,14 @@ let playing: HTMLAudioElement | null = null;
 export function stopRecorded() { if (playing) { try { playing.pause(); } catch {} playing = null; } }
 export const recordedPlaying = () => !!playing && !playing.paused && !playing.ended;
 /** Toca a gravação da fala, se houver (na hora, sem esperar). false = usar a voz automática. */
-export function playRecorded(text: string): boolean {
+export function playRecorded(text: string, fim?: () => void): boolean {
   if (!web()) return false;
   const id = voiceId(text);
   const url = localUrls.get(id) ?? (published[id] ? siteBase() + 'voz/' + published[id] : null);
   if (!url) return false;
   stopRecorded();
   const a = new Audio(url); playing = a;
-  a.play().catch(() => {});
+  if (fim) { a.onended = fim; a.onerror = fim; }
+  a.play().catch(() => { fim?.(); });
   return true;
 }

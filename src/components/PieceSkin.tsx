@@ -17,13 +17,15 @@ export type PieceFx = {
   capture?: (c: { code: string; size: number; hit: number; x: number; y: number; dir: number; draw: (state: PieceState) => React.ReactNode }) => React.ReactNode;
   /** Quem captura, com o golpe da peça. */ attack?: (a: { code: string; size: number; dx: number; dy: number; hit: number; drop: boolean; piece: React.ReactNode }) => React.ReactNode;
   /** Peão promovido. */ promote?: (code: string, size: number, delay: number, x: number) => React.ReactNode;
-  /** Xeque e xeque-mate (`x`, `y` = para onde empurrar a palavra, em casas). */ check?: (size: number, mate: boolean, x: number, y: number, delay: number) => React.ReactNode;
+  /** Xeque e xeque-mate (`x`, `y` = para onde empurrar a palavra, em casas). */ check?: (size: number, mate: boolean, x: number, y: number, delay: number, loser: 'w' | 'b') => React.ReactNode;
   /** Desenho das casas e partículas, por baixo das peças. */ aura?: (size: number) => React.ReactNode;
   /** O tabuleiro treme na captura. */ shake?: boolean;
   /** Mira com folga: tocar ou soltar pertinho da casa certa vale (`nearSquare`). */ forgive?: boolean;
   /** Bolinhas amarelas com contorno nas casas possíveis (no adulto elas são cinza). */ kidDots?: boolean;
   /** Etiqueta com o nome da peça escolhida (`x`, `y` = casa na tela). */ name?: (code: string, size: number, x: number, y: number) => React.ReactNode;
   move?: (code: string, size: number, dx: number, dy: number, piece: React.ReactNode) => React.ReactNode;
+  /** O dedo encostou no tabuleiro (o Xequinho cala a voz). */ touch?: () => void;
+  /** Cores das setas por tipo (modo daltônico). */ tones?: { perigo: string; dica: string };
 };
 export const PieceFxCtx = createContext<PieceFx | null>(null);
 export const BurstCtx = createContext<string[] | undefined>(undefined);

@@ -18,7 +18,7 @@ import { TryAgain } from './Result';
 import { Robot, RobotArt, RobotMood } from './Robot';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
-import { K, KBtn, KCard, KF, KidPiece, Lock, Star } from './ui';
+import { K, KBtn, KCard, KF, KidPiece, Lock, Star, stopSpeak, useFala } from './ui';
 import { goldToday, kidSkin, SkinCtx, skinOfBot, type SkinId } from './skins';
 import { useLater } from './later';
 import { type Keep, openGame, playedOf, timesHere } from './saved';
@@ -248,7 +248,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, o
       const c = game.current; const posFen = c.fen();
       const m = free ? await free.move(posFen) : botMove(posFen, bot.id, Math.random, bot.level ?? 1); if (!m || !alive.current || mine !== turn.current) return;
       const mv = c.move(m); store();
-      sfx(mv.captured ? 'capture' : 'move');
+      sfx(mv.captured ? 'capture' : 'rival');
       setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setArrow(null);
       const r = endOf(c); if (r) { finish(r, !!mv.captured); return; }
       // A Faísca avisa o que é urgente (xeque, captura, mate); no resto, quem fala é o mestre da criança, do jeito dele.
@@ -290,16 +290,17 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, o
     // Volta para a posição antes do último lance da criança.
     if (think || over) return;
     if (!played.current.pop()) return;
+    stopSpeak();
     const c = game.current; do c.undo(); while (c.turn() !== 'w');
     setFen(c.fen()); setAsk(false); setSure(false);
     helps.current.undos++; store(); setLast(null); setArrow(null); setMood(base); sfx('whoosh');
     setSay({ text: 'Jogada desfeita. Olhe com calma: o que o adversário pode capturar?' });
   };
-  const goOn = () => { if (!ask) return; setAsk(false); setArrow(null); if (game.current.isGameOver()) { finish('draw'); return; } setSay({ text: `${O(bot)} está pensando…` }); robotTurn(); };
+  const goOn = () => { if (!ask) return; stopSpeak(); setAsk(false); setArrow(null); if (game.current.isGameOver()) { finish('draw'); return; } setSay({ text: `${O(bot)} está pensando…` }); robotTurn(); };
 
   const hint = () => {
     if (think || over || ask) return;
-    helps.current.hints++; store(); sfx('magic');
+    helps.current.hints++; store(); stopSpeak(); sfx('magic');
     setSay({ text: 'A Faísca está olhando o tabuleiro…' });
     const mine = turn.current;
     setTimeout(async () => {
@@ -315,12 +316,15 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, o
   const restart = () => {
     // Depois da 2ª jogada, um toque só não apaga a partida: os botões viram a pergunta.
     if (!over && !sure && played.current.length >= 2) { setSure(true); setSay({ text: 'Quer começar de novo? Esta partida vai sumir.' }); return; }
-    turn.current++; cancel(); keep?.drop(); game.current = new Chess(); setSure(false);
+    turn.current++; stopSpeak(); cancel(); keep?.drop(); game.current = new Chess(); setSure(false);
     setFen(game.current.fen()); setLast(null); setArrow(null); setOver(null); setOops(false); setAsk(false); setThink(false); setMood(base); setTaunt(bot.taunts.start);
     helps.current = { hints: 0, undos: 0 }; played.current = [];
     setSay({ text: 'Nova partida! Você começa.' });
   };
 
+  // Quem não lê ouve o cartão da Faísca ou do mestre (não a provocação do robô); o aviso com pergunta fura a fila.
+  const quiet = !ask && !sure && free?.help === false && !over && !/^(Seu rei|Sua partida)/.test(say.text) && played.current.length > 0;
+  useFala(intro || quiet || say.text.endsWith('…') ? '' : say.text, ask || sure);
   const pts = points(fen);
   if (intro) return <BossIntro bot={bot} onSay={onSay} onLeave={onExit} onPrep={PREP[bot.id] && !(kid.prep?.[bot.id]) ? onPrep : undefined} onAccept={() => { sfx('pop'); setIntro(false); }} />;
   const sayCard = (
@@ -346,9 +350,9 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, o
       </View>
       {/* O adversário joga com o tabuleiro e as peças dele; a criança, com as que escolheu. */}
       <SkinCtx.Provider value={{ w: free?.skin ?? kidSkin(kid).id, b: skinOfBot(bot.id)?.id ?? 'turma', board: free?.skin ?? skinOfBot(bot.id)?.id ?? kidSkin(kid).id, gold: goldToday(kid) }}>
-      <KidChess>
+      <KidChess rival="b">
         <Frame color={over === 'win' ? K.ok : bot.color}>
-          <Board fx fen={fen} size={px} coords last={last} movable={think || over || ask ? null : 'w'} onMove={onMove} arrows={arrow ? [{ ...arrow, color: say.tone === 'bad' ? 'rgba(255,90,90,0.85)' : 'rgba(47,174,108,0.9)' }] : []} />
+          <Board fx fen={fen} size={px} coords last={last} movable={think || over || ask ? null : 'w'} onMove={onMove} arrows={arrow ? [{ ...arrow, color: say.tone === 'bad' ? 'rgba(255,90,90,0.85)' : 'rgba(47,174,108,0.9)', kind: say.undo ? 'perigo' : 'dica' }] : []} />
         </Frame>
       </KidChess>
       </SkinCtx.Provider>
