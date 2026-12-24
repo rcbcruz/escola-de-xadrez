@@ -1,7 +1,15 @@
 // O fio da aventura: o que o botão JOGAR abre. Regra pura, para o `test:kids` conferir.
 import { Bot, BOTS, TRAIN_START, trainBot } from './arena';
 import { Level, TRAIL, World } from './data';
-import { firstGameDone, Kid, nextLevel, trailDone } from './profiles';
+import { firstGameDone, Kid, nextLevel, trailDone, unlocked, worldDone, worldStars } from './profiles';
+
+/** Marca em `seen`: a criança já viu esta ilha abrir no mapa. */
+export const islandMark = (id: string) => `ilha:${id}`;
+/** A ilha que acabou de abrir, se a criança ainda não a viu abrir nem jogou nela (quem já sabia as peças começa com estrelas em todas). */
+export function newIsland(kid: Kid): string | null {
+  const i = TRAIL.findIndex((w, n) => unlocked(kid, n) && !worldDone(kid, w.id)); const w = TRAIL[i];
+  return i > 0 && !kid.seen.includes(islandMark(w.id)) && (kid.start === 'pecas' || !worldStars(kid, w.id)) ? w.id : null;
+}
 
 export type Goal =
   | { k: 'level'; w: World; l: Level }

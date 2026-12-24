@@ -21,7 +21,7 @@ import { chooseLine, ENGINE, FOES, freeBot, jsMove, lastPick, RATINGS } from '..
 import { BADGE_COINS, BADGES, badgesOf, newBadges, takeBadges } from '../src/kids/badges';
 import { unlockAll } from '../src/kids/testKid';
 import { DROP_SLACK, nearSquare, TAP_SLACK } from '../src/components/snap';
-import { nextGoal } from '../src/kids/goal';
+import { islandMark, newIsland, nextGoal } from '../src/kids/goal';
 import { script } from '../src/kids/roteiro';
 import { countToday, dailyOf, firstGameDone, minutesLeft, MISSIONS, nextLevel, skipBasics, today } from '../src/kids/profiles';
 import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, Board, danger, heroMoves, riskyMove, VALUE, warnAfter } from '../src/kids/engine';
@@ -447,6 +447,12 @@ console.log('trilha:', TRAIL.map(w => `${w.id}(${w.levels.filter(l => !l.bonus).
   is('veterano sem Festa não volta', { ...trail, mentor: 'judit', arena: beat('bip') }, 'bot bop');
   is('veterano sem mestre', { ...trail, arena: beat('bip') }, 'pick');
   is('veterano com mundo faltando não volta', { ...champ, stars: { g1: 1 }, arena: beat('bip') }, 'bot bop');
+  // A ilha que abre no mapa: só a próxima da trilha, uma vez, e nunca uma em que a criança já jogou.
+  const isle = (name: string, k: any, want: string | null) => { if (newIsland(k) !== want) fail(`ilha nova (${name}): ${newIsland(k)}, esperado ${want}`); };
+  const village = { ...blank, stars: { p1: 1, p2: 1, p3: 1 } };
+  isle('perfil novo', blank, null); isle('terminou a vila', village, 'torre'); isle('já viu abrir', { ...village, seen: [islandMark('torre')] }, null);
+  isle('já jogou na torre', { ...village, stars: { ...village.stars, r1: 2 } }, null); isle('trilha feita', trail, null);
+  const knows = skipBasics(blank, 'pecas'); isle('sabe as peças', knows, null); isle('sabe as peças e fez a vila', { ...knows, stars: { ...knows.stars, p3: 1 } }, 'torre');
   console.log('ok fio da aventura');
 }
 // A história: cada mundo da trilha termina com uma fala do herói, curta e no roteiro de gravação.

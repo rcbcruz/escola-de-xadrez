@@ -1,16 +1,18 @@
 // O mapa: botão JOGAR, novidades do dia e a trilha dos mundos.
-import React, { useState } from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { Badge, newBadges, takeBadges } from '../badges';
 import { MedalDrop, NewBadge } from '../Badges';
 import { BottomBar, Icons, PlayButton } from '../Chrome';
 import { CalendarIcon, doneToday } from '../DailyScreens';
-import { nextGoal } from '../goal';
+import { TRAIL } from '../data';
+import { islandMark, newIsland, nextGoal } from '../goal';
 import { XLogo } from '../Logo';
-import { TrailMap } from '../Map';
+import { islandY, OPEN_MS, TrailMap } from '../Map';
 import { MentorArt } from '../Mentor';
 import { kidStage } from '../MentorScreens';
 import { MENTORS } from '../mentors';
+import { isCalm } from '../motion';
 import { dailyOf, firstGameDone, minutesLeft, totalStars, worldDone } from '../profiles';
 import { RobotArt } from '../Robot';
 import { BOTS, o } from '../arena';
@@ -36,14 +38,34 @@ function Play() {
   }
 }
 
+/** Uma ilha nova: o mapa rola até ela, o cadeado quebra e o mapa volta ao topo. Uma vez por ilha; um toque pula. */
+function useNewIsland() {
+  const { kid, save } = useKidApp(); const { height } = useWindowDimensions();
+  const [fresh] = useState(() => newIsland(kid)); const [opening, setOpening] = useState(() => (isCalm() ? null : fresh)); // sem animações: a ilha já aparece aberta
+  const list = useRef<React.ComponentRef<typeof ScrollView>>(null); const top = useRef(0); const back = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const end = (wait: number) => { setOpening(null); clearTimeout(back.current); back.current = setTimeout(() => list.current?.scrollTo({ y: 0, animated: true }), wait); };
+  useEffect(() => {
+    if (!fresh) return;
+    save(k => ({ ...k, seen: k.seen.includes(islandMark(fresh)) ? k.seen : [...k.seen, islandMark(fresh)] }));
+    if (!opening) return;
+    const go = setTimeout(() => list.current?.scrollTo({ y: Math.max(0, top.current + islandY(TRAIL.findIndex(w => w.id === fresh)) - height * 0.42), animated: true }), 60);
+    const t = setTimeout(() => end(250), OPEN_MS);
+    return () => { clearTimeout(go); clearTimeout(t); clearTimeout(back.current); };
+  }, []);
+  // O toque que pula também vale onde caiu: o mapa espera um pouco para não fugir do dedo.
+  return { list, top, opening, skip: () => { if (opening) end(500); } };
+}
+
 export default function MapScreen() {
   const { kid, save, go, enter, mentor, W } = useKidApp(); const ins = useSafeAreaInsets();
   const [gold, setGold] = useState(false); const [medals, setMedals] = useState<Badge[]>([]);
   const mw = Math.min(W - 32, 528); const played = firstGameDone(kid); const pawns = worldDone(kid, 'peao');
+  const isle = useNewIsland();
   const left = minutesLeft(kid); const badges = newBadges(kid); const season = activeSeason();
   return (
     <>
-      <Page bottom={110}>
+      <View style={{ flex: 1 }} onStartShouldSetResponderCapture={() => { isle.skip(); return false; }}>
+      <Page bottom={110} scroll={isle.list}>
         <View style={{ gap: 10, alignItems: 'center' }}>
           <XLogo height={Math.min(56, mw / 7)} />
           {/* O caminho óbvio: um botão grande que leva direto para o próximo passo da aventura. */}
@@ -68,11 +90,12 @@ export default function MapScreen() {
               sfx('open'); setGold(true);
             }} />
           ) : null}
-          <TrailMap kid={kid} width={mw} onOpen={enter} onFinale={() => go({ k: 'party' })} />
+          <View onLayout={e => { isle.top.current = e.nativeEvent.layout.y; }}><TrailMap kid={kid} width={mw} onOpen={enter} onFinale={() => go({ k: 'party' })} opening={isle.opening} /></View>
           {played ? <TacticsCard kid={kid} onOpen={enter} /> : null}
           {played ? <ExtrasCard kid={kid} onOpen={enter} /> : null}
         </View>
       </Page>
+      </View>
       <BottomBar bottom={ins.bottom} items={[
         { id: 'estilo', label: 'Estilo', icon: mentor ? <MentorArt id={mentor.id} size={36} stage={kidStage(kid)} /> : <MentorArt id={MENTORS[0].id} size={36} />, locked: !kid.mentor && !played ? 'Escolha seu campeão depois da primeira partida completa.' : undefined, onPress: () => go(kid.mentor ? { k: 'mentor' } : { k: 'mentorPick' }) },
         { id: 'liga', label: 'Liga', icon: <RobotArt color={BOTS[0].color} size={34} mood="feliz" />, locked: played ? undefined : 'A Liga dos Robôs abre depois da primeira partida completa.', onPress: () => go({ k: 'league' }) },
