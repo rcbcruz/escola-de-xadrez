@@ -18,6 +18,7 @@ import { KIDS_ONLY } from './src/kidsOnly';
 import { Nav, NavCtx } from './src/nav';
 import ChooserScreen from './src/screens/ChooserScreen';
 import ParentsScreen from './src/screens/ParentsScreen';
+import PrivacyScreen from './src/screens/PrivacyScreen';
 import WhyChessScreen from './src/screens/WhyChessScreen';
 import { StoreProvider, useStore } from './src/store';
 import { DARK, LIGHT, Theme, ThemeCtx } from './src/theme';
@@ -25,7 +26,7 @@ import { DARK, LIGHT, Theme, ThemeCtx } from './src/theme';
 /** O app adulto fica num arquivo separado: quem abre o Xequinho não espera por ele. */
 const AdultApp = lazy(() => import('./src/AdultApp'));
 
-type Mode = 'choose' | 'adult' | 'adultParents' | 'parents' | 'why' | { kid: string };
+type Mode = 'choose' | 'adult' | 'adultParents' | 'parents' | 'why' | 'privacy' | { kid: string };
 function Shell() {
   const { ready, settings, getJSON } = useStore();
   // Quem está usando: a tela de escolha (ao abrir o app), o adulto ou uma criança (modo Kids).
@@ -45,9 +46,9 @@ function Shell() {
 
   let screen: React.ReactNode;
   if (!ready) screen = wait;
-  else if (mode === 'choose') screen = <ChooserScreen onAdult={() => setMode('adult')} onKid={id => setMode({ kid: id })} onParents={() => setMode(KIDS_ONLY ? 'parents' : 'adultParents')} onWhy={() => setMode('why')} />;
+  else if (mode === 'choose') screen = <ChooserScreen onAdult={() => setMode('adult')} onKid={id => setMode({ kid: id })} onParents={() => setMode(KIDS_ONLY ? 'parents' : 'adultParents')} onWhy={() => setMode('why')} onPrivacy={() => setMode('privacy')} />;
   else if (mode === 'adult' || mode === 'adultParents') screen = <Suspense fallback={wait}><AdultApp parents={mode === 'adultParents'} onSwitch={home} /></Suspense>;
-  else if (mode === 'why' || mode === 'parents') screen = <ThemeCtx.Provider value={XEQ_THEME}><View style={{ flex: 1, backgroundColor: XEQ_THEME.bg }}>{mode === 'why' ? <WhyChessScreen onBack={home} backText="Voltar" /> : <ParentsScreen />}</View></ThemeCtx.Provider>;
+  else if (mode === 'why' || mode === 'privacy' || mode === 'parents') screen = <ThemeCtx.Provider value={XEQ_THEME}><View style={{ flex: 1, backgroundColor: XEQ_THEME.bg }}>{mode === 'why' ? <WhyChessScreen onBack={home} backText="Voltar" /> : mode === 'privacy' ? <PrivacyScreen onBack={home} backText="Voltar" /> : <ParentsScreen />}</View></ThemeCtx.Provider>;
   else screen = <KidsApp kidId={mode.kid} onExit={home} />;
   const key = typeof mode === 'object' ? 'kid' : mode;
   return (

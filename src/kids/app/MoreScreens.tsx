@@ -13,8 +13,9 @@ import { CollectionScreen, ShopScreen } from '../Pieces';
 import { firstGameDone, totalStars, worldDone } from '../profiles';
 import { sfx } from '../sfx';
 import { COINS, coinsOf } from '../skins';
-import { K, KBtn, KF, KidPiece } from '../ui';
+import { K, KBtn, KCard, KF, KidPiece } from '../ui';
 import { Page, useKidApp } from './ctx';
+import { PAUSE_AFTER } from './session';
 import type { KView } from './views';
 
 /** Desafio do dia: 3 problemas (capturar a peça solta, salvar a sua peça, xeque-mate), iguais para todos no dia. */
@@ -116,16 +117,20 @@ export function AlbumScreen() {
   );
 }
 
-export function RestScreen({ minutes, onMore }: { minutes: number; onMore: () => void }) {
-  const { onExit } = useKidApp();
+/** Minutos a mais que um adulto libera quando o tempo combinado acaba. */
+export const EXTRA_MINUTES = 10;
+export function RestScreen({ why, onMore }: { why: 'pausa' | 'limite'; onMore: () => void }) {
+  const { onExit } = useKidApp(); const limit = why === 'limite';
   return (
     <Page>
       <View style={{ gap: 18, alignItems: 'center', paddingTop: 30 }}>
         <View style={{ width: 170, height: 170, borderRadius: 85, backgroundColor: '#ff9a3d', borderWidth: 5, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind="n" size={140} mood="dormindo" /></View>
-        <Text style={{ fontFamily: KF.title, fontSize: 28, color: K.ink, textAlign: 'center' }}>O Caco cansou!</Text>
-        <Text style={{ fontFamily: KF.semi, fontSize: 18, color: K.ink, textAlign: 'center' }}>Vocês jogaram {minutes} minutos. Hora de descansar os olhos e brincar um pouco longe da tela. Amanhã tem mais!</Text>
+        <KCard style={{ gap: 8, alignSelf: 'stretch' }}>
+          <Text style={{ fontFamily: KF.title, fontSize: 28, color: K.ink, textAlign: 'center' }}>{limit ? 'Por hoje chega!' : 'O Caco cansou!'}</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 18, color: K.ink, textAlign: 'center' }}>{limit ? 'O tempo combinado de hoje acabou. O Caco já foi dormir, e amanhã vocês jogam mais!' : `Vocês jogaram ${PAUSE_AFTER} minutos. Hora de descansar os olhos e brincar um pouco longe da tela. Amanhã tem mais!`}</Text>
+        </KCard>
         <KBtn title="Tchau por hoje!" onPress={onExit} style={{ alignSelf: 'stretch' }} />
-        <KBtn kind="white" title="Um adulto deixou continuar" onPress={onMore} style={{ alignSelf: 'stretch' }} />
+        <KBtn kind="white" title={limit ? `Um adulto deixou mais ${EXTRA_MINUTES} minutos` : 'Um adulto deixou continuar'} onPress={onMore} style={{ alignSelf: 'stretch' }} />
       </View>
     </Page>
   );

@@ -1,5 +1,5 @@
 // "Quem vai jogar?": a primeira tela do app. Adulto (treino) ou uma criança (Xequinho).
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mark } from '../components/Logo';
@@ -13,7 +13,7 @@ import { clearLink, kidFromLink } from '../kids/SaveProgress';
 import { useStore } from '../store';
 import { F, useTheme } from '../theme';
 
-export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { onAdult: () => void; onKid: (id: string) => void; onParents: () => void; onWhy?: () => void }) {
+export default function ChooserScreen({ onAdult, onKid, onParents, onWhy, onPrivacy }: { onAdult: () => void; onKid: (id: string) => void; onParents: () => void; onWhy?: () => void; onPrivacy?: () => void }) {
   const t = useTheme(); const ins = useSafeAreaInsets();
   const { getJSON } = useStore();
   const { kids, add, update, remove, restore } = useKids();
@@ -28,6 +28,7 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { on
   const [avatar, setAvatar] = useState(AVATARS[0].kind);
   const [age, setAge] = useState<'pequeno' | 'medio' | 'grande'>('medio');
   const [start, setStart] = useState<Start>('zero');
+  const form = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const pill = { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.9)', borderWidth: 2, borderColor: K.ink };
   const card = { borderRadius: 22, padding: 16, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 14 };
@@ -40,7 +41,7 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { on
     const AGES = [['pequeno', '4 a 6'], ['medio', '7 a 9'], ['grande', '10 a 12']] as const;
     const ageNote = age === 'pequeno' ? 'O app lê tudo em voz alta.' : 'A voz pode ser ligada na área dos pais.';
     const create = () => {
-      if (!name.trim()) { setMissing(true); return; }
+      if (!name.trim()) { setMissing(true); form.current?.scrollTo?.({ y: 0, animated: true }); return; }
       const k = add({ name: name.trim().slice(0, 20), avatar, age, voice: age !== 'grande' }, start);
       setCreating(false); setName(''); setMissing(false); setStart('zero'); onKid(k.id);
     };
@@ -48,7 +49,7 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { on
     return (
       <View style={{ flex: 1, backgroundColor: K.bg }}>
         <Scene />
-        <ScrollView contentContainerStyle={{ padding: 18, paddingTop: ins.top + 18, paddingBottom: ins.bottom + 30, gap: 14, width: '100%', maxWidth: 480, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={form} style={{ flex: 1 }} contentContainerStyle={{ padding: 18, paddingTop: ins.top + 18, paddingBottom: 30, gap: 14, width: '100%', maxWidth: 480, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: 'center' }}><XLogo height={46} /></View>
           <KCard style={{ gap: 14, padding: 18 }}>
             <View style={{ gap: 4 }}>
@@ -92,9 +93,14 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { on
               ))}
             </View>
           </KCard>
-          <KBtn title="Criar e começar" onPress={create} />
-          <KBtn kind="white" title="Cancelar" onPress={() => { setCreating(false); setMissing(false); }} />
         </ScrollView>
+        {/* Botões sempre à vista: o formulário é mais alto que a tela do celular. */}
+        <View style={{ backgroundColor: '#ffffff', borderTopWidth: 3, borderColor: K.ink, paddingHorizontal: 16, paddingTop: 10, paddingBottom: ins.bottom + 10 }}>
+          <View style={{ flexDirection: 'row', gap: 8, width: '100%', maxWidth: 480, alignSelf: 'center' }}>
+            <KBtn small kind="white" title="Cancelar" onPress={() => { setCreating(false); setMissing(false); }} style={{ flex: 1 }} />
+            <KBtn small title="Criar e começar" onPress={create} style={{ flex: 1.8 }} />
+          </View>
+        </View>
       </View>
     );
   }
@@ -184,6 +190,11 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { on
         {KIDS_ONLY && onWhy ? (
           <Pressable onPress={onWhy} style={[pill, { alignSelf: 'center' }]} accessibilityRole="button">
             <Text style={{ fontFamily: F.semi, fontSize: 15, color: K.ink }}>Por que xadrez? (para os pais)</Text>
+          </Pressable>
+        ) : null}
+        {KIDS_ONLY && onPrivacy ? (
+          <Pressable onPress={onPrivacy} style={[pill, { alignSelf: 'center' }]} accessibilityRole="button">
+            <Text style={{ fontFamily: F.semi, fontSize: 15, color: K.ink }}>De 4 a 12 anos · Privacidade</Text>
           </Pressable>
         ) : null}
       </ScrollView>

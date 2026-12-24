@@ -6,10 +6,10 @@ import { onKid } from '../events';
 import { migrateMentor } from '../mentors';
 import { setCalm } from '../motion';
 import { pieceStyle, setPrefs } from '../prefs';
-import { dailyOf, Kid, LevelStat, syncBelts, today } from '../profiles';
+import { dailyOf, Kid, LevelStat, minutesLeft, syncBelts, today } from '../profiles';
 import { setSfx } from '../sfx';
 import { stopSpeak } from '../ui';
-import type { KView } from './views';
+import { KView, PLAYING } from './views';
 
 type Save = (fn: (k: Kid) => Kid) => void;
 
@@ -40,19 +40,25 @@ function upgrade(old: Kid): Kid {
   return k;
 }
 
-const REST_AFTER = 20; // minutos seguidos
-/** Conta os minutos de uso e sugere descanso (uma vez) depois de `REST_AFTER` minutos seguidos. */
-export function usePlayTime(kidId: string, save: Save, onRest: () => void) {
-  const session = useRef({ min: 0, rested: false }); const rest = useRef(onRest); rest.current = onRest;
+export const PAUSE_AFTER = 20; // minutos seguidos
+/** Conta os minutos de uso (só com o app na tela), sugere uma pausa depois de `PAUSE_AFTER` minutos seguidos e avisa quando acaba o
+ *  tempo combinado com os pais (`kid.limit`). Nunca no meio de uma partida: espera ela terminar. */
+export function usePlayTime(kid: Kid | null, v: KView, save: Save, onRest: (why: 'pausa' | 'limite') => void) {
+  const run = useRef({ min: 0, pause: false });
   useEffect(() => {
     const id = setInterval(() => {
-      const s = session.current; s.min++;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (++run.current.min === PAUSE_AFTER) run.current.pause = true;
       save(k => ({ ...k, minutes: { ...k.minutes, [today()]: (k.minutes[today()] ?? 0) + 1 } }));
-      if (s.min >= REST_AFTER && !s.rested) { s.rested = true; rest.current(); }
     }, 60000);
     return () => clearInterval(id);
-  }, [kidId]);
-  return REST_AFTER;
+  }, [kid?.id]);
+  const left = kid ? minutesLeft(kid) : null;
+  useEffect(() => {
+    if (!kid || v.k === 'rest' || PLAYING.includes(v.k)) return;
+    if (left === 0) onRest('limite');
+    else if (run.current.pause) { run.current.pause = false; onRest('pausa'); }
+  }, [v.k, left, kid?.minutes[today()]]);
 }
 
 /** Como foi cada fase: entrou, terminou, saiu sem terminar e o tempo. Fica só no aparelho (`kid.stats`). Devolve o "terminou". */

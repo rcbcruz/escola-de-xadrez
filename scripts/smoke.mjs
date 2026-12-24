@@ -59,8 +59,7 @@ await part('primeira vez: criar perfil, história e primeira jogada', {}, async 
   await a.shot('01-inicio'); await a.tap('Começar a aventura'); await a.shot('02-novo-jogador');
   await a.label('Nome da criança').fill('Ana'); await a.tap('Criar e começar', 1500);
   await a.shot('03-historia'); await a.tap('Pular', 1500); await a.sees('Ana'); await a.shot('04-mapa');
-  await a.tap(a.page.getByLabel(/^Jogar: /).first(), 1200); await a.tap('Pular', 1000); await a.shot('05-mundo');
-  if (await a.page.getByText('Passo a passo', { exact: true }).count()) await a.tap('Passo a passo', 1500);
+  await a.tap(a.page.getByLabel(/^Jogar: /).first(), 1200); await a.shot('05-mundo'); await a.tap('Pular', 1500); await a.sees('Passo a passo');
   const b = await a.board(); if (b.width < PHONE.width * 0.9) throw new Error(`tabuleiro pequeno: ${b.width}`);
   await a.shot('06-fase');
   const saved = await a.page.evaluate(() => JSON.parse(localStorage.getItem('kids') ?? '[]')); if (saved[0]?.name !== 'Ana') throw new Error('perfil não foi salvo');
@@ -91,13 +90,14 @@ await part('partida: jogar contra o Bip', { data: kids(FULL) }, async a => {
   const b = await a.board(); const q = b.width / 8; const at = s => [b.x + ('abcdefgh'.indexOf(s[0]) + 0.5) * q, b.y + (8.5 - +s[1]) * q];
   const ink = () => a.page.evaluate(() => document.querySelectorAll('[aria-label="Tabuleiro"]').length);
   await a.page.mouse.click(...at('e2')); await a.sees('Peão'); await a.shot('20-escolhida');
-  await a.page.mouse.click(...at('e4')); await a.page.waitForTimeout(3500); await a.shot('21-partida'); if (!(await ink())) throw new Error('o robô não devolveu a vez');
+  // Toque um pouco fora da casa certa (na e5, encostado na e4) também vale.
+  await a.page.mouse.click(at('e4')[0], at('e4')[1] - q * 0.62); await a.page.waitForTimeout(3500); await a.shot('21-partida'); if (!(await ink())) throw new Error('o robô não devolveu a vez');
   // Arrastar também vale.
   const [x, y] = at('d2'), [X, Y] = at('d4'); await a.page.mouse.move(x, y); await a.page.mouse.down(); await a.page.mouse.move((x + X) / 2, (y + Y) / 2, { steps: 4 }); await a.page.mouse.move(X, Y, { steps: 4 }); await a.page.mouse.up(); await a.page.waitForTimeout(3000); await a.shot('22-arrastou');
 });
 
 await part('celular pequeno e tablet', { data: kids(FULL), size: { width: 360, height: 600 } }, async a => {
-  await a.tap('Ana', 1000); await a.shot('30-pequeno-mapa'); await a.tap('Desafio do dia', 1200); await a.shot('31-pequeno-desafio');
+  await a.tap('Ana', 1000); await a.sees('Ana'); await a.shot('30-pequeno-mapa'); await a.tap('Desafio do dia', 1200); await a.shot('31-pequeno-desafio');
   await a.page.setViewportSize({ width: 820, height: 1100 }); await a.page.waitForTimeout(600); await a.board();
 });
 
@@ -111,6 +111,16 @@ await part('cópia: levar o perfil para outro aparelho', { data: kids(kid({ name
   const link = await a.page.evaluate(() => navigator.clipboard.readText()); if (!/xequinho\/#XQ1\./.test(link)) throw new Error('link sem o perfil: ' + link.slice(0, 80));
   await a.page.evaluate(() => localStorage.setItem('kids', '[]')); await a.page.goto('about:blank'); await a.page.goto(link); await a.sees('Chegou o perfil de Caio!'); await a.shot('51-chegou');
   await a.tap('Guardar neste aparelho', 600); const k = await a.page.evaluate(() => [JSON.parse(localStorage.getItem('kids'))[0]?.stars, location.hash]); if (k[0]?.p1 !== 3 || k[1]) throw new Error('perfil não chegou inteiro: ' + JSON.stringify(k));
+});
+
+await part('tempo combinado: avisa, encerra e um adulto libera mais', { data: kids(kid({ name: 'Nina', stars: { p1: 3 }, limit: 20, minutes: { [new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })]: 20 } })) }, async a => {
+  await a.tap('Nina', 1500); await a.sees('Por hoje chega!'); await a.shot('52-tempo'); await a.tap('Um adulto deixou mais 10 minutos', 600);
+  const [x, y] = (await a.page.getByText(/quanto é \d+ × \d+/).textContent()).match(/\d+/g).map(Number); await a.tap(String(x * y), 900); await a.sees('Faltam 10 minutos hoje'); await a.shot('53-mais-tempo');
+});
+await part('para os pais: ajustes, tempo e privacidade', { data: kids(kid({ name: 'Nina', stars: { p1: 3 }, minutes: { '2026-12-20': 12 } })) }, async a => {
+  await a.tap('Área dos pais', 900); await a.shot('54-pais'); await a.tap(a.page.getByLabel('30', { exact: true }), 500); await a.sees('Hoje ainda faltam 30 minutos'); await a.tap('Ajustes de Nina', 500); await a.shot('55-pais-ajustes');
+  if ((await a.page.evaluate(() => JSON.parse(localStorage.getItem('kids'))[0].limit)) !== 30) throw new Error('tempo combinado não foi salvo');
+  await a.tap('Privacidade e segurança', 700); await a.shot('56-privacidade'); await a.tap(a.page.getByLabel('Não contar'), 300); if ((await a.page.evaluate(() => localStorage.getItem('naoContar'))) !== '1') throw new Error('contagem não desligou');
 });
 
 await part('sem internet: abre do aparelho', { data: kids(FULL), sw: 'allow' }, async a => {

@@ -89,6 +89,8 @@ export function skipBasics(k: Kid, start: Start): Kid {
   for (const w of TRAIL) for (const l of w.levels) if (!l.bonus && (start === 'joga' || !PLAY_TYPES.includes(l.type))) stars[l.id] = Math.max(stars[l.id] ?? 0, 1);
   return { ...k, stars, coins: k.coins ?? 0, start };
 }
+/** Minutos que ainda faltam hoje no tempo combinado com os pais, ou `null` quando não há limite. */
+export const minutesLeft = (k: Kid): number | null => (k.limit ? Math.max(0, k.limit + (k.extra?.[today()] ?? 0) - (k.minutes[today()] ?? 0)) : null);
 export const weekMinutes = (k: Kid) => {
   let m = 0; const d = new Date();
   for (let i = 0; i < 7; i++) { const x = new Date(d); x.setDate(d.getDate() - i); m += k.minutes[x.toLocaleDateString('sv-SE')] ?? 0; }

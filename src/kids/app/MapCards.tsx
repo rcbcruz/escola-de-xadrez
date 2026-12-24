@@ -78,18 +78,17 @@ export function Missions({ kid, onChest }: { kid: Kid; onChest: () => void }) {
 /** Evento da época (Natal, Páscoa...): chefão temático por algumas semanas; vencer dá as peças do evento. */
 export function SeasonCard({ kid, onPlay }: { kid: Kid; onPlay: () => void }) {
   const s = activeSeason(); if (!s) return null;
-  const open = firstGameDone(kid); const won = (kid.arena?.[s.id]?.wins ?? 0) > 0;
+  const won = (kid.arena?.[s.id]?.wins ?? 0) > 0;
   return (
-    <Pressable accessibilityLabel={`Evento: ${s.name}`} disabled={!open} onPress={() => { sfx('pop'); onPlay(); }}
+    <Pressable accessibilityLabel={`Evento: ${s.name}`} onPress={() => { sfx('pop'); onPlay(); }}
       style={({ pressed }) => ({ alignSelf: 'stretch', borderRadius: 22, backgroundColor: K.ink, paddingBottom: pressed ? 1 : 5, marginTop: pressed ? 4 : 0 })}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: open ? s.bg : '#eef3f8', borderRadius: 20, borderWidth: 3, borderColor: open ? s.color : '#9fb0c4', padding: 10 }}>
-        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: s.color, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><RobotArt color={s.color} look={s.id} size={56} mood={won ? 'amigo' : 'feliz'} shadow={!open} /></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: s.bg, borderRadius: 20, borderWidth: 3, borderColor: s.color, padding: 10 }}>
+        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: s.color, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><RobotArt color={s.color} look={s.id} size={56} mood={won ? 'amigo' : 'feliz'} /></View>
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ alignSelf: 'flex-start', backgroundColor: s.color, borderRadius: 10, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 8 }}><Text style={{ fontFamily: KF.title, fontSize: 13, color: '#ffffff' }}>Evento até {dayMonth(s.until)}</Text></View>
           <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>{s.name}</Text>
-          <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: K.ink }}>{!open ? 'Abre depois da sua primeira partida completa.' : won ? 'Você já ganhou as peças do evento! Jogue de novo quando quiser.' : s.about}</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: K.ink }}>{won ? 'Você já ganhou as peças do evento! Jogue de novo quando quiser.' : s.about}</Text>
         </View>
-        {open ? null : <Lock size={20} color="#9fb0c4" />}
       </View>
     </Pressable>
   );
@@ -146,6 +145,14 @@ export function ExtrasCard({ kid, onOpen }: { kid: Kid; onOpen: (w: World) => vo
     </View>
   );
 }
+
+/** Quanto falta do tempo combinado com os pais para hoje. */
+export const TimeLeft = ({ min }: { min: number }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: min <= 5 ? '#ffe9c7' : K.card, borderRadius: 16, borderWidth: 2.5, borderColor: K.ink, paddingHorizontal: 12, paddingVertical: 4 }}>
+    <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M12 2 A10 10 0 1 0 12.01 2 Z" fill="#ffffff" stroke={K.ink} strokeWidth={3} /><Path d="M12 7 V12 L15.5 14" stroke={K.ink} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
+    <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>{min === 1 ? 'Falta 1 minuto' : `Faltam ${min} minutos`} hoje</Text>
+  </View>
+);
 
 /** Botão quadradinho do mapa (desafio do dia, jogar em casa). */
 export function MapTile({ label, art, bg, onPress }: { label: string; art: React.ReactNode; bg: string; onPress: () => void }) {

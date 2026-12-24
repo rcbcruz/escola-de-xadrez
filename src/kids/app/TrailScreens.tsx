@@ -31,10 +31,15 @@ export function WorldScreen({ v }: { v: Extract<KView, { k: 'world' }> }) {
 }
 
 function WorldIntro({ w, step }: { w: World; step: number }) {
-  const { save, go, say } = useKidApp();
+  const { kid, save, go, play, say } = useKidApp();
   const name = w.char.split(',')[0]; const last = step + 1 >= w.intro.length;
   const markSeen = () => save(k => ({ ...k, seen: k.seen.includes(w.id) ? k.seen : [...k.seen, w.id] }));
-  const next = () => { if (last) markSeen(); else say(w.intro[step + 1]); go({ k: 'world', w: w.id, step: step + 1 }); };
+  /** Acabou a conversa: mundo novo começa direto na primeira fase; nos outros, a lista de fases. */
+  const start = () => {
+    markSeen();
+    if (w.levels.some(l => kid.stars[l.id] > 0)) go({ k: 'world', w: w.id, step: w.intro.length }); else play(w, w.levels[0]);
+  };
+  const next = () => { if (last) { start(); return; } say(w.intro[step + 1]); go({ k: 'world', w: w.id, step: step + 1 }); };
   return (
     <Page>
       <View style={{ gap: 20, paddingTop: 10 }}>
@@ -42,7 +47,7 @@ function WorldIntro({ w, step }: { w: World; step: number }) {
         <Pop><View style={{ alignSelf: 'center' }}><WithBoard kind={w.hero} s={62}><Hero w={w} size={176} border={5} piece={150} mood={step === 0 ? INTRO_MOOD[w.id] ?? 'animado' : 'animado'} /></WithBoard></View></Pop>
         {w.char.includes(',') ? <View style={{ alignSelf: 'center', marginTop: -8, backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 14, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 12, paddingVertical: 3 }}><Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>Toque {/, a /.test(w.char) ? 'na' : 'no'} {name} para fazer cócegas!</Text></View> : null}
         <Bubble faceless kind={w.hero} color={w.color} text={w.intro[step]} onSpeak={() => speak(w.intro[step])} onPress={next} />
-        <DialogBar i={step} n={w.intro.length} cta={last ? 'Vamos jogar!' : 'Próximo'} onNext={next} onSkip={() => { markSeen(); go({ k: 'world', w: w.id, step: w.intro.length }); }} />
+        <DialogBar i={step} n={w.intro.length} cta={last ? 'Vamos jogar!' : 'Próximo'} onNext={next} onSkip={start} />
       </View>
     </Page>
   );

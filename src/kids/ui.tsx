@@ -1,4 +1,5 @@
 // Peças com carinha, tabuleiro pequeno animado, voz e cores do setor Kids.
+import { DROP_SLACK, nearSquare, TAP_SLACK } from '../components/snap';
 import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StarPop, useShake } from '../components/Fx';
 import { Animated, Easing, PanResponder, Platform, Pressable, Text, View } from 'react-native';
@@ -235,8 +236,14 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
   }, [demo, hero?.at, calm]);
   // Tocar ou arrastar: um só gesto sobre o tabuleiro. Toque = escolher a casa; arrastar uma peça branca = levar até a casa.
   const at = (lx: number, ly: number) => { const x = Math.floor(lx / s), yy = n - 1 - Math.floor(ly / s); return x >= 0 && x < n && yy >= 0 && yy < n ? 'abcdefgh'[x] + (yy + 1) : null; };
-  const live = useRef({ hero, cells, onTap, onDrop, s, pos });
-  live.current = { hero, cells, onTap, onDrop, s, pos };
+  /** Mira com folga: um toque um pouco fora da bolinha vale para ela (menos bolinha arriscada ou buraco, para não errar sem querer). */
+  const aim = (sq: string | null, lx: number, ly: number, max: number) => {
+    if (sq && (dots.includes(sq) || hero?.at === sq || cells[sq]?.color === 'w')) return sq;
+    const ok = dots.filter(d => !risky.includes(d) && !danger.includes(d) && !cells[d]?.hole);
+    return nearSquare(lx / s, ly / s, ok.map(d => ({ d, x: xy(d)[0], y: n - 1 - xy(d)[1] })), max)?.d ?? sq;
+  };
+  const live = useRef({ hero, cells, onTap, onDrop, s, pos, aim });
+  live.current = { hero, cells, onTap, onDrop, s, pos, aim };
   const [drag, setDrag] = useState<{ from: string; kind: Kind; color: 'w' | 'b'; over: string | null } | null>(null);
   const dragXY = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const g = useRef<{ from: string | null; x0: number; y0: number; on: boolean }>({ from: null, x0: 0, y0: 0, on: false });
@@ -259,8 +266,8 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
     onPanResponderRelease: (_e, gs) => {
       const L = live.current; const st = g.current; g.current = { ...st, on: false };
       if (!st.from) return;
-      if (!st.on) { L.onTap(st.from); return; }
-      const to = at(st.x0 + gs.dx, st.y0 + gs.dy);
+      if (!st.on) { L.onTap(L.aim(st.from, st.x0, st.y0, TAP_SLACK)!); return; }
+      const over = at(st.x0 + gs.dx, st.y0 + gs.dy); const to = over === st.from ? over : L.aim(over, st.x0 + gs.dx, st.y0 + gs.dy, DROP_SLACK);
       setDrag(null); if (to) dropAt.current = { to, t: Date.now() };
       if (to && to !== st.from) { if (L.onDrop) L.onDrop(st.from, to); else L.onTap(to); }
       // Se a jogada não valeu, o herói volta para a casa dele.
