@@ -13,7 +13,7 @@ import { nextGoal } from '../goal';
 import { firstGameDone } from '../profiles';
 import { Victory } from '../Result';
 import { sfx } from '../sfx';
-import { Bubble, DialogBar, Dots, K, KBtn, KCard, KF, KidPiece, Lock, speak, Star, WithBoard } from '../ui';
+import { Bubble, DialogBar, Dots, K, KBtn, KCard, KF, KidPiece, Lock, speak, Star, stopSpeak, WithBoard } from '../ui';
 import { Pop } from './bits';
 import { Page, useKidApp } from './ctx';
 import { EndButtons, EndPage } from './EndPage';
@@ -145,7 +145,7 @@ export function ResultScreen({ v }: { v: Extract<KView, { k: 'result' }> }) {
   const nextWorld = next ? null : nextInTrail(w); const nextTrick = w.tactic ? TACTICS[TACTICS.findIndex(x => x.id === w.id) + 1] : undefined;
   const after = { ...kid, stars: { ...kid.stars, [v.l]: Math.max(kid.stars[v.l] ?? 0, v.stars) } };
   const pickStyle = !next && !nextWorld && !kid.mentor && firstGameDone(after);
-  const worldEnd = !!v.belt && BELTS.some(b => b.name === v.belt); const coins = v.coins;
+  const worldEnd = !!v.belt && BELTS.some(b => b.name === v.belt); const coins = v.coins; const outro = worldEnd ? w.outro : undefined;
   // Uma coisa de cada vez: vitória → mundo completo → cartão da peça → evolução; o botão fica sempre embaixo.
   const pages: ((gain: React.ReactNode) => React.ReactNode)[] = [
     gain => <Victory key={`${v.l}-${v.prev}-${v.stars}`} hero={w.hero} avatar={kid.avatar} color={w.color} stars={v.stars} note={v.note} onSay={say} under={gain} />,
@@ -154,7 +154,9 @@ export function ResultScreen({ v }: { v: Extract<KView, { k: 'result' }> }) {
     <Pop key="world"><View style={{ backgroundColor: K.card, borderRadius: 24, padding: 18, alignItems: 'center', gap: 12, borderWidth: 3, borderColor: K.yellow }}>
       <Text style={{ fontFamily: KF.title, fontSize: 28, color: K.ink, textAlign: 'center' }}>{worldEnd ? 'Mundo completo!' : 'Nova figurinha!'}</Text>
       <View style={{ width: 130, height: 130, borderRadius: 65, backgroundColor: w.color, borderWidth: 4, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={w.hero} size={108} mood="vitoria" /></View>
-      <Text style={{ fontFamily: KF.semi, fontSize: 19, color: K.ink, textAlign: 'center' }}>Figurinha: {w.sticker}</Text>
+      {/* O herói conta o que voltou ao lugar e quem chama agora. */}
+      {outro ? <View style={{ alignSelf: 'stretch', marginTop: -8 }}><Bubble faceless kind={w.hero} color={w.color} text={outro} onSpeak={() => speak(outro)} /></View>
+        : <Text style={{ fontFamily: KF.semi, fontSize: 19, color: K.ink, textAlign: 'center' }}>Figurinha: {w.sticker}</Text>}
       {worldEnd && kid.mentor ? <MasterTrack kid={kid} /> : null}
     </View></Pop>,
   );
@@ -162,7 +164,7 @@ export function ResultScreen({ v }: { v: Extract<KView, { k: 'result' }> }) {
   const up = v.evolve; if (up) pages.push(() => <Pop key="evolve"><EvolveCard kid={kid} stage={up} /></Pop>);
   const page = Math.min(step, pages.length - 1);
   const [title, onNext] = ((): [string, () => void] => {
-    if (page < pages.length - 1) return ['Continuar', () => { sfx('pop'); setStep(page + 1); }];
+    if (page < pages.length - 1) return ['Continuar', () => { sfx('pop'); setStep(page + 1); if (page === 0 && outro) say(outro); else stopSpeak(); }];
     if (next) return [`Próxima: ${next.name}`, () => play(w, next)];
     if (nextTrick) return [`Próximo truque: ${nextTrick.name}`, () => enter(nextTrick)];
     if (nextWorld) return [`Ir para ${nextWorld.name}`, () => enter(nextWorld)];

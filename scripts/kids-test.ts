@@ -22,6 +22,7 @@ import { BADGE_COINS, BADGES, badgesOf, newBadges, takeBadges } from '../src/kid
 import { unlockAll } from '../src/kids/testKid';
 import { DROP_SLACK, nearSquare, TAP_SLACK } from '../src/components/snap';
 import { nextGoal } from '../src/kids/goal';
+import { script } from '../src/kids/roteiro';
 import { countToday, dailyOf, firstGameDone, minutesLeft, MISSIONS, nextLevel, skipBasics, today } from '../src/kids/profiles';
 import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, Board, danger, heroMoves, riskyMove, VALUE, warnAfter } from '../src/kids/engine';
 let bad = 0; const fail = (m: string) => { console.log('ERRO', m); bad++; };
@@ -447,5 +448,11 @@ console.log('trilha:', TRAIL.map(w => `${w.id}(${w.levels.filter(l => !l.bonus).
   is('veterano sem mestre', { ...trail, arena: beat('bip') }, 'pick');
   is('veterano com mundo faltando não volta', { ...champ, stars: { g1: 1 }, arena: beat('bip') }, 'bot bop');
   console.log('ok fio da aventura');
+}
+// A história: cada mundo da trilha termina com uma fala do herói, curta e no roteiro de gravação.
+{
+  const say = new Set(script().map(l => l.text));
+  for (const w of TRAIL) { if (!w.outro) fail(w.id + ' sem a fala de mundo completo'); else { if (w.outro.length > 95) fail(w.id + ': fala de mundo completo comprida'); if (!say.has(w.outro)) fail(w.id + ': fala fora do roteiro'); } }
+  console.log('ok história');
 }
 console.log(bad ? `${bad} problema(s)` : 'tudo certo'); process.exit(bad ? 1 : 0);
