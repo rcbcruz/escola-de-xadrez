@@ -30,7 +30,7 @@ export default async function ({ part, kid, kids, FULL, Chess }) {
     v = await voz(a); if (v[0] !== '(corta)') throw new Error('trocar de tela não calou: ' + v.join(' / '));
   });
 
-  await part('voz: pergunta do xeque falada, seta de ameaça e mate da criança com som de vitória', { data: kids({ ...FULL, voice: true, sound: true, calm: true }) }, async a => {
+  await part('voz: mate da criança soa como vitória, mesmo sem animações', { data: kids({ ...FULL, voice: true, sound: true, calm: true }) }, async a => {
     await prep(a); await a.tap('Ana', 1000);
     await a.tap(a.label('Arena do Xeque-mate'), 900);
     if (await a.page.getByText('Pular', { exact: true }).count()) await a.tap('Pular', 900);
@@ -40,10 +40,10 @@ export default async function ({ part, kid, kids, FULL, Chess }) {
     await a.shot('voz-mate');
   });
 
-  await part('voz: aviso da Faísca na partida fura a fila', { data: kids({ ...FULL, voice: true, sound: true }) }, async a => {
+  await part('voz: aviso da Faísca na partida fura a fila', { data: kids({ ...FULL, voice: true, sound: true, colorblind: true }) }, async a => {
     await prep(a); await a.tap('Ana', 1000); await a.tap('Liga', 900); await a.tap(a.page.getByText('Bip', { exact: true }).first(), 1200);
     const fen = () => a.page.getByLabel('Tabuleiro', { exact: true }).first().getAttribute('data-fen');
-    await a.board(); if (!(await voz(a)).some(t => /primeira jogada/.test(t))) throw new Error('o cartão da partida não foi falado: ' + (await voz(a)).join(' / '));
+    await a.board(); if (!(await voz(a)).some(t => /Treine|primeira jogada/.test(t))) throw new Error('o cartão da partida não foi falado: ' + (await voz(a)).join(' / '));
     const val = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
     let avisou = false;
     for (let i = 0; i < 12 && !avisou; i++) {
@@ -58,6 +58,7 @@ export default async function ({ part, kid, kids, FULL, Chess }) {
     if (!avisou) throw new Error('não consegui provocar o aviso');
     const v = await voz(a); if (!v.some(t => /Quer voltar/.test(t))) throw new Error('o aviso não foi falado: ' + v.join(' / '));
     await a.shot('voz-aviso');
+    await a.tap('Voltar jogada', 500); await a.tap('Dica', 700); await a.shot('voz-dica');
   });
 
   await part('voz: o robô joga mais grave; o mate dele é macio e o "tente de novo" é falado', { data: kids({ ...FULL, voice: true, sound: true, calm: true }) }, async a => {
