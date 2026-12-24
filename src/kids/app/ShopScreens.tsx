@@ -237,10 +237,9 @@ function Action({ v, st, skin, onBought }: { v: Extract<KView, { k: 'item' }>; s
         <Text style={[txt(17, 'title'), { textAlign: 'center' }]}>Trocar {price} moedas por {these}?</Text>
         <Text style={[txt(15), { textAlign: 'center' }]}>Vão sobrar {coins - price}.</Text>
       </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <KBtn small kind="white" title="Agora não" onPress={() => setAsk(false)} style={{ flex: 1 }} />
-        <KBtn small title="Sim, comprar!" onPress={() => { setAsk(false); save(k => buyItem(k, v.id)); sfx('magic'); onBought(); }} style={{ flex: 1.2 }} />
-      </View>
+      {/* "Agora não" fica embaixo do dedo que acabou de tocar em "Comprar": toque duplo não compra. */}
+      <KBtn small title="Sim, comprar!" onPress={() => { setAsk(false); save(k => buyItem(k, v.id)); sfx('magic'); onBought(); }} />
+      <KBtn small kind="white" title="Agora não" onPress={() => setAsk(false)} />
     </View>
   );
   if (coins >= price) return <KBtn title={`Comprar por ${price} moedas`} onPress={() => { setAsk(true); say(`Trocar ${price} moedas por ${these}? Vão sobrar ${coins - price}.`); }} />;

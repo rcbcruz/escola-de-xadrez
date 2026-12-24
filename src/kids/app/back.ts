@@ -12,7 +12,7 @@ export function useBack(depth: number, back: () => void) {
   useEffect(() => {
     if (!web) return;
     for (let n = guards(); n < depth; n++) window.history.pushState({ xq: n + 1 }, '');
-  }, [depth]);
+  }); // a cada desenho: duas telas da mesma altura (história → campeão) também repõem a entrada gasta
   useEffect(() => {
     if (!web) {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (!now.current.depth) return false; now.current.back(); return true; });

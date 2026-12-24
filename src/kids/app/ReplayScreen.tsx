@@ -55,8 +55,9 @@ export default function ReplayScreen({ v }: { v: Extract<KView, { k: 'replay' }>
   const face = (size: number, mood: 'animado' | 'pensando') => (mentor ? <MentorArt id={mentor.id} size={size} stage={kidStage(kid)} mood={mood} /> : <Faisca size={size} />);
   const text = !r ? '' : r.best ? r.best.text : `Você fez ${r.moves} ${r.moves === 1 ? 'jogada' : 'jogadas'}. Na próxima partida, procure as capturas e os xeques!`;
   useEffect(() => { if (text) say(text); }, [text]);
+  const free = v.back.k === 'freeEnd'; // Modo livre: só diversão, sem moeda nem missão
   const finish = () => {
-    sfx('win'); setStep('end');
+    sfx('win'); setStep('end'); if (free) return;
     save(k => countToday({ ...k, coins: coinsOf(k) + REPLAY_COINS, reviews: (k.reviews ?? 0) + 1 }));
   };
   const next = () => { sfx('pop'); if (r?.retry.length) { say('Agora é com você!'); setStep('try'); } else finish(); };
@@ -75,7 +76,7 @@ export default function ReplayScreen({ v }: { v: Extract<KView, { k: 'replay' }>
     </Page>
   );
   if (step === 'end') return (
-    <EndPage coins={REPLAY_COINS} at={700} footer={<EndButtons main={[v.back.k === 'path' ? 'Voltar ao caminho' : 'Voltar para a Liga', () => go(v.back)]} others={[['Mapa', () => go({ k: 'map' })]]} />}>
+    <EndPage coins={free ? 0 : REPLAY_COINS} at={700} footer={<EndButtons main={[free ? 'Voltar' : v.back.k === 'path' ? 'Voltar ao caminho' : 'Voltar para a Liga', () => go(v.back)]} others={[['Mapa', () => go({ k: 'map' })]]} />}>
       {gain => (
         <View style={{ gap: 14, marginTop: 10 }}>
           <Pop><KCard style={{ alignItems: 'center', gap: 12, paddingVertical: 24 }}>

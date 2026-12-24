@@ -22,7 +22,7 @@ export default function PrivacyScreen({ onBack, backText }: { onBack: () => void
       <Section title="O que fica no aparelho">
         <Card style={{ gap: 12 }}>
           {item('Perfil', 'Primeiro nome ou apelido, personagem e faixa de idade que você escolheu.')}
-          {item('Progresso', 'Estrelas, partidas, prêmios, minutos de jogo e como foi cada fase, para você acompanhar na Área dos pais.')}
+          {item('Progresso', 'Estrelas, partidas (também a que ficou pela metade), prêmios, minutos de jogo e como foi cada fase, para você acompanhar na Área dos pais.')}
           {item('Voz', 'Se vocês gravarem falas no Estúdio de voz, as gravações ficam só aqui.')}
           <T>"Apagar perfil" leva o perfil para "Perfis apagados", na Área dos pais, por até {TRASH_DAYS} dias, para dar tempo de trazer de volta. Passado o prazo, ele sai de vez na próxima vez que o app abrir. Para apagar na hora, toque em "Apagar de vez".</T>
           <T muted>Isso não apaga as cópias que você guardou (link ou arquivo de backup) nem as gravações de voz, que não são de um perfil: apague cada uma no Estúdio de voz.</T>
