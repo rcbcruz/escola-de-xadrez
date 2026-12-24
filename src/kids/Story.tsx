@@ -6,14 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { Kind } from './engine';
 import { Faisca, Twinkle } from './Faisca';
+import { useCalm } from './motion';
 import { sfx } from './sfx';
+import { storyTale } from './tale';
 import { DialogBar, K, KF, KidPiece, speak } from './ui';
 
 const ND = Platform.OS !== 'web';
 const INK = '#26324d';
 const CAST: Kind[] = ['r', 'n', 'b', 'q', 'k', 'p'];
-
-type Step = { who: 'narrador' | 'pepe' | 'faisca'; text: string; cta: string };
 
 /** Caixa de madeira com faixas douradas; a tampa é desenhada à parte para abrir. */
 const BoxBody = ({ w }: { w: number }) => (
@@ -88,17 +88,11 @@ function Attic({ w, h, light }: { w: number; h: number; light: Animated.Value })
 export default function Story({ name, voice, onDone }: { name: string; voice: boolean; onDone: () => void }) {
   const { width, height } = useWindowDimensions();
   const ins = useSafeAreaInsets();
+  const calm = useCalm();
   const W = Math.min(width, 560);
   const H = Math.min(height * 0.6, 520);
   const [i, setI] = useState(0);
-  const steps: Step[] = [
-    { who: 'narrador', text: 'Era uma vez uma caixa esquecida no sótão. Dizem que ela guarda um reino mágico...', cta: 'Toque na caixa!' },
-    { who: 'narrador', text: 'Dentro dela morava um reino inteiro! Mas as peças estavam dormindo.', cta: 'Acordar as peças' },
-    { who: 'pepe', text: `Oi, ${name}! Eu sou o Pepe. Este tabuleiro é o nosso reino mágico!`, cta: 'Próximo' },
-    { who: 'narrador', text: 'De repente chegou o Vento Bagunça... Fuuuu! Ele embaralhou tudo, e ninguém lembra mais como andar!', cta: 'E agora?' },
-    { who: 'faisca', text: 'Calma! Eu sou a Faísca. Vou te dar dicas pelo caminho. É só me chamar!', cta: 'Próximo' },
-    { who: 'pepe', text: 'Você me ajuda a atravessar o reino até a Festa da Coroação? Lá eu viro rainha!', cta: 'Vamos!' },
-  ];
+  const steps = storyTale(name);
   const st = steps[i];
   const shake = useRef(new Animated.Value(0)).current;
   const lid = useRef(new Animated.Value(0)).current;
@@ -111,16 +105,24 @@ export default function Story({ name, voice, onDone }: { name: string; voice: bo
 
   // A caixa respira de leve antes de abrir.
   useEffect(() => {
+    if (calm) { light.setValue(i ? 1 : 0.4); return; }
     const a = Animated.loop(Animated.sequence([
       Animated.timing(light, { toValue: 0.5, duration: 1200, useNativeDriver: ND }),
       Animated.timing(light, { toValue: 0.2, duration: 1200, useNativeDriver: ND }),
     ]));
     if (i === 0) a.start();
     return () => a.stop();
-  }, [i]);
+  }, [i, calm]);
   useEffect(() => {
-    cap.setValue(0); Animated.timing(cap, { toValue: 1, duration: 380, easing: Easing.out(Easing.back(1.6)), useNativeDriver: ND }).start();
     if (voice) speak(st.text);
+    // Sem animações: cada cena já aparece pronta (o vento fica parado no céu).
+    if (calm) {
+      cap.setValue(1); if (i) { lid.setValue(1); pops.forEach(p => p.setValue(1)); faisca.setValue(1); }
+      if (i === 3) { sfx('whoosh'); wind.setValue(0.5); setSpun(true); }
+      if (i === 4) sfx('magic');
+      return;
+    }
+    cap.setValue(0); Animated.timing(cap, { toValue: 1, duration: 380, easing: Easing.out(Easing.back(1.6)), useNativeDriver: ND }).start();
     if (i === 1) {
       Animated.parallel([
         Animated.timing(lid, { toValue: 1, duration: 700, easing: Easing.out(Easing.back(1.8)), useNativeDriver: ND }),
@@ -143,6 +145,7 @@ export default function Story({ name, voice, onDone }: { name: string; voice: bo
   const next = () => {
     if (i === 0) {
       sfx('open');
+      if (calm) { setI(1); return; }
       Animated.sequence([0, 1, 2, 3].map(k => Animated.timing(shake, { toValue: k % 2 ? -1 : 1, duration: 70, useNativeDriver: ND })).concat([Animated.timing(shake, { toValue: 0, duration: 70, useNativeDriver: ND })])).start(() => setI(1));
       return;
     }

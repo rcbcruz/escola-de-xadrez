@@ -23,6 +23,7 @@ import { unlockAll } from '../src/kids/testKid';
 import { DROP_SLACK, nearSquare, TAP_SLACK } from '../src/components/snap';
 import { islandMark, newIsland, nextGoal } from '../src/kids/goal';
 import { script } from '../src/kids/roteiro';
+import { finaleTale, partyTale, storyTale } from '../src/kids/tale';
 import { countToday, dailyOf, firstGameDone, minutesLeft, MISSIONS, nextLevel, skipBasics, today } from '../src/kids/profiles';
 import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, Board, danger, heroMoves, riskyMove, VALUE, warnAfter } from '../src/kids/engine';
 let bad = 0; const fail = (m: string) => { console.log('ERRO', m); bad++; };
@@ -459,6 +460,10 @@ console.log('trilha:', TRAIL.map(w => `${w.id}(${w.levels.filter(l => !l.bonus).
 {
   const say = new Set(script().map(l => l.text));
   for (const w of TRAIL) { if (!w.outro) fail(w.id + ' sem a fala de mundo completo'); else { if (w.outro.length > 95) fail(w.id + ': fala de mundo completo comprida'); if (!say.has(w.outro)) fail(w.id + ': fala fora do roteiro'); } }
+  // Os filmes entram no roteiro, menos as falas com o nome da criança; a Festa só tem o desafio enquanto o Lorde não perdeu.
+  for (const l of [...storyTale('Ana'), ...partyTale('Ana', 'Vamos!'), ...finaleTale('Ana')]) if (say.has(l.text) === l.text.includes('Ana')) fail('roteiro errado: ' + l.text);
+  if (![...say].some(t => t.includes('Lorde Bagunça'))) fail('o desafio do Lorde não está no roteiro');
+  if (partyTale('Ana').some(l => l.who === 'lorde')) fail('a Festa tem o Lorde mesmo depois de vencido');
   console.log('ok história');
 }
 console.log(bad ? `${bad} problema(s)` : 'tudo certo'); process.exit(bad ? 1 : 0);

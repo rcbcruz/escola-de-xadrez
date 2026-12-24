@@ -1,5 +1,15 @@
-// Os textos dos filmes: a Festa da Coroação e o final. Ficam aqui, sem tela, para entrarem no roteiro de gravação e no `test:kids`.
+// Os textos dos filmes: a história, a Festa da Coroação e o final. Ficam aqui, sem tela, para entrarem no roteiro de gravação e no `test:kids`.
 export type TaleStep = { who: 'narrador' | 'pepe' | 'faisca' | 'vento' | 'lorde'; text: string; /** O que está escrito no botão. */ cta: string };
+
+/** A história de abertura. */
+export const storyTale = (name: string): TaleStep[] => [
+  { who: 'narrador', text: 'Era uma vez uma caixa esquecida no sótão. Dizem que ela guarda um reino mágico...', cta: 'Toque na caixa!' },
+  { who: 'narrador', text: 'Dentro dela morava um reino inteiro! Mas as peças estavam dormindo.', cta: 'Acordar as peças' },
+  { who: 'pepe', text: `Oi, ${name}! Eu sou o Pepe. Este tabuleiro é o nosso reino mágico!`, cta: 'Próximo' },
+  { who: 'narrador', text: 'De repente chegou o Vento Bagunça... Fuuuu! Ele embaralhou tudo, e ninguém lembra mais como andar!', cta: 'E agora?' },
+  { who: 'faisca', text: 'Calma! Eu sou a Faísca. Vou te dar dicas pelo caminho. É só me chamar!', cta: 'Próximo' },
+  { who: 'pepe', text: 'Você me ajuda a atravessar o reino até a Festa da Coroação? Lá eu viro rainha!', cta: 'Vamos!' },
+];
 
 /** `next` = o botão que leva adiante depois do desafio do Lorde Bagunça; sem ele (o Lorde já perdeu), a Festa acaba na festa. */
 export const partyTale = (name: string, next?: string): TaleStep[] => [
@@ -24,6 +34,6 @@ export const finaleTale = (name: string): TaleStep[] => [
 
 /** As falas dos filmes que dá para gravar: as que não mudam com o nome da criança. */
 export function taleLines(): { where: string; text: string }[] {
-  const films: [string, (name: string) => TaleStep[]][] = [['Festa da Coroação', n => partyTale(n, 'Vamos!')], ['Final da história', finaleTale]];
+  const films: [string, (name: string) => TaleStep[]][] = [['História', storyTale], ['Festa da Coroação', n => partyTale(n, 'Vamos!')], ['Final da história', finaleTale]];
   return films.flatMap(([film, of]) => { const other = of('B'); return of('A').map((s, i) => ({ where: `${film}: fala ${i + 1}`, text: s.text })).filter((l, i) => l.text === other[i].text); });
 }
