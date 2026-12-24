@@ -2,6 +2,7 @@ import { Chess } from 'chess.js';
 import { BAD, CLS_ORDER, Cls } from '../theme';
 import { MATE, VAL, bookInfo, ep, material, mateCp, phaseOf, pt, pvSan, uciOf, winPct } from './core';
 import { evaluate } from './engine';
+import { moveAccuracy } from './score';
 import { Parsed } from './game';
 
 /** Avaliação de uma posição, sempre do ponto de vista das brancas. */
@@ -96,7 +97,7 @@ export function buildReview(p: Parsed, an: Analysis): Review {
       if (prev && (prev.cls === 'mistake' || prev.cls === 'blunder' || prev.cls === 'miss') && cls !== 'inaccuracy' && eB >= 0.6) cls = 'miss';
     }
     const wl = Math.max(0, winPct(sign * before.cp) - winPct(sign * after.cp));
-    const acc = Math.min(100, Math.max(0, 103.1668 * Math.exp(-0.04354 * wl) - 3.1669));
+    const acc = moveAccuracy(wl);
     const phase = phaseOf(p.fens[i], i);
     moves.push({ ply: i, color: m.color, san: m.san, uci, cls, loss, epBefore: eB, epAfter: eA, acc, phase, sacrifice: sac });
     counts[m.color][cls]++;

@@ -42,10 +42,11 @@ export default function MapScreen() {
           {left !== null ? <TimeLeft min={left} /> : null}
           {/* O evento só aparece quando já dá para jogar: antes disso era um cartão trancado na frente da trilha. */}
           {played ? <SeasonCard kid={kid} onPlay={() => { if (season) go({ k: 'leagueGame', bot: season.id, run: Date.now() }); }} /> : null}
-          {/* Desafio do dia e jogar em casa lado a lado, para a trilha não descer muito. */}
+          {/* Desafio do dia, Modo livre e jogar em casa lado a lado, para a trilha não descer muito. */}
           {played || pawns ? (
             <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
               {played ? <MapTile label={doneToday(kid) ? 'Desafio: feito!' : 'Desafio do dia'} bg={doneToday(kid) ? '#e9f9ee' : '#fff1f1'} art={<CalendarIcon size={40} done={doneToday(kid)} />} onPress={() => go({ k: 'daily', run: Date.now() })} /> : null}
+              {played ? <MapTile label="Modo livre" bg="#fff6d8" art={<RobotArt color={BOTS[1].color} size={40} mood="amigo" />} onPress={() => go({ k: 'free' })} /> : null}
               {pawns ? <MapTile label="Jogar em casa" bg="#eef0ff" art={<View style={{ flexDirection: 'row' }}><KidPiece kind="k" color="w" size={36} still /><View style={{ marginLeft: -10 }}><KidPiece kind="q" color="b" size={36} still /></View></View>} onPress={() => go({ k: 'homeSetup' })} /> : null}
             </View>
           ) : null}

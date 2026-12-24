@@ -142,6 +142,26 @@ await part('rever a partida: jogar até o fim, rever e tentar de novo', { data: 
   console.log(`   (${moves} jogadas, ${asked} tentativas na revisão)`); await a.tap('Voltar para a Liga', 900); await a.sees('Bip');
 });
 
+await part('modo livre: escolher tudo, perder do rating 2000 e ver a análise', { data: kids({ ...FULL, calm: true }) }, async a => {
+  await a.tap('Ana', 1000); await a.tap(a.label('Modo livre'), 900); await a.shot('28-livre');
+  await a.tap(a.label('Jogar contra Fischer'), 200); await a.tap(a.label('Rating 2000'), 200); await a.tap(a.label('Peças Turma do Xequinho'), 200); await a.tap(a.label('Ajuda da Faísca'), 300);
+  await a.tap('Jogar contra Fischer!', 1200); await a.sees('Robô Fischer · 2000'); if (await a.page.getByText('Dica', { exact: true }).count()) throw new Error('dica com a ajuda desligada');
+  const fen = () => a.page.evaluate(() => document.querySelector('[data-fen]')?.getAttribute('data-fen') ?? null);
+  const click = async sq => { const b = await a.board(); const q = b.width / 8; await a.page.mouse.click(b.x + ('abcdefgh'.indexOf(sq[0]) + 0.5) * q, b.y + (8.5 - +sq[1]) * q); };
+  // Joga mal de propósito: abre o caminho até o rei e passeia com ele.
+  const worst = f => { const c = new Chess(f); let best = null, top = -1e9; for (const m of c.moves({ verbose: true })) { c.move(m); const s = c.isCheckmate() ? -99 : (c.moves().some(x => x.endsWith('#')) ? 50 : 0) + (m.piece === 'k' ? 2 : 0) + (['f3', 'g4'].includes(m.san) ? 6 : 0) + m.to.charCodeAt(0) * 0.001; c.undo(); if (s > top) { top = s; best = m; } } return best; };
+  let t0 = Date.now(), n = 0;
+  while (!(await a.page.getByText('Revanche', { exact: true }).count())) {
+    if (Date.now() - t0 > 30000) throw new Error(`o Modo livre travou na jogada ${n}: ${await fen()}`);
+    const f = await fen(); if (!f || f.split(' ')[1] !== 'w' || new Chess(f).isGameOver()) { await a.page.waitForTimeout(150); continue; }
+    const m = worst(f); await click(m.from); await a.page.waitForTimeout(80); await click(m.to); await a.page.waitForTimeout(200); if ((await fen()) !== f) { n++; t0 = Date.now(); }
+  }
+  await a.page.waitForTimeout(600); await a.shot('29-livre-fim'); await a.tap('Ver a análise', 300); await a.sees(/^Acerto: \d+%/, 40000); await a.page.waitForTimeout(400); await a.shot('29b-analise');
+  await a.tap('Anterior', 300); await a.tap('Próxima', 300); await a.tap(a.label('Voltar'), 700); await a.tap('Mudar a partida', 700); await a.sees('Rating');
+  const k = await a.page.evaluate(() => JSON.parse(localStorage.getItem('kids'))[0]); if (k.free?.foe !== 'fischer' || k.free?.rating !== 2000 || k.free?.help !== false || k.free?.games !== 1 || k.coins !== FULL.coins) throw new Error('Modo livre não guardou a escolha: ' + JSON.stringify([k.free, k.coins]));
+  console.log(`   (${n} jogadas)`);
+});
+
 await part('celular pequeno e tablet', { data: kids(FULL), size: { width: 360, height: 600 } }, async a => {
   await a.tap('Ana', 1000); await a.sees('Ana'); await a.shot('30-pequeno-mapa'); await a.tap('Desafio do dia', 1200); await a.shot('31-pequeno-desafio');
   await a.page.setViewportSize({ width: 820, height: 1100 }); await a.page.waitForTimeout(600); await a.board();

@@ -15,7 +15,7 @@ const stars = (x: unknown) => pick(x, (v): v is number => isNum(v) && v >= 0 && 
 const OPTIONAL: Record<string, (v: unknown) => boolean> = {
   sound: v => typeof v === 'boolean', calm: v => typeof v === 'boolean', colorblind: v => typeof v === 'boolean', classic: v => typeof v === 'boolean', switched: v => typeof v === 'boolean',
   skin: v => typeof v === 'string', mentor: v => typeof v === 'string', pieces: v => v === 'claras' || v === 'personagens' || v === 'classicas', start: v => v === 'zero' || v === 'pecas' || v === 'joga',
-  coins: isNum, limit: isNum, reviews: isNum, extra: isObj, daily: isObj, train: isObj, home: isObj, stats: isObj, arena: isObj,
+  coins: isNum, limit: isNum, reviews: isNum, extra: isObj, free: isObj, daily: isObj, train: isObj, home: isObj, stats: isObj, arena: isObj,
 };
 
 /** Perfil com tudo o que o jogo espera, ou `null` quando não dá para aproveitar. Um perfil em ordem volta igual (mesmo objeto). */
@@ -34,6 +34,7 @@ export function fixKid(x: unknown): Kid | null {
   for (const f in OPTIONAL) if (x[f] !== undefined && !OPTIONAL[f](x[f])) delete k[f];
   if (isObj(k.arena)) k.arena = Object.fromEntries(Object.entries(k.arena).filter(([, r]) => isObj(r) && isNum(r.wins) && isNum(r.games) && isNum(r.stars)));
   if (isObj(k.stats)) k.stats = Object.fromEntries(Object.entries(k.stats).filter(([, r]) => isObj(r) && isNum(r.plays) && isNum(r.wins) && isNum(r.quits) && isNum(r.ms)));
+  if (isObj(k.free) && k.free.beat !== undefined) k.free = { ...k.free, beat: pick(k.free.beat, isNum) };
   if (isObj(k.train) && !(isNum(k.train.level) && isNum(k.train.games) && isNum(k.train.wins) && isNum(k.train.best))) delete k.train;
   return JSON.stringify(k) === JSON.stringify(x) ? (x as unknown as Kid) : (k as unknown as Kid);
 }
@@ -58,7 +59,8 @@ export function mergeKid(here: Kid, copy: Kid): Kid {
   };
   const out = join(here, copy) as Kid;
   // Tempo-limite e missões do dia são deste aparelho; a data de criação é a mais antiga.
-  return { ...out, daily: here.daily ?? copy.daily, limit: here.limit, extra: here.extra, created: Math.min(here.created || copy.created, copy.created || here.created) };
+  const free = out.free && { ...out.free, ...(here.free ? { foe: here.free.foe, rating: here.free.rating, skin: here.free.skin, help: here.free.help } : {}) };
+  return { ...out, ...(free ? { free } : {}), daily: here.daily ?? copy.daily, limit: here.limit, extra: here.extra, created: Math.min(here.created || copy.created, copy.created || here.created) };
 }
 
 const PREFIX = 'XQ1.';
