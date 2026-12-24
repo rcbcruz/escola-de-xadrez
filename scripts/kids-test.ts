@@ -6,6 +6,7 @@ import { activeSeason, easter, SEASONS } from '../src/kids/season';
 import { SKINS } from '../src/kids/skins';
 import { BODIES } from '../src/kids/bodies';
 import { BOARD_SHAPES, boardPaint, lum } from '../src/kids/boardPieces';
+import { addCopy, fixKid, fixKids, mergeKid, packKid, unpackKid } from '../src/kids/safe';
 import { stageOf } from '../src/kids/stage';
 import { botById } from '../src/kids/arena';
 import { BADGES, badgesOf } from '../src/kids/badges';
@@ -99,6 +100,26 @@ console.log('ok escola de táticas');
   if (e(2025) !== '2025-04-20' || e(2026) !== '2026-04-05' || e(2027) !== '2027-03-28') fail('data da Páscoa');
   for (const s of SEASONS) { if (!SKINS.some(k => k.from === s.id && k.season === s.id)) fail(`evento ${s.id} sem peças`); if (botById(s.id).name !== s.boss) fail(`evento ${s.id} sem chefão`); }
   console.log('ok eventos da época');
+}
+// Progresso protegido: a cópia volta igual, perfil estragado não derruba o app e juntar duas cópias nunca tira nada.
+{
+  const base: any = { id: 'k1', name: 'Ana', avatar: 'n', age: 'medio', voice: true, stars: { p1: 3 }, seen: ['historia'], minutes: {}, belts: [], created: 5 };
+  const full: any = unlockAll(base); const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const back = unpackKid(`Olha o perfil:\n${packKid(full).replace(/(.{70})/g, '$1\n ')}`);
+  if (!back || !same({ ...full, daily: undefined }, back)) fail('cópia do perfil não volta igual');
+  if (packKid(full).length > 1800) fail(`link da cópia comprido demais: ${packKid(full).length}`);
+  for (const t of ['', 'oi', 'XQ1.', 'XQ1.abc', packKid(full).slice(0, 80)]) if (unpackKid(t)) fail(`aceitou um código errado: ${t.slice(0, 20)}`);
+  if (fixKid(full) !== full) fail('perfil em ordem foi mexido');
+  for (const x of [null, 3, 'x', [], {}, { id: 3 }]) if (fixKid(x)) fail('aceitou um perfil sem pé nem cabeça');
+  const odd: any = fixKid({ id: 'k2', stars: { p1: 'a', p2: 9, p3: 2 }, belts: [null, { name: 'x' }], train: 4, arena: { bip: 1, bop: { wins: 1, games: 2, stars: 3 } }, coins: 'muitas' });
+  if (!odd || !same(odd.stars, { p3: 2 }) || odd.belts.length !== 1 || odd.train || odd.coins !== undefined || !same(Object.keys(odd.arena), ['bop']) || !odd.name) fail('perfil estragado mal corrigido');
+  if (!firstGameDone(full) || nextLevel(odd) === null) fail('perfil corrigido não abre o mapa');
+  if (fixKids([base, base, 7]).length !== 1 || fixKids('x').length) fail('lista de perfis mal conferida');
+  const a: any = { ...base, stars: { p1: 1, p2: 3 }, coins: 5, name: 'Aninha', owned: ['gelo'], limit: 20, arena: { bip: { wins: 2, games: 3, stars: 1 } } }, b: any = { ...base, stars: { p1: 3, r1: 2 }, coins: 40, owned: ['gelo', 'espaco'], arena: { bip: { wins: 1, games: 9, stars: 3 } } };
+  const m: any = mergeKid(a, b);
+  if (!same(m.stars, { p1: 3, p2: 3, r1: 2 }) || m.coins !== 40 || m.name !== 'Aninha' || m.owned.length !== 2 || m.limit !== 20 || !same(m.arena.bip, { wins: 2, games: 9, stars: 3 })) fail('juntar cópias perdeu alguma coisa');
+  if (addCopy([a], b).length !== 1 || addCopy([a], { ...b, id: 'k9' }).length !== 2) fail('cópia entrou errado na lista');
+  console.log('ok progresso protegido');
 }
 // Peças do tabuleiro ("Fáceis de ver"): a parte de cima (que diz qual é a peça) não pode se parecer com a de outra, as alturas
 // seguem a ordem do xadrez e, em todo conjunto, as claras são bem claras e as escuras bem escuras.

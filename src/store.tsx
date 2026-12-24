@@ -1,8 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { GameRec, recFromPgn } from './chess/game';
+import type { GameRec } from './chess/game';
 import { Analysis } from './chess/review';
-import { SAMPLE } from './data/lessons';
 
 export type Settings = { user: string; depth: number; theme: 'system' | 'dark' | 'light'; premove: boolean; challenge: boolean; auto: boolean };
 type Store = {
@@ -13,10 +12,12 @@ type Store = {
   getJSON: <T>(k: string, d: T) => T; setJSON: (k: string, v: unknown) => void;
 };
 
-const Ctx = createContext<Store>(null as any);
-export const useStore = () => useContext(Ctx);
+/** O app adulto põe a partida de exemplo por cima deste contexto (`AdultApp`), para o Xequinho não carregar as lições. */
+export const StoreCtx = createContext<Store>(null as any);
+export const useStore = () => useContext(StoreCtx);
 
-const SAMPLE_REC = recFromPgn(SAMPLE, 'sample', { id: 'exemplo-opera' })!;
+/** Chaves com cópia de reserva no aparelho: se vierem estragadas ao abrir, vale a reserva da última vez que abriu bem. */
+const GUARD = ['kids'];
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -32,9 +33,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const keys = await AsyncStorage.getAllKeys();
         const pairs = await AsyncStorage.multiGet(keys);
         for (const [k, v] of pairs) {
-          if (!v) continue;
+          if (!v || k.endsWith('.bak') || k.startsWith('estragado:')) continue;
           try {
-            const j = JSON.parse(v);
+            let j: any;
+            try { j = JSON.parse(v); if (GUARD.includes(k) && !Array.isArray(j)) throw new Error('formato'); } catch (e) {
+              if (!GUARD.includes(k)) throw e;
+              const bak = pairs.find(q => q[0] === k + '.bak')?.[1];
+              j = bak ? JSON.parse(bak) : [];
+              AsyncStorage.setItem('estragado:' + k, v).catch(() => {});
+            }
+            if (GUARD.includes(k) && Array.isArray(j) && j.length) AsyncStorage.setItem(k + '.bak', JSON.stringify(j)).catch(() => {});
             if (k === 'settings') setS(s => ({ ...s, ...j }));
             else if (k === 'games') setGames(j);
             else if (k.startsWith('an:')) analyses.current.set(k.slice(3), j);
@@ -46,7 +54,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
-  const persist = (k: string, v: unknown) => { AsyncStorage.setItem(k, JSON.stringify(v)).catch(() => {}); };
+  // Aparelho cheio (o navegador guarda poucos MB): as análises de partidas mais antigas, que o app refaz sozinho,
+  // dão lugar ao que não pode se perder (progresso da criança, ajustes, partidas).
+  const persist = (k: string, v: unknown) => {
+    const text = JSON.stringify(v);
+    const save = (tries: number): Promise<void> => AsyncStorage.setItem(k, text).catch(async () => {
+      const old = k.startsWith('an:') ? [] : [...analyses.current.keys()].slice(0, 25);
+      if (!old.length || !tries) return;
+      old.forEach(id => analyses.current.delete(id));
+      await AsyncStorage.multiRemove(old.map(id => 'an:' + id)).catch(() => {});
+      return save(tries - 1);
+    });
+    save(8);
+  };
 
   const setSettings = useCallback((p: Partial<Settings>) => setS(s => { const n = { ...s, ...p }; persist('settings', n); return n; }), []);
   const addGames = useCallback((gs: GameRec[]) => {
@@ -69,8 +89,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const getJSON = useCallback(<T,>(k: string, d: T) => (misc.current.has(k) ? (misc.current.get(k) as T) : d), []);
   const setJSON = useCallback((k: string, v: unknown) => { misc.current.set(k, v); persist(k, v); setAV(x => x + 1); }, []);
 
-  const all = useMemo(() => (games.length ? games : [SAMPLE_REC]), [games]);
-  const value = useMemo(() => ({ ready, settings, setSettings, games: all, addGames, removeAll, getAnalysis, saveAnalysis, analysisVersion, getJSON, setJSON }),
-    [ready, settings, all, analysisVersion]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const value = useMemo(() => ({ ready, settings, setSettings, games, addGames, removeAll, getAnalysis, saveAnalysis, analysisVersion, getJSON, setJSON }),
+    [ready, settings, games, analysisVersion]);
+  return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

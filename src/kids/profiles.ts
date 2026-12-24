@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { ALL_LEVELS, BELTS, WORLDS, TRAIL, LEAGUE_AFTER, LEGACY_CORE } from './data';
 import { Kind } from './engine';
 import { countEvent } from '../analytics';
+import { addCopy, fixKids } from './safe';
 
 export type Kid = {
   id: string; name: string; avatar: Kind; age: 'pequeno' | 'medio' | 'grande'; voice: boolean; sound?: boolean; calm?: boolean;
@@ -20,6 +21,7 @@ export type Kid = {
   /** Partidas jogadas com alguém de casa (no mesmo aparelho). */ home?: { games: number };
   /** Desafio do dia: estrelas de cada dia feito (data → estrelas). Faltar um dia não tira nada. */ challenge?: Record<string, number>;
   /** O que já sabia ao criar o perfil (ver `skipBasics`). */ start?: Start;
+  /** Minutos por dia combinados com os pais (sem valor = sem limite) e minutos a mais liberados em cada dia. */ limit?: number; extra?: Record<string, number>;
   stars: Record<string, number>; seen: string[]; minutes: Record<string, number>; belts: { name: string; at: number }[]; created: number;
 };
 export type LevelStat = { plays: number; wins: number; quits: number; ms: number };
@@ -35,9 +37,14 @@ export const MISSIONS = (d: Daily) => [
 /** Faixas pelos mundos terminados (as fases bônus não contam). Mantém a data de quando ganhou. */
 export const syncBelts = (k: Kid): Kid['belts'] => WORLDS.filter(w => w.belt && worldDone(k, w.id)).map(w => ({ name: w.belt!.name, at: k.belts.find(b => b.name === w.belt!.name)?.at ?? Date.now() }));
 
+const NONE: Kid[] = [];
+/** Perfis conferidos (`fixKids`), uma vez por gravação. */
+let raw: unknown = NONE, good: Kid[] = NONE;
+const checked = (x: unknown) => { if (x !== raw) { raw = x; good = fixKids(x); } return good; };
+
 export function useKids() {
   const { getJSON, setJSON } = useStore();
-  const kids = getJSON<Kid[]>('kids', []);
+  const kids = checked(getJSON<unknown>('kids', NONE));
   const save = (list: Kid[]) => setJSON('kids', list);
   return {
     kids,
@@ -46,7 +53,9 @@ export function useKids() {
       const kid: Kid = skipBasics({ ...k, id: 'k' + Date.now().toString(36), stars: {}, seen: [], minutes: {}, belts: [], created: Date.now() }, start);
       save([...kids, kid]); countEvent('xequinho/perfil-novo'); return kid;
     },
-    update: (id: string, fn: (k: Kid) => Kid) => save(getJSON<Kid[]>('kids', []).map(k => (k.id === id ? fn(k) : k))),
+    update: (id: string, fn: (k: Kid) => Kid) => save(checked(getJSON<unknown>('kids', NONE)).map(k => (k.id === id ? fn(k) : k))),
+    /** Perfil que veio de uma cópia: entra na lista ou junta com o que já está aqui. */
+    restore: (copy: Kid) => save(addCopy(checked(getJSON<unknown>('kids', NONE)), copy)),
     remove: (id: string) => save(kids.filter(k => k.id !== id)),
   };
 }
