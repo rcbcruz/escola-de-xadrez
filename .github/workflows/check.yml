@@ -19,3 +19,13 @@ jobs:
       - run: npm run test:kids
       - run: N=0 npx tsx scripts/arena-test.ts
       - run: npm run build:web
+      # Abre o site pronto no Chrome e usa como uma criança (scripts/smoke.mjs).
+      - run: npm run test:app
+        env:
+          SHOTS: telas
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telas
+          path: telas
+          retention-days: 14

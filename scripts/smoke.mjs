@@ -1,0 +1,119 @@
+// Teste de ponta a ponta: abre o site pronto (`dist/`) no Chrome, no tamanho de um celular, e usa o Xequinho como uma criança.
+// Qualquer erro no console, tela em branco ou conteúdo mais largo que a tela reprova. Rode depois de `npm run build:web`:
+//   npm run test:app            (todas as partes)
+//   npm run test:app -- telas   (só as partes com esse nome) · SHOTS=pasta guarda uma foto de cada tela
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { chromium } from 'playwright-core';
+
+const BASE = '/escola-de-xadrez/';
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
+const server = createServer((req, res) => {
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  let f = path.startsWith(BASE) ? join('dist', path.slice(BASE.length)) : '';
+  if (f && existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
+  if (!f || !existsSync(f)) { res.writeHead(404).end(); return; }
+  res.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream' }).end(readFileSync(f));
+});
+await new Promise(ok => server.listen(0, ok));
+const URL_KIDS = `http://localhost:${server.address().port}${BASE}xequinho/`; const URL_ADULT = `http://localhost:${server.address().port}${BASE}`;
+const PHONE = { width: 402, height: 714 };
+const SHOTS = process.env.SHOTS; if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+const only = process.argv.slice(2);
+
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : { channel: 'chrome', args: ['--no-sandbox'] });
+let bad = 0, n = 0;
+async function part(name, { url = URL_KIDS, data = {}, size = PHONE, sw = 'block' } = {}, run) {
+  if (only.length && !only.some(o => name.includes(o))) return;
+  const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 2, hasTouch: true, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', serviceWorkers: sw });
+  const page = await ctx.newPage(); const errors = [];
+  page.on('pageerror', e => errors.push(String(e).slice(0, 200)));
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_INTERNET/.test(m.text())) errors.push(m.text().slice(0, 200)); });
+  // Nada sai para a internet no teste (contador, Lichess, chess.com).
+  if (sw === 'block') await page.route(u => !u.href.startsWith('http://localhost') && u.protocol.startsWith('http'), r => r.abort());
+  await page.addInitScript(d => { if (!location.protocol.startsWith('http')) return; for (const k in d) if (localStorage.getItem(k) === null) localStorage.setItem(k, d[k]); }, data);
+  const t0 = Date.now();
+  const api = {
+    page, ctx,
+    tap: async (what, wait = 500) => { const el = typeof what === 'string' ? page.getByText(what, { exact: true }).last() : what; await el.click({ timeout: 8000 }); await page.waitForTimeout(wait); },
+    label: (l, exact = true) => page.getByLabel(l, { exact }).first(),
+    sees: async (t, ms = 8000) => { await page.getByText(t).first().waitFor({ state: 'visible', timeout: ms }).catch(() => { throw new Error(`não apareceu: ${t}`); }); },
+    board: async () => { const b = await page.getByLabel('Tabuleiro', { exact: true }).first().boundingBox(); if (!b) throw new Error('sem tabuleiro'); return b; },
+    shot: async id => { n++; if (SHOTS) await page.screenshot({ path: join(SHOTS, `${id}.png`) }); const w = await page.evaluate(() => document.documentElement.scrollWidth); if (w > size.width + 1) throw new Error(`${id}: conteúdo com ${w} de largura, tela com ${size.width}`); },
+  };
+  try {
+    await page.goto(url); await page.locator('#splash').waitFor({ state: 'detached', timeout: 15000 });
+    await run(api);
+    if (errors.length) throw new Error('erros no console: ' + errors.join(' | '));
+    console.log(`ok ${name} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  } catch (e) { bad++; console.error(`FALHOU ${name}: ${String(e.message ?? e).split('\n')[0]}${errors.length ? ' · ' + errors[0] : ''}`); if (SHOTS) await page.screenshot({ path: join(SHOTS, `erro-${name.replace(/\W+/g, '-')}.png`) }).catch(() => {}); }
+  await ctx.close();
+}
+const kid = (extra = {}) => ({ id: 'k1', name: 'Ana', avatar: 'n', age: 'medio', voice: false, sound: false, stars: {}, seen: ['historia'], minutes: {}, belts: [], created: 1, ...extra });
+const kids = (...list) => ({ kids: JSON.stringify(list) });
+/** Criança que já terminou tudo (o mesmo do modo teste). */
+const FULL = JSON.parse(readFileSync('scripts/smoke-kid.json', 'utf8'));
+
+await part('primeira vez: criar perfil, história e primeira jogada', {}, async a => {
+  await a.shot('01-inicio'); await a.tap('Começar a aventura'); await a.shot('02-novo-jogador');
+  await a.label('Nome da criança').fill('Ana'); await a.tap('Criar e começar', 1500);
+  await a.shot('03-historia'); await a.tap('Pular', 1500); await a.sees('Ana'); await a.shot('04-mapa');
+  await a.tap(a.page.getByLabel(/^Jogar: /).first(), 1200); await a.tap('Pular', 1000); await a.shot('05-mundo');
+  if (await a.page.getByText('Passo a passo', { exact: true }).count()) await a.tap('Passo a passo', 1500);
+  const b = await a.board(); if (b.width < PHONE.width * 0.9) throw new Error(`tabuleiro pequeno: ${b.width}`);
+  await a.shot('06-fase');
+  const saved = await a.page.evaluate(() => JSON.parse(localStorage.getItem('kids') ?? '[]')); if (saved[0]?.name !== 'Ana') throw new Error('perfil não foi salvo');
+});
+
+await part('telas: todas abrem', { data: kids(FULL) }, async a => {
+  await a.tap('Ana', 1200); await a.shot('10-mapa');
+  const back = async () => { await a.tap(a.label('Voltar'), 700); };
+  for (const [name, id] of [['Liga', '11-liga'], ['Peças', '12-colecao'], ['Loja', '13-loja'], ['Álbum', '14-album'], ['Estilo', '15-estilo']]) { await a.tap(name, 1000); await a.shot(id); await back(); await a.sees('Ana'); }
+  await a.tap('Estilo', 700); await a.tap(a.page.getByText('Caminho do Mestre').last(), 900); await a.shot('16-caminho'); await back(); await back();
+  await a.tap('Desafio do dia', 1200); await a.board(); await a.shot('17-desafio'); await back();
+  await a.tap('Jogar em casa', 900); await a.shot('18-casa'); await back();
+  await a.tap(a.label('Ajustes'), 700); await a.shot('19-ajustes');
+});
+
+await part('partida: jogar contra o Bip', { data: kids(FULL) }, async a => {
+  await a.tap('Ana', 1000); await a.tap('Liga', 900); await a.tap(a.page.getByText('Bip', { exact: true }).first(), 1200);
+  const b = await a.board(); const q = b.width / 8; const at = s => [b.x + ('abcdefgh'.indexOf(s[0]) + 0.5) * q, b.y + (8.5 - +s[1]) * q];
+  const ink = () => a.page.evaluate(() => document.querySelectorAll('[aria-label="Tabuleiro"]').length);
+  await a.page.mouse.click(...at('e2')); await a.sees('Peão'); await a.shot('20-escolhida');
+  await a.page.mouse.click(...at('e4')); await a.page.waitForTimeout(3500); await a.shot('21-partida'); if (!(await ink())) throw new Error('o robô não devolveu a vez');
+  // Arrastar também vale.
+  const [x, y] = at('d2'), [X, Y] = at('d4'); await a.page.mouse.move(x, y); await a.page.mouse.down(); await a.page.mouse.move((x + X) / 2, (y + Y) / 2, { steps: 4 }); await a.page.mouse.move(X, Y, { steps: 4 }); await a.page.mouse.up(); await a.page.waitForTimeout(3000); await a.shot('22-arrastou');
+});
+
+await part('celular pequeno e tablet', { data: kids(FULL), size: { width: 360, height: 600 } }, async a => {
+  await a.tap('Ana', 1000); await a.shot('30-pequeno-mapa'); await a.tap('Desafio do dia', 1200); await a.shot('31-pequeno-desafio');
+  await a.page.setViewportSize({ width: 820, height: 1100 }); await a.page.waitForTimeout(600); await a.board();
+});
+
+await part('dados estragados: abre com a reserva', { data: { kids: '[{"id":"k1","name":', 'kids.bak': JSON.stringify([kid({ name: 'Beto' })]) } }, async a => { await a.sees('Beto'); });
+await part('perfil com campos quebrados: não derruba o app', { data: kids({ id: 'k9', name: 'Lia', stars: { p1: 'x', p2: 3 }, train: 7, arena: { bip: null }, seen: null, belts: 'nada' }) }, async a => { await a.tap('Lia', 1500); await a.shot('40-perfil-quebrado'); if (await a.page.getByText('Ops! As peças tropeçaram.').count()) throw new Error('caiu na tela de erro'); });
+
+await part('cópia: levar o perfil para outro aparelho', { data: kids(kid({ name: 'Caio', stars: { p1: 3, p2: 2 } })) }, async a => {
+  await a.ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await a.page.evaluate(() => { delete Navigator.prototype.share; });
+  await a.tap('Área dos pais', 900); await a.tap('Guardar cópia de Caio', 600); await a.shot('50-area-dos-pais');
+  const link = await a.page.evaluate(() => navigator.clipboard.readText()); if (!/xequinho\/#XQ1\./.test(link)) throw new Error('link sem o perfil: ' + link.slice(0, 80));
+  await a.page.evaluate(() => localStorage.setItem('kids', '[]')); await a.page.goto('about:blank'); await a.page.goto(link); await a.sees('Chegou o perfil de Caio!'); await a.shot('51-chegou');
+  await a.tap('Guardar neste aparelho', 600); const k = await a.page.evaluate(() => [JSON.parse(localStorage.getItem('kids'))[0]?.stars, location.hash]); if (k[0]?.p1 !== 3 || k[1]) throw new Error('perfil não chegou inteiro: ' + JSON.stringify(k));
+});
+
+await part('sem internet: abre do aparelho', { data: kids(FULL), sw: 'allow' }, async a => {
+  await a.page.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 30000 });
+  await a.ctx.setOffline(true); await a.page.reload(); await a.page.locator('#splash').waitFor({ state: 'detached', timeout: 15000 });
+  await a.tap('Ana', 1200); await a.sees('Liga'); await a.ctx.setOffline(false);
+});
+
+await part('app adulto: abre separado', { url: URL_ADULT, data: { profile: JSON.stringify({ name: 'Rodrigo' }) } }, async a => {
+  await a.tap('Rodrigo', 1500); await a.sees('Aberturas'); await a.shot('60-adulto');
+  for (const t of ['Treinar', 'Jogar', 'Revisar', 'Aberturas', 'Plano']) { await a.tap(a.page.getByRole('tab', { name: t }), 900); }
+});
+
+await browser.close(); server.close();
+console.log(bad ? `${bad} ${bad === 1 ? 'parte falhou' : 'partes falharam'}` : `tudo certo (${n} telas)`);
+process.exit(bad ? 1 : 0);

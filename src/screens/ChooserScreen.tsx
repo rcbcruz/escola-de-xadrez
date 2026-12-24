@@ -9,13 +9,16 @@ import { KIDS_ONLY } from '../kidsOnly';
 import { Scene } from '../kids/Scene';
 import { Start, totalStars, useKids } from '../kids/profiles';
 import { K, KBtn, KCard, KF, KidPiece } from '../kids/ui';
+import { clearLink, kidFromLink } from '../kids/SaveProgress';
 import { useStore } from '../store';
 import { F, useTheme } from '../theme';
 
 export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { onAdult: () => void; onKid: (id: string) => void; onParents: () => void; onWhy?: () => void }) {
   const t = useTheme(); const ins = useSafeAreaInsets();
   const { getJSON } = useStore();
-  const { kids, add, update, remove } = useKids();
+  const { kids, add, update, remove, restore } = useKids();
+  // Perfil que chegou pelo link de uma cópia: pergunta antes de guardar.
+  const [arrived, setArrived] = useState(kidFromLink);
   const [edit, setEdit] = useState(false);
   const [del, setDel] = useState<string | null>(null);
   const adult = getJSON<{ name: string } | null>('profile', null);
@@ -119,6 +122,19 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { on
         </Pressable>
         <View style={{ marginTop: 14, marginBottom: 2 }}><XLogo height={38} /></View>
         </>}
+        {arrived ? (
+          <KCard style={{ gap: 12, backgroundColor: '#fff7d6' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <KidPiece kind={arrived.avatar} size={60} mood="animado" />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>Chegou o perfil de {arrived.name}!</Text>
+                <Text style={{ fontFamily: KF.med, fontSize: 15, lineHeight: 20, color: K.ink }}>{totalStars(arrived)} estrelas. {kids.some(k => k.id === arrived.id) ? 'Junta com o que já está aqui, sem perder nada.' : 'Guardar neste aparelho?'}</Text>
+              </View>
+            </View>
+            <KBtn small title="Guardar neste aparelho" onPress={() => { restore(arrived); clearLink(); setArrived(null); }} />
+            <KBtn small kind="white" title="Agora não" onPress={() => { clearLink(); setArrived(null); }} />
+          </KCard>
+        ) : null}
         {kids.map(k => {
           const a = AVATARS.find(x => x.kind === k.avatar)!;
           if (edit) return (
@@ -160,6 +176,11 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy }: { on
             <Text style={{ fontFamily: F.semi, fontSize: 15, color: KIDS_ONLY ? K.ink : t.mute }}>Área dos pais</Text>
           </Pressable>
         </View>
+        {KIDS_ONLY && !kids.length && !arrived ? (
+          <Pressable onPress={onParents} style={[pill, { alignSelf: 'center' }]} accessibilityRole="button">
+            <Text style={{ fontFamily: F.semi, fontSize: 15, color: K.ink }}>Já joguei em outro aparelho</Text>
+          </Pressable>
+        ) : null}
         {KIDS_ONLY && onWhy ? (
           <Pressable onPress={onWhy} style={[pill, { alignSelf: 'center' }]} accessibilityRole="button">
             <Text style={{ fontFamily: F.semi, fontSize: 15, color: K.ink }}>Por que xadrez? (para os pais)</Text>

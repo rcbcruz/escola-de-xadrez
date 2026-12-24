@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "playwright-core": "^1.66.1",
     "stockfish": "^10.0.2",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3"
@@ -36,6 +37,7 @@
     "typecheck": "tsc --noEmit",
     "test:review": "tsx scripts/review-test.ts",
     "test:kids": "tsx scripts/kids-test.ts",
+    "test:app": "node scripts/smoke.mjs",
     "test:arena": "N=6 tsx scripts/arena-test.ts"
   },
   "private": true

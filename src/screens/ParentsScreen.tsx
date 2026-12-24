@@ -11,6 +11,7 @@ import WhyChessScreen from './WhyChessScreen';
 import VoiceStudio from './VoiceStudio';
 import { testLink, unlockAll } from '../kids/testKid';
 import { KidPiece } from '../kids/ui';
+import SaveProgress from '../kids/SaveProgress';
 import { PieceStyle, pieceStyle } from '../kids/prefs';
 import { useNav } from '../nav';
 import { F, useTheme } from '../theme';
@@ -152,6 +153,7 @@ export default function ParentsScreen() {
           </Section>
         );
       })}
+      <SaveProgress />
       <Section title={KIDS_ONLY ? 'Como o Xequinho ensina' : 'Como o rcpolgar Kids ensina'}>
         <Card style={{ gap: 8 }}>
           <T>Uma peça de cada vez, em minijogos curtos e em tabuleiros pequenos. A criança só vê a partida completa depois de conhecer todas as peças.</T>

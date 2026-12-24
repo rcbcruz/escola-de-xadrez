@@ -6,6 +6,8 @@ import { join, relative } from 'node:path';
 
 const BASE = '/escola-de-xadrez/';
 const DIST = 'dist';
+const SITE = 'https://rcbcruz.github.io';
+const KIDS_ABOUT = 'Um jogo que ensina xadrez brincando, uma peça de cada vez. De 4 a 12 anos, sem anúncios e sem compras.';
 const file = join(DIST, 'index.html');
 let html = readFileSync(file, 'utf8');
 
@@ -108,6 +110,19 @@ let kids = html
   .replace(/<title>[^<]*<\/title>/, '<title>Xequinho</title>')
   .replace('content="rcpolgar"', 'content="Xequinho"')
   .replace('<meta name="theme-color" content="#0e1f18" />', '<meta name="theme-color" content="#7cc8ff" />')
+  // Cartão que aparece ao mandar o link no WhatsApp e nas redes.
+  .replace('</head>', `    <meta name="description" content="${KIDS_ABOUT}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Xequinho" />
+    <meta property="og:title" content="Xequinho: xadrez para crianças" />
+    <meta property="og:description" content="${KIDS_ABOUT}" />
+    <meta property="og:url" content="${SITE}${BASE}xequinho/" />
+    <meta property="og:image" content="${SITE}${BASE}xequinho-og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>`)
   .replace(`${BASE}apple-touch-icon.png`, `${BASE}xequinho-touch.png`)
   .replace(`${BASE}manifest.webmanifest`, `${BASE}xequinho.webmanifest`)
   .replace('html,body{background:#0e1f18;', 'html,body{background:#7cc8ff;');
