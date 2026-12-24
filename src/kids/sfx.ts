@@ -77,6 +77,12 @@ export function chime(i: number) {
   try { (navigator as any).vibrate?.(18); } catch {}
 }
 
+/** Moedas chegando no selo: uma escadinha curta (até 0,5 s) que sobe com elas, uma nota por moeda. */
+export function coinSound(n: number) {
+  if (!on) return;
+  try { [1175, 1319, 1568, 1760, 2349].slice(-Math.max(1, Math.min(5, n))).forEach((f, i, a) => { const last = i === a.length - 1; tone(f, last ? 0.24 : 0.1, i * 0.08, 'triangle', 0.055); if (last) tone(f * 1.5, 0.2, i * 0.08 + 0.02, 'sine', 0.025); }); } catch {}
+}
+
 /** Pancada da captura, com o peso da peça: 0 peão, 1 cavalo ou bispo, 2 torre, 3 rainha. */
 export function hitSound(power: number) {
   if (!on) return;

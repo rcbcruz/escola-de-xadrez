@@ -147,10 +147,10 @@ function Spotlight({ skin }: { skin: Skin }) {
   );
 }
 
-/** Moedas da criança num selinho. */
-export const CoinPill = ({ n, big }: { n: number; big?: boolean }) => (
+/** Moedas da criança num selinho. `coinRef` = a moeda desenhada (é para lá que voam as moedas ganhas, em `CoinFly.tsx`). */
+export const CoinPill = ({ n, big, coinRef }: { n: number; big?: boolean; coinRef?: React.Ref<React.ComponentRef<typeof View>> }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: big ? 11 : 8, paddingVertical: big ? 6 : 3 }}>
-    <Coin size={big ? 22 : 18} /><Text style={{ fontFamily: KF.title, fontSize: big ? 17 : 15, color: K.ink }}>{n}</Text>
+    <View ref={coinRef}><Coin size={big ? 22 : 18} /></View><Text style={{ fontFamily: KF.title, fontSize: big ? 17 : 15, color: K.ink }}>{n}</Text>
   </View>
 );
 

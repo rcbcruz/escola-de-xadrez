@@ -10,6 +10,7 @@ import { chooseLine, ENGINE, FOES, FREE_LINES, freeBot, FreePick, jsMove, lastPi
 import { Faisca } from '../Faisca';
 import { MentorArt, MentorMood } from '../Mentor';
 import { mentorById } from '../mentors';
+import { Party } from '../Party';
 import { SkinRow } from '../Pieces';
 import { Victory } from '../Result';
 import { RobotArt, RobotMood } from '../Robot';
@@ -144,7 +145,7 @@ export function FreeGameScreen({ v }: { v: Extract<KView, { k: 'freeGame' }> }) 
 
 export function FreeEndScreen({ v }: { v: Extract<KView, { k: 'freeEnd' }> }) {
   const { kid, go, say } = useKidApp(); const p = v.pick; const bot = freeBot(p); const up = RATINGS[RATINGS.indexOf(p.rating as Rating) + 1];
-  return (
+  return (<>
     <Page footer={
       <View style={{ gap: 8 }}>
         <KBtn title="Revanche" onPress={() => go({ k: 'freeGame', pick: p, run: Date.now() })} />
@@ -168,5 +169,6 @@ export function FreeEndScreen({ v }: { v: Extract<KView, { k: 'freeEnd' }> }) {
         </KCard>
       </View>
     </Page>
-  );
+    {v.r === 'win' ? <Party level={2} colors={[bot.color, ...skinById(p.skin).burst.slice(0, 3)]} /> : null}
+  </>);
 }

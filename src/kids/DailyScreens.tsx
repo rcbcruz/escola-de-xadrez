@@ -59,7 +59,7 @@ export function DailyCard({ kid, onOpen }: { kid: Kid; onOpen: () => void }) {
 }
 
 /** Tela do fim do desafio: estrelas, a semana e quantos dias já fez. */
-export function DailyDone({ kid, stars, coins }: { kid: Kid; stars: number; coins: number }) {
+export function DailyDone({ kid, stars, gain }: { kid: Kid; stars: number; /** Cartão das moedas (nada se o de hoje já tinha sido feito). */ gain: React.ReactNode }) {
   const total = daysDone(kid);
   return (
     <View style={{ gap: 14, alignItems: 'stretch' }}>
@@ -67,8 +67,9 @@ export function DailyDone({ kid, stars, coins }: { kid: Kid; stars: number; coin
         <CalendarIcon size={72} done />
         <Text style={{ fontFamily: KF.title, fontSize: 28, color: K.ink, textAlign: 'center' }}>Desafio feito!</Text>
         <View style={{ flexDirection: 'row', gap: 6 }}>{[0, 1, 2].map(i => <Star key={i} size={40} on={i < stars} />)}</View>
-        {coins ? <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>+{coins} moedas para a Loja</Text> : <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute }}>Você já tinha feito o de hoje.</Text>}
+        {gain ? null : <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.mute }}>Você já tinha feito o de hoje.</Text>}
       </KCard>
+      {gain}
       <KCard style={{ alignItems: 'center', gap: 10 }}>
         <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>Sua semana</Text>
         <WeekDots kid={kid} size={34} />

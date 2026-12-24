@@ -2,10 +2,11 @@
 import React, { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { countEvent } from '../../analytics';
-import { botById, BotId, BOTS, nextTrainLevel, o, PREP, seasonBot, TRAIN_START, trainBot } from '../arena';
+import { botById, BotId, isChampion, nextFoe, nextTrainLevel, o, PREP, seasonBot, TRAIN_START, trainBot } from '../arena';
 import { ArenaGame, ArenaList } from '../Arena';
+import { AURA } from '../BoardFx';
 import { MoveGame } from '../Levels';
-import { dailyOf, Kid } from '../profiles';
+import { countToday, Kid } from '../profiles';
 import type { Played } from '../replay';
 import { Victory } from '../Result';
 import { Robot, RobotArt } from '../Robot';
@@ -13,9 +14,9 @@ import { isSeason } from '../season';
 import { sfx } from '../sfx';
 import { coinsOf, goldToday, kidSkin, leagueCoins, SkinCtx, skinOfBot } from '../skins';
 import { SkinPrize } from '../Pieces';
-import { Coin, K, KBtn, KCard, KF } from '../ui';
-import { Pop } from './bits';
+import { K, KCard, KF } from '../ui';
 import { Page, useKidApp } from './ctx';
+import { EndButtons, EndPage } from './EndPage';
 import { ReplayCard } from './ReplayScreen';
 import { ContinueCard } from './ContinueCard';
 import { findGame, useSaved } from '../saved';
@@ -23,6 +24,9 @@ import type { KView } from './views';
 
 /** O chefão do evento joga no nível do Torneio sem fim da criança. */
 const botFor = (kid: Kid, id: BotId) => (isSeason(id) ? seasonBot(id, kid.train?.level ?? 8) : botById(id));
+
+/** A festa com as cores e o desenho do conjunto de peças do adversário. */
+const partyOf = (bot: { id: string; color: string }, level: 2 | 3) => { const s = skinOfBot(bot.id); return { level, colors: s?.burst ?? [bot.color], motif: s ? AURA[s.id].m : undefined }; };
 
 /** Rever uma partida da Liga ou do torneio, com as peças do adversário. */
 const replayView = (game: Played[], bot: { id: string }): KView => ({ k: 'replay', game, foe: skinOfBot(bot.id)?.id ?? 'turma', back: { k: 'league' } });
@@ -56,13 +60,9 @@ export function PrepScreen({ v }: { v: Extract<KView, { k: 'leaguePrep' }> }) {
 export function PrepDoneScreen({ v }: { v: Extract<KView, { k: 'leaguePrepDone' }> }) {
   const { kid, go, say } = useKidApp(); const bot = botById(v.bot);
   return (
-    <Page>
-      <View style={{ gap: 14 }}>
-        <Victory hero={kid.avatar} avatar={kid.avatar} color={bot.color} stars={v.stars} note={v.note} onSay={say} />
-        <KBtn title={`Enfrentar ${o(bot)}`} onPress={() => go({ k: 'leagueGame', bot: bot.id, run: Date.now() })} />
-        <KBtn kind="white" title="Voltar para a Liga" onPress={() => go({ k: 'league' })} />
-      </View>
-    </Page>
+    <EndPage party={{ level: 1 }} footer={<EndButtons main={[`Enfrentar ${o(bot)}`, () => go({ k: 'leagueGame', bot: bot.id, run: Date.now() })]} others={[['Treinar de novo', () => go({ k: 'leaguePrep', bot: bot.id, run: Date.now() })], ['Liga', () => go({ k: 'league' })]]} />}>
+      {() => <Victory hero={kid.avatar} avatar={kid.avatar} color={bot.color} stars={v.stars} note={v.note} onSay={say} />}
+    </EndPage>
   );
 }
 
@@ -79,8 +79,8 @@ export function LeagueGameScreen({ v }: { v: Extract<KView, { k: 'leagueGame' }>
           countEvent(`xequinho/liga/${r}`); const coins = leagueCoins(r, stars, bot.boss);
           got.current = { first: r === 'win' && !(kid.arena?.[bot.id]?.wins), coins };
           save(k => {
-            const rec = k.arena?.[bot.id] ?? { wins: 0, games: 0, stars: 0 }; const d = dailyOf(k); const won = r === 'win';
-            return { ...k, coins: coinsOf(k) + coins, arena: { ...(k.arena ?? {}), [bot.id]: { wins: rec.wins + (won ? 1 : 0), games: rec.games + 1, stars: Math.max(rec.stars, stars) } }, daily: won ? { ...d, levels: d.levels + 1, stars: d.stars + stars } : k.daily };
+            const rec = k.arena?.[bot.id] ?? { wins: 0, games: 0, stars: 0 }; const won = r === 'win';
+            return countToday({ ...k, coins: coinsOf(k) + coins, arena: { ...(k.arena ?? {}), [bot.id]: { wins: rec.wins + (won ? 1 : 0), games: rec.games + 1, stars: Math.max(rec.stars, stars) } } }, stars);
           });
         }}
         onWin={(stars, note, game) => go({ k: 'leagueWin', bot: bot.id, stars, note, game, ...got.current })} />
@@ -89,44 +89,45 @@ export function LeagueGameScreen({ v }: { v: Extract<KView, { k: 'leagueGame' }>
 }
 
 export function LeagueWinScreen({ v }: { v: Extract<KView, { k: 'leagueWin' }> }) {
-  const { kid, save, go, say } = useKidApp(); const bot = botFor(kid, v.bot);
-  const i = BOTS.findIndex(b => b.id === bot.id); const next = i >= 0 ? BOTS[i + 1] : undefined; const prize = skinOfBot(bot.id);
+  const { kid, save, go, say } = useKidApp(); const bot = botFor(kid, v.bot); const prize = skinOfBot(bot.id);
+  const next = nextFoe(bot.id, kid.arena); const fresh = v.first && !isSeason(bot.id) ? next : null;
   return (
-    <Page>
-      <View style={{ gap: 14 }}>
-        <Victory hero={kid.avatar} avatar={kid.avatar} color={bot.color} stars={v.stars} note={v.note} onSay={say} partner={<Robot color={bot.color} size={92} look={bot.look} mood={bot.boss ? 'amigo' : 'tonto'} />} />
-        {bot.boss ? (
-          <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#efe9ff' }}>
-            <RobotArt color={bot.color} size={70} look={bot.look} mood="amigo" />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>{bot.name} virou seu amigo!</Text>
-              <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: K.ink }}>"{bot.taunts.defeated}"</Text>
-            </View>
-          </KCard>
-        ) : null}
-        <Pop delay={2200}><KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, backgroundColor: '#fffbea' }}><Coin size={34} /><Text style={{ flex: 1, fontFamily: KF.title, fontSize: 18, color: K.ink }}>+{v.coins} moedas para a Loja!</Text></KCard></Pop>
-        {v.game.length > 3 ? <ReplayCard onPress={() => go(replayView(v.game, bot))} /> : null}
-        {/* Primeira vitória: as peças do adversário vão para a criança. */}
-        {v.first && prize ? <SkinPrize skin={prize} kid={kid} onUse={() => { save(k => ({ ...k, skin: prize.id })); sfx('magic'); }} onSee={() => go({ k: 'colecao' })} /> : null}
-        {v.first && next ? (
-          <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff7d6' }}>
-            <RobotArt color={next.color} size={64} look={next.look} mood={next.boss ? 'bravo' : 'feliz'} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: KF.title, fontSize: 19, color: K.ink }}>{next.boss ? `Um chefão apareceu: ${next.name}!` : `Novo robô liberado: ${next.name}!`}</Text>
-              <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>nível {next.rating}. {next.lesson}</Text>
-            </View>
-          </KCard>
-        ) : v.first ? (
-          <KCard style={{ alignItems: 'center', gap: 6, backgroundColor: '#fff7d6' }}>
-            <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, textAlign: 'center' }}>Você é campeã(o) da Liga dos Robôs!</Text>
-            <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink, textAlign: 'center' }}>Agora dá para jogar com pessoas de verdade, com um adulto ajudando.</Text>
-          </KCard>
-        ) : null}
-        {next ? <KBtn title={`Enfrentar o ${next.name}`} onPress={() => go({ k: 'leagueGame', bot: next.id, run: Date.now() })} /> : null}
-        <KBtn kind="white" title={`Jogar de novo com ${o(bot)}`} onPress={() => go({ k: 'leagueGame', bot: bot.id, run: Date.now() })} />
-        <KBtn kind="white" title="Voltar para a Liga" onPress={() => go({ k: 'league' })} />
-      </View>
-    </Page>
+    <EndPage party={partyOf(bot, v.first && bot.boss ? 3 : 2)} coins={v.coins}
+      footer={<EndButtons main={next ? [`Enfrentar ${o(next)}`, () => go({ k: 'leagueGame', bot: next.id, run: Date.now() })] : ['Torneio sem fim', () => go({ k: 'trainGame', run: Date.now() })]}
+        others={[['Jogar de novo', () => go({ k: 'leagueGame', bot: bot.id, run: Date.now() })], ['Liga', () => go({ k: 'league' })]]} />}>
+      {gain => (
+        <View style={{ gap: 14 }}>
+          <Victory hero={kid.avatar} avatar={kid.avatar} color={bot.color} stars={v.stars} note={v.note} onSay={say} under={gain} partner={<Robot color={bot.color} size={92} look={bot.look} mood={bot.boss ? 'amigo' : 'tonto'} />} />
+          {v.first && isChampion(bot.id) ? (
+            <KCard style={{ alignItems: 'center', gap: 6, backgroundColor: '#fff7d6' }}>
+              <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, textAlign: 'center' }}>Você é campeã(o) da Liga dos Robôs!</Text>
+              <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink, textAlign: 'center' }}>Agora dá para jogar com pessoas de verdade, com um adulto ajudando.</Text>
+            </KCard>
+          ) : null}
+          {/* Primeira vitória: as peças do adversário vão para a criança. */}
+          {v.first && prize ? <SkinPrize skin={prize} kid={kid} onUse={() => { save(k => ({ ...k, skin: prize.id })); sfx('magic'); }} onSee={() => go({ k: 'colecao' })} /> : null}
+          {bot.boss ? (
+            <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#efe9ff' }}>
+              <RobotArt color={bot.color} size={70} look={bot.look} mood="amigo" />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>{bot.name} virou seu amigo!</Text>
+                <Text style={{ fontFamily: KF.semi, fontSize: 14, lineHeight: 19, color: K.ink }}>"{bot.taunts.defeated}"</Text>
+              </View>
+            </KCard>
+          ) : null}
+          {fresh ? (
+            <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff7d6' }}>
+              <RobotArt color={fresh.color} size={64} look={fresh.look} mood={fresh.boss ? 'bravo' : 'feliz'} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: KF.title, fontSize: 19, color: K.ink }}>{fresh.boss ? `Um chefão apareceu: ${fresh.name}!` : `Novo robô liberado: ${fresh.name}!`}</Text>
+                <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>nível {fresh.rating}. {fresh.lesson}</Text>
+              </View>
+            </KCard>
+          ) : null}
+          {v.game.length > 3 ? <ReplayCard onPress={() => go(replayView(v.game, bot))} /> : null}
+        </View>
+      )}
+    </EndPage>
   );
 }
 
@@ -141,32 +142,30 @@ export function TrainGameScreen() {
         onOver={(r, stars, game, why) => go({ k: 'trainEnd', r, stars, from, ...got.current, game, why })}
         onEnd={(r, stars) => {
           const to = nextTrainLevel(from, r, stars); const coins = leagueCoins(r, stars, 0); got.current = { to, coins };
-          save(k => { const t = k.train ?? { level: TRAIN_START, games: 0, wins: 0, best: TRAIN_START }; return { ...k, coins: coinsOf(k) + coins, train: { level: to, games: t.games + 1, wins: t.wins + (r === 'win' ? 1 : 0), best: Math.max(t.best, to) } }; });
+          save(k => { const t = k.train ?? { level: TRAIN_START, games: 0, wins: 0, best: TRAIN_START }; return countToday({ ...k, coins: coinsOf(k) + coins, train: { level: to, games: t.games + 1, wins: t.wins + (r === 'win' ? 1 : 0), best: Math.max(t.best, to) } }, stars); });
         }} />
     </Page>
   );
 }
 
 export function TrainEndScreen({ v }: { v: Extract<KView, { k: 'trainEnd' }> }) {
-  const { kid, go, say } = useKidApp(); const nb = trainBot(v.to);
+  const { kid, go, say } = useKidApp(); const nb = trainBot(v.to); const won = v.r === 'win'; const from = trainBot(v.from);
   return (
-    <Page footer={
-      <View style={{ gap: 8 }}>
-        <KBtn title="Próxima partida" onPress={() => go({ k: 'trainGame', run: Date.now() })} />
-        <KBtn small kind="white" title="Voltar para a Liga" onPress={() => go({ k: 'league' })} />
-      </View>
-    }>
-      <View style={{ gap: 14 }}>
-        {v.r === 'win' ? <Victory hero={kid.avatar} avatar={kid.avatar} color={nb.color} stars={v.stars} onSay={say} partner={<Robot color={trainBot(v.from).color} size={92} mood="tonto" />} /> : null}
-        <KCard style={{ alignItems: 'center', gap: 10, paddingVertical: 16 }}>
-          <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, textAlign: 'center' }}>{v.r === 'win' ? `Você subiu para o nível ${v.to}!` : v.r === 'draw' ? `Empate! Continua no nível ${v.to}.` : `O próximo robô vai ser um pouco mais fácil: nível ${v.to}.`}</Text>
-          <RobotArt color={nb.color} size={90} mood={v.r === 'win' ? 'bravo' : 'feliz'} />
-          <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink, textAlign: 'center' }}>Próximo adversário: {nb.name}</Text>
-          {v.coins ? <Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }}>+{v.coins} moedas para a Loja</Text> : null}
-          <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute }}>Seu recorde: nível {kid.train?.best ?? v.to}</Text>
-        </KCard>
-        {v.game.length > 3 ? <ReplayCard onPress={() => go(replayView(v.game, trainBot(v.from)))} /> : null}
-      </View>
-    </Page>
+    <EndPage party={won ? partyOf(from, 2) : null} coins={v.coins} at={won ? undefined : 500}
+      footer={<EndButtons main={['Próxima partida', () => go({ k: 'trainGame', run: Date.now() })]} others={[['Voltar para a Liga', () => go({ k: 'league' })]]} />}>
+      {gain => (
+        <View style={{ gap: 14 }}>
+          {won ? <Victory hero={kid.avatar} avatar={kid.avatar} color={nb.color} stars={v.stars} onSay={say} under={gain} partner={<Robot color={from.color} size={92} mood="tonto" />} /> : null}
+          <KCard style={{ alignItems: 'center', gap: 10, paddingVertical: 16 }}>
+            <Text style={{ fontFamily: KF.title, fontSize: 24, color: K.ink, textAlign: 'center' }}>{won ? `Você subiu para o nível ${v.to}!` : v.r === 'draw' ? `Empate! Continua no nível ${v.to}.` : `O próximo robô vai ser um pouco mais fácil: nível ${v.to}.`}</Text>
+            <RobotArt color={nb.color} size={90} mood={won ? 'bravo' : 'feliz'} />
+            <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink, textAlign: 'center' }}>Próximo adversário: {nb.name}</Text>
+            <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute }}>Seu recorde: nível {kid.train?.best ?? v.to}</Text>
+          </KCard>
+          {won ? null : gain}
+          {v.game.length > 3 ? <ReplayCard onPress={() => go(replayView(v.game, from))} /> : null}
+        </View>
+      )}
+    </EndPage>
   );
 }

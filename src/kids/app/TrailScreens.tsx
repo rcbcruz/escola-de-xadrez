@@ -8,15 +8,15 @@ import { BELTS, Level, TACTICS, World } from '../data';
 import { BattleGame, CollectGame, EscapeGame, FriendlyGame, MateGame, MoveGame, QuizGame, RaceGame } from '../Levels';
 import { MentorArt } from '../Mentor';
 import { EvolveCard, kidStage, MasterTrack } from '../MentorScreens';
-import { useCalm } from '../motion';
 import { PieceCard } from '../PieceCard';
 import { firstGameDone, trailDone } from '../profiles';
 import { Victory } from '../Result';
 import { sfx } from '../sfx';
 import { COINS } from '../skins';
-import { Bubble, Coin, DialogBar, Dots, K, KBtn, KCard, KF, KidPiece, Lock, speak, Star, WithBoard } from '../ui';
-import { Confetti, Pop } from './bits';
+import { Bubble, DialogBar, Dots, K, KBtn, KCard, KF, KidPiece, Lock, speak, Star, WithBoard } from '../ui';
+import { Pop } from './bits';
 import { Page, useKidApp } from './ctx';
+import { EndButtons, EndPage } from './EndPage';
 import { KView, nextInTrail, worldById } from './views';
 
 /** Como o personagem se sente ao contar o que o Vento Bagunça fez (primeira fala do mundo). */
@@ -140,20 +140,17 @@ export function LevelScreen({ v }: { v: Extract<KView, { k: 'level' }> }) {
 }
 
 export function ResultScreen({ v }: { v: Extract<KView, { k: 'result' }> }) {
-  const { kid, go, enter, play, say } = useKidApp(); const calm = useCalm(); const [step, setStep] = useState(0);
+  const { kid, go, enter, play, say } = useKidApp(); const [step, setStep] = useState(0);
   const w = worldById(v.w); const next = w.levels[w.levels.findIndex(x => x.id === v.l) + 1];
   const nextWorld = next ? null : nextInTrail(w); const nextTrick = w.tactic ? TACTICS[TACTICS.findIndex(x => x.id === w.id) + 1] : undefined;
   const after = { ...kid, stars: { ...kid.stars, [v.l]: Math.max(kid.stars[v.l] ?? 0, v.stars) } };
   const pickStyle = !next && !nextWorld && !kid.mentor && firstGameDone(after);
-  const worldEnd = !!v.belt && BELTS.some(b => b.name === v.belt); const coins = v.stars * COINS.star;
+  const worldEnd = !!v.belt && BELTS.some(b => b.name === v.belt); const coins = v.coins ?? v.stars * COINS.star;
   // Uma coisa de cada vez: vitória → mundo completo → cartão da peça → evolução; o botão fica sempre embaixo.
-  const pages: React.ReactNode[] = [
-    <View key="win" style={{ gap: 14 }}>
-      <Victory key={`${v.l}-${v.prev}-${v.stars}`} hero={w.hero} avatar={kid.avatar} color={w.color} stars={v.stars} note={v.note} onSay={say} />
-      {v.stars ? <Pop delay={2200}><KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, backgroundColor: '#fffbea' }}><Coin size={30} /><Text style={{ flex: 1, fontFamily: KF.title, fontSize: 17, color: K.ink }}>+{coins} {coins === 1 ? 'moeda' : 'moedas'} para a Loja</Text></KCard></Pop> : null}
-    </View>,
+  const pages: ((gain: React.ReactNode) => React.ReactNode)[] = [
+    gain => <Victory key={`${v.l}-${v.prev}-${v.stars}`} hero={w.hero} avatar={kid.avatar} color={w.color} stars={v.stars} note={v.note} onSay={say} under={gain} />,
   ];
-  if (worldEnd || !next) pages.push(
+  if (worldEnd || !next) pages.push(() =>
     <Pop key="world"><View style={{ backgroundColor: K.card, borderRadius: 24, padding: 18, alignItems: 'center', gap: 12, borderWidth: 3, borderColor: K.yellow }}>
       <Text style={{ fontFamily: KF.title, fontSize: 28, color: K.ink, textAlign: 'center' }}>{worldEnd ? 'Mundo completo!' : 'Nova figurinha!'}</Text>
       <View style={{ width: 130, height: 130, borderRadius: 65, backgroundColor: w.color, borderWidth: 4, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={w.hero} size={108} mood="vitoria" /></View>
@@ -161,8 +158,8 @@ export function ResultScreen({ v }: { v: Extract<KView, { k: 'result' }> }) {
       {worldEnd && kid.mentor ? <MasterTrack kid={kid} /> : null}
     </View></Pop>,
   );
-  if (!next && !w.extra) pages.push(<Pop key="piece"><PieceCard kind={w.id === 'amigo' ? null : w.hero} /></Pop>);
-  if (v.evolve) pages.push(<Pop key="evolve"><EvolveCard kid={kid} stage={v.evolve} /></Pop>);
+  if (!next && !w.extra) pages.push(() => <Pop key="piece"><PieceCard kind={w.id === 'amigo' ? null : w.hero} /></Pop>);
+  const up = v.evolve; if (up) pages.push(() => <Pop key="evolve"><EvolveCard kid={kid} stage={up} /></Pop>);
   const page = Math.min(step, pages.length - 1);
   const [title, onNext] = ((): [string, () => void] => {
     if (page < pages.length - 1) return ['Continuar', () => { sfx('pop'); setStep(page + 1); }];
@@ -174,19 +171,9 @@ export function ResultScreen({ v }: { v: Extract<KView, { k: 'result' }> }) {
     return ['Ver meu álbum', () => go({ k: 'album' })];
   })();
   return (
-    <>
-      <Page footer={
-        <View style={{ gap: 8 }}>
-          <KBtn title={title} onPress={onNext} />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <KBtn small kind="white" title="Jogar de novo" onPress={() => go({ k: 'level', w: w.id, l: v.l, run: Date.now() })} style={{ flex: 1 }} />
-            <KBtn small kind="white" title="Mapa" onPress={() => go({ k: 'map' })} style={{ flex: 1 }} />
-          </View>
-        </View>
-      }>
-        <View style={{ gap: 14, paddingTop: 6 }}>{pages[page]}{pages.length > 1 ? <Dots n={pages.length} i={page} label="Parte" /> : null}</View>
-      </Page>
-      {calm ? null : <Confetti />}
-    </>
+    <EndPage party={{ level: 1 }} coins={coins} turned={page > 0}
+      footer={<EndButtons main={[title, onNext]} others={[['Jogar de novo', () => go({ k: 'level', w: w.id, l: v.l, run: Date.now() })], ['Mapa', () => go({ k: 'map' })]]} />}>
+      {gain => <View style={{ gap: 14, paddingTop: 6 }}>{pages[page](gain)}{pages.length > 1 ? <Dots n={pages.length} i={page} label="Parte" /> : null}</View>}
+    </EndPage>
   );
 }
