@@ -31,9 +31,11 @@ export type LevelStat = { plays: number; wins: number; quits: number; ms: number
 export type Daily = { day: string; levels: number; stars: number; tickle: boolean; claimed: boolean };
 export const today = () => new Date().toLocaleDateString('sv-SE');
 export const dailyOf = (k: Kid): Daily => (k.daily?.day === today() ? k.daily : { day: today(), levels: 0, stars: 0, tickle: false, claimed: false });
+/** Soma nas missões do dia uma fase, desafio ou partida terminada (partida perdida também conta: vale jogar até o fim). */
+export const countToday = (k: Kid, stars = 0): Kid => { const d = dailyOf(k); return { ...k, daily: { ...d, levels: (d.levels ?? 0) + 1, stars: (d.stars ?? 0) + stars } }; };
 /** As três missões do dia. */
 export const MISSIONS = (d: Daily) => [
-  { id: 'levels', text: 'Termine 2 fases', done: d.levels >= 2, n: Math.min(d.levels, 2), of: 2 },
+  { id: 'levels', text: 'Termine 2 fases ou partidas', done: d.levels >= 2, n: Math.min(d.levels, 2), of: 2 },
   { id: 'stars', text: 'Ganhe 4 estrelas', done: d.stars >= 4, n: Math.min(d.stars, 4), of: 4 },
   { id: 'tickle', text: 'Faça cócegas num amigo', done: d.tickle, n: d.tickle ? 1 : 0, of: 1 },
 ];
@@ -86,12 +88,21 @@ export const nextLevel = (k: Kid) => {
  *  para a escolha do mestre e a Liga dos Robôs. As fases puladas ficam com 1 estrela (dá para jogar de novo) e as moedas começam em 0. */
 export type Start = 'zero' | 'pecas' | 'joga';
 export const PLAY_TYPES = ['race', 'battle', 'mate', 'game'];
+/** Fases que o começo escolhido pula. */
+const skippedBy = (start: Start) => (start === 'zero' ? [] : TRAIL.flatMap(w => w.levels.filter(l => !l.bonus && (start === 'joga' || !PLAY_TYPES.includes(l.type))).map(l => l.id)));
 export function skipBasics(k: Kid, start: Start): Kid {
   if (start === 'zero') return k;
   const stars = { ...k.stars };
-  for (const w of TRAIL) for (const l of w.levels) if (!l.bonus && (start === 'joga' || !PLAY_TYPES.includes(l.type))) stars[l.id] = Math.max(stars[l.id] ?? 0, 1);
+  for (const id of skippedBy(start)) stars[id] = Math.max(stars[id] ?? 0, 1);
   return { ...k, stars, coins: k.coins ?? 0, start };
 }
+/** O perfil só com as estrelas ganhas jogando: a que veio de presente ao pular o começo (1 estrela, fase nunca terminada) abre
+ *  o caminho, mas não vale medalha. */
+export const earned = (k: Kid): Kid => {
+  if (!k.start || k.start === 'zero') return k;
+  const gift = new Set(skippedBy(k.start));
+  return { ...k, stars: Object.fromEntries(Object.entries(k.stars).filter(([id, s]) => s > 1 || !gift.has(id) || (k.stats?.[id]?.wins ?? 0) > 0)) };
+};
 /** Minutos que ainda faltam hoje no tempo combinado com os pais, ou `null` quando não há limite. */
 export const minutesLeft = (k: Kid): number | null => (k.limit ? Math.max(0, k.limit + (k.extra?.[today()] ?? 0) - (k.minutes[today()] ?? 0)) : null);
 export const weekMinutes = (k: Kid) => {

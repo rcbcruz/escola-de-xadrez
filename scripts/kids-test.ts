@@ -3,20 +3,20 @@ import { Chess } from 'chess.js';
 import { CORE, TRAIL, WORLDS } from '../src/kids/data';
 import { dailyLevel, rng } from '../src/kids/daily';
 import { activeSeason, easter, SEASONS } from '../src/kids/season';
-import { SKINS } from '../src/kids/skins';
+import { COINS, pathCoins, SKINS } from '../src/kids/skins';
 import { BODIES } from '../src/kids/bodies';
 import { BOARD_SHAPES, boardPaint, lum } from '../src/kids/boardPieces';
 import { addCopy, fixKid, fixKids, mergeKid, packKid, unpackKid } from '../src/kids/safe';
 import { stageOf } from '../src/kids/stage';
-import { botById, botMove } from '../src/kids/arena';
+import { botById, botMove, isChampion, nextFoe } from '../src/kids/arena';
 import { bars, notesOf, SONGS } from '../src/kids/songs';
 import { MAX_RETRY, Played, replayOf } from '../src/kids/replay';
 import { gradeMove, summary } from '../src/kids/analysis';
 import { chooseLine, ENGINE, FOES, freeBot, jsMove, lastPick, RATINGS } from '../src/kids/free';
-import { BADGES, badgesOf } from '../src/kids/badges';
+import { BADGE_COINS, BADGES, badgesOf, newBadges, takeBadges } from '../src/kids/badges';
 import { unlockAll } from '../src/kids/testKid';
 import { DROP_SLACK, nearSquare, TAP_SLACK } from '../src/components/snap';
-import { firstGameDone, minutesLeft, nextLevel, skipBasics, today } from '../src/kids/profiles';
+import { countToday, dailyOf, firstGameDone, minutesLeft, MISSIONS, nextLevel, skipBasics, today } from '../src/kids/profiles';
 import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, Board, danger, heroMoves, riskyMove, VALUE, warnAfter } from '../src/kids/engine';
 let bad = 0; const fail = (m: string) => { console.log('ERRO', m); bad++; };
 for (const w of WORLDS) for (const l of w.levels) {
@@ -275,4 +275,29 @@ for (const [id, list] of Object.entries(SONGS)) for (const s of list!) {
 for (const w of TRAIL) { const ids = w.levels.filter(l => !l.bonus).map(l => l.id).join(); if (ids !== (CORE[w.id] ?? []).join()) fail(`trilha de ${w.id}: ${ids}`); }
 if (TRAIL[TRAIL.length - 1]?.id !== 'amigo') fail('a trilha não termina na partida completa');
 console.log('trilha:', TRAIL.map(w => `${w.id}(${w.levels.filter(l => !l.bonus).length})`).join(' → '), '=', TRAIL.reduce((a, w) => a + w.levels.filter(l => !l.bonus).length, 0), 'fases');
+// Festa: medalha só de quem jogou, paga uma vez; missões, Caminho do Mestre e quem vem depois da vitória.
+{
+  const blank: any = { id: 'x', name: 'T', avatar: 'p', age: 'medio', voice: false, stars: {}, seen: [], minutes: {}, belts: [], created: 0 };
+  // Pular o começo dá estrelas para abrir o caminho, nunca medalha.
+  for (const st of ['zero', 'pecas', 'joga'] as const) { const got = badgesOf(skipBasics(blank, st)).map(b => b.id); if (got.length) fail(`começar por "${st}" já dá medalha: ${got}`); }
+  const j = skipBasics(blank, 'joga'); const has = (k: any, id: string) => badgesOf(k).some(b => b.id === id);
+  if (!has({ ...j, stats: { p1: { plays: 1, wins: 1, quits: 0, ms: 1 } } }, 'primeira')) fail('fase pulada e depois jogada (1 estrela) não vale medalha');
+  if (!has({ ...j, stars: { ...j.stars, p1: 3 } }, 'primeira')) fail('fase pulada e melhorada não vale medalha');
+  if (!has({ ...j, badges: ['trilha'] }, 'trilha')) fail('medalha já pega sumiu do álbum');
+  // Pegar todas de uma vez paga cada uma só uma vez.
+  const w = { ...blank, coins: 7, stars: { p1: 3 }, arena: { bip: { wins: 1, games: 1, stars: 3 } } }; const t = takeBadges(w);
+  if (newBadges(w).map(b => b.id).join() !== 'primeira,liga1' || t.coins !== 7 + 2 * BADGE_COINS || t.badges?.join() !== 'primeira,liga1') fail('pegar conquistas: ' + JSON.stringify([t.coins, t.badges]));
+  if (takeBadges(t) !== t || newBadges(t).length) fail('a mesma conquista pagou duas vezes');
+  // Missões: desafio, Torneio e partida perdida contam; contador que falta não estraga a conta.
+  const d2 = countToday(countToday(blank, 3)); const ms = MISSIONS(dailyOf(d2)); if (!ms[0].done || ms[1].n !== 3) fail('missões não contam: ' + JSON.stringify(d2.daily));
+  const odd = dailyOf(countToday({ ...blank, daily: { day: today(), tickle: true, claimed: false } }, 2)); if (odd.levels !== 1 || odd.stars !== 2 || !odd.tickle) fail('missão com contador faltando: ' + JSON.stringify(odd));
+  // Caminho do Mestre: só estrela nova paga; o desafio final, uma vez.
+  const p = { ...blank, path: { judit1: 2 } };
+  const pay = [pathCoins(p, 'judit2', 3), pathCoins(p, 'judit1', 3), pathCoins(p, 'judit1', 2), pathCoins(p, 'judit1', 1), pathCoins(p, 'judit5', 1), pathCoins({ ...p, path: { judit5: 1 } }, 'judit5', 3), pathCoins({ ...p, masters: ['judit'] }, 'judit5', 3)];
+  if (pay.join() !== [3 * COINS.step, COINS.step, 0, 0, COINS.duel, 0, 0].join()) fail('moedas do Caminho do Mestre: ' + pay);
+  // Chefão de evento não dá o título da Liga e leva ao robô que falta.
+  if (isChampion('natal') || !isChampion('bagunca') || isChampion('bip')) fail('título da Liga para quem não venceu o último robô');
+  if (nextFoe('bip')?.id !== 'bop' || nextFoe('bagunca') || nextFoe('natal', { bip: { wins: 2 } })?.id !== 'bop' || nextFoe('natal', unlockAll(blank).arena as any)) fail('próximo adversário errado');
+  console.log('ok festa');
+}
 console.log(bad ? `${bad} problema(s)` : 'tudo certo'); process.exit(bad ? 1 : 0);

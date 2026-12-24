@@ -175,7 +175,10 @@ export const COINS = {
   /** Vitória na Liga: base + por estrela; chefão vale o dobro. */ win: 10, winStar: 5,
   /** Partida da Liga perdida ou empatada: um consolo por tentar. */ tried: 2,
   chest: 15,
+  /** Caminho do Mestre: por estrela nova num passo e a primeira vitória no desafio final. */ step: 2, duel: 30,
 };
+/** Moedas de um passo do Caminho do Mestre: só estrela nova paga, e o desafio final (`<mestre>5`) paga uma vez. */
+export const pathCoins = (k: Kid, id: string, stars: number) => id.endsWith('5') ? (stars && !masterWon(k, id.slice(0, -1)) ? COINS.duel : 0) : Math.max(0, stars - (k.path?.[id] ?? 0)) * COINS.step;
 export const leagueCoins = (r: 'win' | 'loss' | 'draw', stars: number, boss: number) => r === 'win' ? (COINS.win + COINS.winStar * stars) * (boss ? 2 : 1) : COINS.tried;
 /** Moedas da criança. Perfis de antes da Loja começam com o que já ganharam (estrelas e vitórias). */
 export const coinsOf = (k: Kid) => k.coins ?? (Object.values(k.stars).reduce((a, b) => a + b, 0) + Object.values(k.arena ?? {}).reduce((a, r) => a + (r?.wins ?? 0) * 15, 0));

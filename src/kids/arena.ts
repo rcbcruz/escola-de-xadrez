@@ -65,6 +65,12 @@ export const BOTS: Bot[] = [
 export const OLD_IDS: Record<string, BotId> = { zuca: 'ferrugem', tico: 'dragao', mega: 'bagunca' };
 export const botById = (id: string): Bot => BOTS.find(b => b.id === id) ?? (isSeason(id) ? seasonBot(id) : BOTS[0]);
 
+/** Quem vem depois de vencer `id`: o próximo da Liga; depois de um chefão de evento, o primeiro robô da Liga que falta vencer.
+ *  `null` = a Liga acabou: Torneio sem fim. */
+export const nextFoe = (id: BotId, arena?: Partial<Record<string, { wins: number }>>): Bot | null => { const i = BOTS.findIndex(b => b.id === id); return (i >= 0 ? BOTS[i + 1] : BOTS.find(b => !arena?.[b.id]?.wins)) ?? null; };
+/** Só vencer o último robô da Liga dá o título (chefão de evento não). */
+export const isChampion = (id: BotId) => id === BOTS[BOTS.length - 1].id;
+
 /** Chefão do evento da época (Natal, Páscoa...): força do Torneio sem fim no nível da criança (mínimo 6). */
 export function seasonBot(id: SeasonId, level = 8): Bot {
   const s = seasonById(id)!; const L = Math.max(6, level);
