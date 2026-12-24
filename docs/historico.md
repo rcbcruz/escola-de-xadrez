@@ -69,20 +69,22 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 - **Código das telas reorganizado (#77, 24/12):** o `KidsApp.tsx` passou de 70 KB para 12 KB; cada grupo de telas tem o seu arquivo em `src/kids/app/`. Nada mudou para a criança (fotos das telas iguais antes e depois).
 - **Toque com folga e área dos pais (#78, 24/12):** tocar ou soltar a peça pertinho da casa certa vale; a primeira vez vai mais direto para o jogo; a área dos pais ganhou tempo combinado por dia (opcional), ajustes recolhidos e a página de privacidade, com a opção de não participar da contagem.
 - **Rever a partida (#79, 24/12):** no fim de cada partida a criança revê a melhor jogada e tenta de novo até duas posições em que podia ter jogado melhor. O app também abre mais rápido, porque as respostas das aulas só são calculadas na hora.
+- **Issues em dia (24/12):** as 27 já entregues foram fechadas com o número do PR; só ficaram abertas as pendentes da tabela abaixo.
+- **Para a App Store Kids (#5):** decidir o contador GoatCounter (é de terceiros) e voltar com o portão dos pais antes dos links para fora.
 
 ## Pendente (está nas Issues)
 
 | Issue | O que | Depende do Rodrigo? |
 | --- | --- | --- |
 | #1 | Contas e sincronização (Supabase) | Sim: URL e chave pública (anon) |
-| #2 | Marca no INPI (Xequinho e rcpolgar) e autorização dos nomes dos estilos | Sim |
-| #3 | Política de privacidade e LGPD infantil | Revisar |
+| #2 | Marca no INPI (Xequinho e rcpolgar) e autorização de nome e imagem dos jogadores | Sim |
+| #3 | Política de privacidade e LGPD infantil (a página já está no app) | Sim: revisão jurídica e contato |
 | #4 | Android na Play Store | Sim: conta Google Play e login no Expo |
 | #5 | iOS na App Store | Sim: conta Apple Developer |
 | #6 | Narração gravada | Sim: quem grava |
 | #7 | Ilustrador (personagens e emblemas) | Sim: contratar |
 | #8 | Teste com crianças reais | Sim: as sessões |
-| #9 | Atualizar o doc "O que falta" | Não |
+| #63 | Desafiar amigo por código e modo escola | Sim: depende das contas da #1 |
 
 ## Ideias que ficaram para depois
 
@@ -91,7 +93,7 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 
 - **Código:** este repositório. As regras e a arquitetura estão no `CLAUDE.md`.
 - **Quadro de design** "Xequinho — personagens e tabuleiro" (artifact do Claude): https://claude.ai/code/artifact/4aae8b86-6b12-4086-92f6-3daf094e1138
-- **Doc** "Xequinho — o que falta para ficar profissional" (artifact do Claude, id `2a97aecd-818e-4da9-bcb8-58607e68f579`).
+- **Doc** "Xequinho — o que falta para ficar profissional" (artifact do Claude, id `2a97aecd-818e-4da9-bcb8-58607e68f579`), atualizado em 24/12/2026.
 - **Publicação:** GitHub Pages pelo `.github/workflows/pages.yml` a cada merge na `main`.
 
 ## Como trabalhar daqui pra frente
