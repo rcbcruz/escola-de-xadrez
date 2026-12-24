@@ -6,6 +6,7 @@ import { ALL_LEVELS, BELTS, WORLDS, TRAIL, LEAGUE_AFTER, LEGACY_CORE } from './d
 import { Kind } from './engine';
 import { countEvent } from '../analytics';
 import { addCopy, fixKids } from './safe';
+import { fixTrash, fromTrash, toTrash, TRASH_KEY, Trashed } from './keep';
 
 export type Kid = {
   id: string; name: string; avatar: Kind; age: 'pequeno' | 'medio' | 'grande'; voice: boolean; sound?: boolean; calm?: boolean; /** Música de fundo dos eventos (ligada, se não disserem o contrário). */ music?: boolean;
@@ -46,9 +47,12 @@ let raw: unknown = NONE, good: Kid[] = NONE;
 const checked = (x: unknown) => { if (x !== raw) { raw = x; good = fixKids(x); } return good; };
 
 export function useKids() {
-  const { getJSON, setJSON } = useStore();
+  const { getJSON, setJSON, forgetKid } = useStore();
   const kids = checked(getJSON<unknown>('kids', NONE));
   const save = (list: Kid[]) => setJSON('kids', list);
+  const now = () => checked(getJSON<unknown>('kids', NONE));
+  const trash = fixTrash(getJSON<unknown>(TRASH_KEY, NONE));
+  const move = (next: { kids: Kid[]; trash: Trashed[] }) => { setJSON(TRASH_KEY, next.trash); save(next.kids); };
   return {
     kids,
     get: (id: string) => kids.find(k => k.id === id) ?? null,
@@ -58,8 +62,13 @@ export function useKids() {
     },
     update: (id: string, fn: (k: Kid) => Kid) => save(checked(getJSON<unknown>('kids', NONE)).map(k => (k.id === id ? fn(k) : k))),
     /** Perfil que veio de uma cópia: entra na lista ou junta com o que já está aqui. */
-    restore: (copy: Kid) => save(addCopy(checked(getJSON<unknown>('kids', NONE)), copy)),
-    remove: (id: string) => save(kids.filter(k => k.id !== id)),
+    restore: (copy: Kid) => { const b = fromTrash(now(), trash, copy.id); move({ ...b, kids: addCopy(b.kids, copy) }); },
+    /** "Apagar": o perfil fica na lixeira por uns dias (ver keep.ts). */
+    remove: (id: string) => move(toTrash(now(), trash, id, Date.now())),
+    trash,
+    untrash: (id: string) => move(fromTrash(now(), trash, id)),
+    /** "Apagar de vez": sai da lista, da lixeira, das cópias internas e da partida guardada. */
+    purge: (id: string) => { move({ kids: now().filter(k => k.id !== id), trash: trash.filter(t => t.kid.id !== id) }); forgetKid(id); },
   };
 }
 

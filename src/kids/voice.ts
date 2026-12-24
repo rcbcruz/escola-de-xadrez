@@ -51,6 +51,12 @@ export async function deleteLocal(id: string) {
   await tx('readwrite', s => s.delete(id));
   const old = localUrls.get(id); if (old) URL.revokeObjectURL(old); localUrls.delete(id);
 }
+/** "Apagar todos os dados": tira todas as gravações deste aparelho (sem elas guardadas, não há o que apagar). */
+export async function clearLocal() {
+  try { await tx('readwrite', s => s.clear()); } catch {}
+  for (const url of localUrls.values()) URL.revokeObjectURL(url);
+  localUrls.clear();
+}
 export const getLocal = (id: string) => tx<Blob | undefined>('readonly', s => s.get(id));
 export const hasLocal = (id: string) => localUrls.has(id);
 export const localCount = () => localUrls.size;

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameRec } from './chess/game';
 import { Analysis } from './chess/review';
+import { purgeKid, sweepTrash } from './kids/keep';
 
 export type Settings = { user: string; depth: number; theme: 'system' | 'dark' | 'light'; premove: boolean; challenge: boolean; auto: boolean };
 type Store = {
@@ -10,6 +11,8 @@ type Store = {
   games: GameRec[]; addGames: (g: GameRec[]) => number; removeAll: () => void;
   getAnalysis: (id: string) => Analysis | null; saveAnalysis: (id: string, a: Analysis) => void; analysisVersion: number;
   getJSON: <T>(k: string, d: T) => T; setJSON: (k: string, v: unknown) => void;
+  /** Tira do aparelho (e da memória) tudo o que sobra de um perfil fora da lista e da lixeira, que quem chama já gravou. */
+  forgetKid: (id: string) => void;
 };
 
 /** O app adulto põe a partida de exemplo por cima deste contexto (`AdultApp`), para o Xequinho não carregar as lições. */
@@ -18,6 +21,12 @@ export const useStore = () => useContext(StoreCtx);
 
 /** Chaves com cópia de reserva no aparelho: se vierem estragadas ao abrir, vale a reserva da última vez que abriu bem. */
 const GUARD = ['kids'];
+
+/** Grava só o que mudou e remove o que sumiu. */
+async function apply(before: Record<string, string>, after: Record<string, string>) {
+  await AsyncStorage.multiRemove(Object.keys(before).filter(k => !(k in after)));
+  await AsyncStorage.multiSet(Object.entries(after).filter(([k, v]) => before[k] !== v));
+}
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -31,7 +40,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       try {
         const keys = await AsyncStorage.getAllKeys();
-        const pairs = await AsyncStorage.multiGet(keys);
+        let pairs: readonly (readonly [string, string | null])[] = await AsyncStorage.multiGet(keys);
+        // Perfil que passou do prazo na lixeira sai de vez antes de qualquer leitura.
+        const had = Object.fromEntries(pairs.filter((p): p is [string, string] => p[1] != null));
+        const now = sweepTrash(had, Date.now());
+        if (now !== had) { await apply(had, now).catch(() => {}); pairs = Object.entries(now); }
         for (const [k, v] of pairs) {
           if (!v || k.endsWith('.bak') || k.startsWith('estragado:')) continue;
           try {
@@ -89,7 +102,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const getJSON = useCallback(<T,>(k: string, d: T) => (misc.current.has(k) ? (misc.current.get(k) as T) : d), []);
   const setJSON = useCallback((k: string, v: unknown) => { misc.current.set(k, v); persist(k, v); setAV(x => x + 1); }, []);
 
-  const value = useMemo(() => ({ ready, settings, setSettings, games, addGames, removeAll, getAnalysis, saveAnalysis, analysisVersion, getJSON, setJSON }),
+  const forgetKid = useCallback((id: string) => {
+    misc.current.delete('partida:' + id);
+    (async () => {
+      const keys = ['kids.bak', 'estragado:kids', 'partida:' + id];
+      const had = Object.fromEntries((await AsyncStorage.multiGet(keys)).filter((p): p is [string, string] => p[1] != null));
+      await apply(had, purgeKid(had, id));
+    })().catch(() => {});
+  }, []);
+
+  const value = useMemo(() => ({ ready, settings, setSettings, games, addGames, removeAll, getAnalysis, saveAnalysis, analysisVersion, getJSON, setJSON, forgetKid }),
     [ready, settings, games, analysisVersion]);
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

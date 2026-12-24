@@ -4,6 +4,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { seasonSongs } from '../kids/app/session';
 import { BOTS } from '../kids/arena';
 import { ALL_LEVELS, AVATARS, MAX_STARS, TIPS_FOR_PARENTS, TRAIL, WORLDS } from '../kids/data';
+import { TRASH_DAYS } from '../kids/keep';
 import { mentorById, STAGES, stageOf } from '../kids/mentors';
 import { PieceStyle, pieceStyle } from '../kids/prefs';
 import { Kid, minutesLeft, nextLevel, syncBelts, today, totalStars, weekMinutes, worldDone } from '../kids/profiles';
@@ -54,6 +55,7 @@ export default function KidCard({ k, save, onDelete, test }: { k: Kid; save: Sav
             {open ? <Btn small kind={del ? 'danger' : 'ghost'} title={del ? 'Toque de novo para apagar' : 'Apagar perfil'} onPress={() => (del ? onDelete() : setDel(true))} /> : null}
           </Row>
         ) : null}
+        {open && del ? <T v="small" muted>O perfil vai para "Perfis apagados", aqui embaixo, por {TRASH_DAYS} dias. Dá para trazer de volta.</T> : null}
       </Card>
     </Section>
   );

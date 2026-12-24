@@ -40,3 +40,39 @@ export function restoreData(here: Data, file: Data): Data {
   else for (const k of ['kids', 'kids.bak']) if (here[k] !== undefined) out[k] = here[k];
   return out;
 }
+
+// Lixeira: o perfil apagado fica `TRASH_DAYS` dias; vencido o prazo, sai de vez na próxima vez que o app abre.
+export const TRASH_DAYS = 7;
+const DAY = 86400000;
+export const daysLeft = (t: Trashed, now: number) => Math.min(TRASH_DAYS, Math.max(0, Math.ceil(TRASH_DAYS - (now - t.at) / DAY)));
+
+/** "Apagar": sai da lista e vai para a lixeira. */
+export function toTrash(kids: Kid[], trash: Trashed[], id: string, now: number) {
+  const kid = kids.find(k => k.id === id);
+  return kid ? { kids: kids.filter(k => k !== kid), trash: [...trash.filter(t => t.kid.id !== id), { kid, at: now }] } : { kids, trash };
+}
+/** "Trazer de volta" (ou a cópia por link de quem está na lixeira): volta juntando, sem perder estrela. */
+export function fromTrash(kids: Kid[], trash: Trashed[], id: string) {
+  const old = trash.find(t => t.kid.id === id);
+  return old ? { kids: addCopy(kids, old.kid), trash: trash.filter(t => t !== old) } : { kids, trash };
+}
+
+/** "Apagar de vez": o que fica gravado sem nada daquele perfil. Os irmãos continuam, na lista e na reserva. */
+export function purgeKid(data: Data, id: string): Data {
+  const out = { ...data };
+  const without = (x: unknown[]) => x.filter(k => (k as Kid | null)?.id !== id);
+  for (const key of ['kids.bak', 'estragado:kids', 'kids']) {
+    if (out[key] === undefined) continue;
+    const x = parse(out[key]);
+    // Texto estragado não dá para limpar por partes (pode ter o nome): sai inteiro, e a lista vem da reserva.
+    if (!Array.isArray(x)) { if (key === 'kids') out.kids = out['kids.bak'] ?? '[]'; else delete out[key]; continue; }
+    const rest = without(x);
+    if (rest.length || key === 'kids') out[key] = JSON.stringify(rest); else delete out[key];
+  }
+  if (out[TRASH_KEY] !== undefined) out[TRASH_KEY] = JSON.stringify(fixTrash(parse(out[TRASH_KEY])).filter(t => t.kid.id !== id));
+  delete out['partida:' + id];
+  return out;
+}
+/** Ao abrir: tira de vez quem passou do prazo na lixeira. */
+export const sweepTrash = (data: Data, now: number): Data =>
+  fixTrash(parse(data[TRASH_KEY])).filter(t => now - t.at >= TRASH_DAYS * DAY).reduce((d, t) => purgeKid(d, t.kid.id), data);

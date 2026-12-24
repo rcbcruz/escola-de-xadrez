@@ -6,7 +6,7 @@ import { activeSeason, easter, SEASONS } from '../src/kids/season';
 import { SKINS } from '../src/kids/skins';
 import { BODIES } from '../src/kids/bodies';
 import { BOARD_SHAPES, boardPaint, lum } from '../src/kids/boardPieces';
-import { restoreData } from '../src/kids/keep';
+import { fixTrash, fromTrash, purgeKid, restoreData, sweepTrash, toTrash, TRASH_DAYS } from '../src/kids/keep';
 import { addCopy, fixKid, fixKids, mergeKid, packKid, unpackKid } from '../src/kids/safe';
 import { stageOf } from '../src/kids/stage';
 import { botById, botMove } from '../src/kids/arena';
@@ -292,5 +292,23 @@ console.log('trilha:', TRAIL.map(w => `${w.id}(${w.levels.filter(l => !l.bonus).
   if (!restoreData({ kids: '[{', 'kids.bak': here.kids }, {}).kids.includes('Nina')) fail('backup ignorou a reserva');
   if (restoreData({ kids: '[{' }, {}).kids !== '[{') fail('backup apagou o que não soube ler');
   console.log('ok restaurar backup');
+}
+// Lixeira: apagar e voltar sem perder estrela; vencido o prazo (ou "Apagar de vez"), some de todo lugar, menos os irmãos.
+{
+  const k = (id: string, name: string) => fixKid({ id, name, stars: { p1: 3 }, created: 1 })!;
+  const all = [k('n', 'Nina'), k('b', 'Beto')]; const day = 86400000;
+  const gone = toTrash(all, [], 'n', 1000);
+  if (gone.kids.length !== 1 || gone.trash[0]?.kid.name !== 'Nina') fail('apagar não foi para a lixeira');
+  const back = fromTrash(gone.kids, gone.trash, 'n');
+  if (back.trash.length || back.kids.find(x => x.id === 'n')?.stars.p1 !== 3) fail('não voltou com as estrelas');
+  const data = { kids: JSON.stringify(gone.kids), 'kids.bak': JSON.stringify(all), 'estragado:kids': '[{"name":"Nina","id":"n"', lixeira: JSON.stringify(gone.trash), 'partida:n': '{}', 'partida:b': '{}' };
+  if (sweepTrash(data, 1000 + (TRASH_DAYS - 1) * day) !== data) fail('saiu da lixeira antes do prazo');
+  for (const out of [sweepTrash(data, 1000 + TRASH_DAYS * day), purgeKid(data, 'n')]) {
+    if (/Nina/.test(JSON.stringify(out)) || out['partida:n'] || fixTrash(JSON.parse(out.lixeira)).length) fail('sobrou a Nina: ' + JSON.stringify(out));
+    if (!out.kids.includes('Beto') || !out['kids.bak'].includes('Beto') || !out['partida:b']) fail('apagar de vez mexeu no irmão: ' + JSON.stringify(out));
+  }
+  const only = purgeKid({ kids: '[]', 'kids.bak': JSON.stringify([k('n', 'Nina')]) }, 'n');
+  if (only['kids.bak'] !== undefined) fail('a reserva guardou o último perfil apagado');
+  console.log('ok lixeira');
 }
 console.log(bad ? `${bad} problema(s)` : 'tudo certo'); process.exit(bad ? 1 : 0);
