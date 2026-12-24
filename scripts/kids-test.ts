@@ -3,7 +3,9 @@ import { Chess } from 'chess.js';
 import { CORE, TRAIL, WORLDS } from '../src/kids/data';
 import { dailyLevel, rng } from '../src/kids/daily';
 import { activeSeason, easter, SEASONS } from '../src/kids/season';
-import { SKINS } from '../src/kids/skins';
+import { COINS, coinsOf, kidBoard, SKINS } from '../src/kids/skins';
+import { boardById, BOARDS, marksAt } from '../src/kids/boards';
+import { buyItem, phaseCoins, SHOP, toggleWish, wishOf } from '../src/kids/shop';
 import { BODIES } from '../src/kids/bodies';
 import { BOARD_SHAPES, boardPaint, lum } from '../src/kids/boardPieces';
 import { addCopy, fixKid, fixKids, mergeKid, packKid, unpackKid } from '../src/kids/safe';
@@ -275,4 +277,47 @@ for (const [id, list] of Object.entries(SONGS)) for (const s of list!) {
 for (const w of TRAIL) { const ids = w.levels.filter(l => !l.bonus).map(l => l.id).join(); if (ids !== (CORE[w.id] ?? []).join()) fail(`trilha de ${w.id}: ${ids}`); }
 if (TRAIL[TRAIL.length - 1]?.id !== 'amigo') fail('a trilha não termina na partida completa');
 console.log('trilha:', TRAIL.map(w => `${w.id}(${w.levels.filter(l => !l.bonus).length})`).join(' → '), '=', TRAIL.reduce((a, w) => a + w.levels.filter(l => !l.bonus).length, 0), 'fases');
+// Tabuleiros da Loja: as duas cores bem separadas e todo aviso à vista nas claras e nas escuras (perigo, também no modo daltônico;
+// peça escolhida nos dois tabuleiros; última jogada; xeque; bolinha). A distância é a de cor do olho (Lab): 0 = igual.
+{
+  const rgb = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const lab = (c: number[]) => { const [r, g, b] = c.map(v => { v /= 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; }); const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const X = f((r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047), Y = f(r * 0.2126 + g * 0.7152 + b * 0.0722), Z = f((r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883); return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
+  const far = (a: number[], b: number[]) => { const A = lab(a), B = lab(b); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
+  const SIGNS: [string, number[], number, number][] = [['perigo', [255, 107, 107], 0.5, 20], ['perigo no modo daltônico', [224, 138, 0], 0.55, 25], ['escolhida', [124, 200, 255], 0.45, 14], ['escolhida no tabuleiro grande', [56, 160, 255], 0.78, 30], ['última jogada', [255, 200, 60], 0.55, 28], ['xeque', [255, 90, 90], 0.75, 35], ['bolinha', [255, 201, 60], 1, 50]];
+  const missing = (light: string, dark: string) => SIGNS.filter(([, c, a, min]) => [light, dark].some(q => far(rgb(q), rgb(q).map((v, i) => v * (1 - a) + c[i] * a)) < min)).map(x => x[0]);
+  // A régua precisa reprovar casa escura vermelha, amarela e azul forte.
+  if (!missing('#fff4dc', '#d9473f').includes('perigo') || !missing('#fff4dc', '#ffc93c').includes('bolinha') || !missing('#fff4dc', '#5ab0ff').includes('escolhida no tabuleiro grande')) fail('a régua de cor dos tabuleiros não reprova o que devia');
+  for (const b of BOARDS) {
+    const { light, dark } = b.board; const m = missing(light, dark); if (m.length) fail(`tabuleiro ${b.id}: some ${m.join(', ')}`);
+    if (far(rgb(light), rgb(dark)) < 35) fail(`tabuleiro ${b.id}: casas claras e escuras parecidas`);
+    for (const o of [...SKINS, ...BOARDS.filter(x => x !== b)]) if (far(rgb(dark), rgb(o.board.dark)) < 14) fail(`tabuleiro ${b.id} parecido demais com ${o.id}`);
+    for (const x of [0, 1, 2, 3]) for (const y of [0, 1]) if (!marksAt(b, x, y, (x + y) % 2 === 0)?.length) fail(`tabuleiro ${b.id} sem desenho na casa`);
+    if ([...b.dark, ...b.light].flat().some(k => !/^M[-MmLlHhVvCcQqTtAaZz0-9 .,]+$/.test(k.d) || k.o > 1)) fail(`desenho estragado em ${b.id}`);
+  }
+  const ids = [...SKINS.map(s => s.id), ...BOARDS.map(b => b.id)]; if (new Set(ids).size !== ids.length) fail('conjunto e tabuleiro com o mesmo nome (id)');
+  const total = BOARDS.reduce((a, b) => a + b.price, 0); if (BOARDS.some(b => b.price < 40 || b.price > 200)) fail('preço de tabuleiro fora de 40 a 200');
+  console.log('ok tabuleiros da Loja:', BOARDS.length, 'somam', total, 'moedas');
+}
+// Loja: comprar não cobra duas vezes nem fica devendo; o desejo some quando ela compra; o tabuleiro só vale se for dela.
+{
+  const k: any = { id: 'x', name: 'T', avatar: 'p', age: 'medio', voice: false, stars: { p1: 2 }, seen: [], minutes: {}, belts: [], created: 0, coins: 100 }; const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const w = toggleWish(k, 'mar'); if (wishOf(w)?.id !== 'mar' || wishOf(toggleWish(w, 'mar')) || wishOf(toggleWish(k, 'nada')) || toggleWish(w, 'gelo').wish !== 'gelo') fail('Quero este: marcar e desmarcar');
+  const one = buyItem(w, 'mar'); if (one.coins !== 30 || !same(one.owned, ['mar']) || one.wish || wishOf({ ...one, wish: 'mar' })) fail('compra do tabuleiro');
+  if (buyItem(one, 'mar') !== one || buyItem(one, 'salao') !== one || buyItem(one, 'turma') !== one || buyItem(one, 'nada') !== one) fail('compra repetida, sem moeda ou do que não se vende');
+  if (kidBoard(one) !== 'turma' || kidBoard({ ...one, board: 'mar' }) !== 'mar' || kidBoard({ ...k, board: 'mar' }) !== 'turma' || kidBoard({ ...one, board: 'pecas' }) !== 'turma' || kidBoard({ ...one, board: 'mar' }, 'gelo') !== 'mar' || kidBoard(one, 'gelo') !== 'gelo') fail('tabuleiro da criança');
+  // Perfil: guarda, copia e junta. Na escolha vale a deste aparelho; o que foi comprado nos dois se soma.
+  const here: any = { ...one, board: 'mar' }, copy: any = { ...k, owned: ['lua'], board: 'lua', wish: 'mar' }; const m = mergeKid(here, copy);
+  if (m.board !== 'mar' || !same(m.owned, ['mar', 'lua']) || wishOf(m)) fail('juntar cópias: tabuleiro ou desejo');
+  const back = unpackKid(packKid({ ...here, wish: 'gelo' }))!; if (back.board !== 'mar' || back.wish !== 'gelo') fail('a cópia perdeu o tabuleiro ou o desejo');
+  const odd: any = fixKid({ ...here, board: 7, wish: ['mar'] }); if (odd.board !== undefined || odd.wish !== undefined || !same(odd.owned, ['mar'])) fail('tabuleiro ou desejo estragado');
+  const all = unlockAll(k); if (SHOP.some(i => !all.owned!.includes(i.id))) fail('modo teste sem tudo da Loja');
+  // Fase: só estrela nova paga; jogar de novo dá uma moedinha, com teto por dia.
+  const day = (again?: any, d = today()) => ({ ...k, daily: { day: d, levels: 0, stars: 0, tickle: false, claimed: false, again } });
+  const pay = (kid: any, id: string, s: number) => { const p = phaseCoins(kid, id, s); return `${p.coins}/${p.again}`; };
+  if (pay(k, 'p2', 3) !== '3/0' || pay(k, 'p1', 2) !== '1/1' || pay(k, 'p1', 3) !== '2/1' || pay(day(COINS.againMax), 'p1', 2) !== `0/${COINS.againMax}` || pay(day(COINS.againMax), 'p1', 3) !== `1/${COINS.againMax}` || pay(day(COINS.againMax, '2020-01-01'), 'p1', 2) !== '1/1' || pay(day('x'), 'p1', 1) !== '1/1') fail('moedas da fase repetida');
+  let r: any = k, sum = 0; for (let i = 0; i < 40; i++) { const p = phaseCoins(r, 'p1', 2); sum += p.coins; r = day(p.again); } if (sum !== COINS.againMax || coinsOf(k) !== 100) fail(`repetir 40 vezes pagou ${sum}`);
+  if (boardById('mar')!.price !== 70) fail('preço do mar mudou: ajuste o teste do app');
+  console.log('ok Loja:', SHOP.length, 'itens');
+}
 console.log(bad ? `${bad} problema(s)` : 'tudo certo'); process.exit(bad ? 1 : 0);

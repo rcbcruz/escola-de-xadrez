@@ -10,7 +10,8 @@ import { skinById, useBoardSkin, useSkinSet } from './skins';
 import { KingFall, MoveFx } from './SkinMoves';
 import { CaptureFx, capturePause, captureSkin, CheckFx, PromoteFx, stageOf } from './Captures';
 import { AttackFx, hitMs } from './Attacks';
-import { BoardParticles, BoardPattern } from './BoardFx';
+import { boardById } from './boards';
+import { BoardParticles, BoardPattern, FrameTrim } from './BoardFx';
 import { useCalm } from './motion';
 import type { Mood } from './Character';
 import { BattleL, Collect, Escape, Mate, MoveL, PIECE_INFO, Quiz, RaceL } from './data';
@@ -35,7 +36,11 @@ const kidSkin = (clear: boolean) => (code: string, size: number, state?: PieceSt
 };
 const SKIN_CLEAR = kidSkin(true), SKIN_CHARS = kidSkin(false);
 /** Moldura do tabuleiro grande: fina e na mesma medida do `KidBoard` (o `px` do KidsApp conta com ela). */
-export const Frame = ({ color, children }: { color: string; children: React.ReactNode }) => <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: FRAME, borderColor: color }}>{children}</View>;
+export function Frame({ color, own = color === '#5aa874', children }: { color: string; /** Moldura sem recado (certo, errado, de quem é a vez): aí vale a do tabuleiro da Loja. */ own?: boolean; children: React.ReactNode }) {
+  const b = boardById(useBoardSkin().id);
+  if (!b || !own) return <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: FRAME, borderColor: color }}>{children}</View>;
+  return <View style={{ alignSelf: 'center', borderRadius: 14, padding: FRAME, backgroundColor: b.board.frame }}><FrameTrim id={b.id} radius={14} /><View style={{ borderRadius: 9, overflow: 'hidden' }}>{children}</View></View>;
+}
 /** Tabuleiro grande com as cores e os personagens do Xequinho. */
 /** As cores do tabuleiro vêm do conjunto em uso (`SkinCtx`): o da criança, ou o do adversário na Liga. */
 export function KidChess({ children }: { children: React.ReactNode }) {
@@ -45,7 +50,7 @@ export function KidChess({ children }: { children: React.ReactNode }) {
   const calm = useCalm(); const style = usePrefs().pieces; const chars = style === 'personagens';
   const pfx = useMemo(() => ({
     // Enfeite das casas bem de leve; as partículas só com os personagens (nas outras peças elas confundiam a leitura).
-    aura: (size: number) => <><View pointerEvents="none" style={{ position: 'absolute', opacity: chars ? 1 : 0.5 }}><BoardPattern skin={bd} size={size} /></View>{chars ? <BoardParticles skin={bd} size={size} /> : null}</>,
+    aura: (size: number) => <><View pointerEvents="none" style={{ position: 'absolute', opacity: chars || boardById(bd.id) ? 1 : 0.5 }}><BoardPattern skin={bd} size={size} /></View>{chars ? <BoardParticles skin={bd} size={size} /> : null}</>,
     kidDots: true, forgive: true,
     name: (code: string, size: number, x: number, y: number) => <PieceName kind={code[1].toLowerCase() as Kind} s={size} x={x} y={y} n={8} />,
     shake: !calm,

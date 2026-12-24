@@ -10,7 +10,7 @@ import { Frame, KidChess } from '../Levels';
 import { MentorArt } from '../Mentor';
 import { kidStage } from '../MentorScreens';
 import { sfx } from '../sfx';
-import { SkinCtx, skinOfBot } from '../skins';
+import { kidBoard, SkinCtx, skinOfBot } from '../skins';
 import { K, KBtn, KCard, KF } from '../ui';
 import { Page, useKidApp } from './ctx';
 import type { KView } from './views';
@@ -66,7 +66,7 @@ export default function AnalysisScreen({ v }: { v: Extract<KView, { k: 'analysis
           </View>
           <Graph steps={a.steps} i={i} w={Math.min(W, 620) - 66} onPick={pick} />
         </KCard>
-        <SkinCtx.Provider value={{ w: v.pick.skin, b: foe, board: v.pick.skin }}>
+        <SkinCtx.Provider value={{ w: v.pick.skin, b: foe, board: kidBoard(kid, v.pick.skin) }}>
           <KidChess>
             <Frame color={GRADES[s.grade].color}>
               <Board fx={false} fen={s.pre} size={bp} coords last={null} arrows={s.best ? [{ from: s.from, to: s.to, color: s.grade === 'boa' || s.grade === 'otima' ? 'rgba(79,168,240,0.85)' : 'rgba(240,130,50,0.9)' }, { from: s.best.from, to: s.best.to, color: 'rgba(47,174,108,0.95)' }] : [{ from: s.from, to: s.to, color: 'rgba(47,174,108,0.95)' }]} />

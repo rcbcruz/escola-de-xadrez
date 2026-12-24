@@ -1,4 +1,4 @@
-// Desafio do dia, jogar em casa, Coleção, Loja, álbum e a hora do descanso.
+// Desafio do dia, jogar em casa, álbum e a hora do descanso.
 import React from 'react';
 import { Text, View } from 'react-native';
 import { BadgeGrid } from '../Badges';
@@ -9,8 +9,7 @@ import { HOME_GAMES, HomeEnd, HomeFull, HomeMini, HomeSetup } from '../HomeGame'
 import { MoveGame } from '../Levels';
 import { LegendCard } from '../MentorScreens';
 import { MENTORS } from '../mentors';
-import { CollectionScreen, ShopScreen } from '../Pieces';
-import { firstGameDone, totalStars, worldDone } from '../profiles';
+import { totalStars, worldDone } from '../profiles';
 import { sfx } from '../sfx';
 import { COINS, coinsOf } from '../skins';
 import { K, KBtn, KCard, KF, KidPiece } from '../ui';
@@ -70,21 +69,6 @@ export function HomeEndScreen({ v }: { v: Extract<KView, { k: 'homeEnd' }> }) {
         </View>
       </View>
     }><HomeEnd end={v.end} white={v.w} black={v.b} /></Page>
-  );
-}
-
-export function PiecesScreen() {
-  const { kid, save, go } = useKidApp();
-  return <Page><CollectionScreen kid={kid} onPick={id => save(k => ({ ...k, skin: id }))} onShop={() => go({ k: 'loja' })} onLeague={() => go(firstGameDone(kid) ? { k: 'league' } : { k: 'map' })} /></Page>;
-}
-
-export function StoreScreen() {
-  const { kid, save, go } = useKidApp();
-  return (
-    <Page>
-      <ShopScreen kid={kid} onCollection={() => go({ k: 'colecao' })} onUse={id => save(k => ({ ...k, skin: id }))}
-        onBuy={sk => save(k => { const price = sk.price ?? 0; return coinsOf(k) < price || k.owned?.includes(sk.id) ? k : { ...k, coins: coinsOf(k) - price, owned: [...(k.owned ?? []), sk.id] }; })} />
-    </Page>
   );
 }
 

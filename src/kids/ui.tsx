@@ -16,7 +16,8 @@ import { skinById, SkinId, useBoardSkin, useSkinSet } from './skins';
 import { MoveFx, Trail } from './SkinMoves';
 import { CaptureFx, captureSkin, PromoteFx, stageOf } from './Captures';
 import { AttackFx, hitMs } from './Attacks';
-import { AURA, BoardParticles, Motif } from './BoardFx';
+import { boardById } from './boards';
+import { AURA, BoardParticles, FrameTrim, Motif, SquareArt } from './BoardFx';
 
 export const K = {
   bg: '#e3f4ff', card: '#ffffff', ink: '#26324d', mute: '#46526c', line: '#c9dcec',
@@ -275,6 +276,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
     },
     onPanResponderTerminate: () => { g.current.on = false; setDrag(null); const h = live.current.hero; if (h) anim.setValue({ x: live.current.pos(h.at).left, y: live.current.pos(h.at).top }); },
   })).current;
+  const own = boardById(bd.id); // tabuleiro da Loja: desenho próprio nas casas e na moldura
   const squares: React.ReactNode[] = [];
   for (let y = n - 1; y >= 0; y--) for (let x = 0; x < n; x++) {
     const a = 'abcdefgh'[x] + (y + 1); const c = cells[a];
@@ -285,7 +287,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
     squares.push(
       <Animated.View key={a} style={{ position: 'absolute', left: x * s, top: (n - 1 - y) * s, width: s, height: s, opacity: sc, transform: [{ scale: sc }] }}>
         <View accessibilityLabel={a} style={{ width: s, height: s, backgroundColor: light ? bd.board.light : bd.board.dark, alignItems: 'center', justifyContent: 'center' }}>
-          {!light && !c?.ice ? <View pointerEvents="none" style={[CENTER, { opacity: prefs.pieces === 'personagens' ? 0.17 : 0.09 }]}><Motif id={AURA[bd.id].m} color="#ffffff" size={s * 0.62} /></View> : null}
+          {own ? c?.ice ? null : <SquareArt id={own.id} x={x} y={n - 1 - y} light={light} size={s} /> : !light && !c?.ice ? <View pointerEvents="none" style={[CENTER, { opacity: prefs.pieces === 'personagens' ? 0.17 : 0.09 }]}><Motif id={AURA[bd.id].m} color="#ffffff" size={s * 0.62} /></View> : null}
           {c?.ice ? <View style={{ position: 'absolute', left: 0, top: 0 }}><Ice size={s} /></View> : null}
           {danger.includes(a) ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: tc.danger, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: KF.title, fontSize: s * 0.42, color: '#ffffff', opacity: 0.9 }}>✕</Text></View> : null}
           {sel === a || drag?.from === a ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(124,200,255,0.45)' }} /> : null}
@@ -310,6 +312,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
   const mood: Mood = flash === 'bad' ? 'ops' : flash === 'ok' ? 'vitoria' : heroMood ?? 'feliz';
   return (
     <Animated.View style={{ width: px + FRAME * 2, height: px + FRAME * 2, padding: FRAME, borderRadius: 18, backgroundColor: flash === 'ok' ? tc.ok : flash === 'bad' ? tc.bad : bd.board.frame, alignSelf: 'center', transform: shake }}>
+      {own && !flash ? <FrameTrim id={own.id} radius={18} /> : null}
       <View {...pan.panHandlers} accessibilityLabel="Tabuleiro" style={{ width: px, height: px, borderRadius: 13, overflow: 'hidden', backgroundColor: K.frame }}>
         {squares}
         {prefs.pieces === 'personagens' ? <BoardParticles skin={bd} size={px} opacity={0.45} /> : null}

@@ -11,7 +11,7 @@ import { kidStage } from '../MentorScreens';
 import { dailyOf } from '../profiles';
 import { Best, Played, Replay, replaySteps } from '../replay';
 import { sfx } from '../sfx';
-import { coinsOf, goldToday, kidSkin, SkinCtx, SkinId } from '../skins';
+import { coinsOf, goldToday, kidBoard, kidSkin, SkinCtx, SkinId } from '../skins';
 import { Coin, K, KBtn, KCard, KF } from '../ui';
 import { Pop } from './bits';
 import { Page, useKidApp } from './ctx';
@@ -82,7 +82,7 @@ export default function ReplayScreen({ v }: { v: Extract<KView, { k: 'replay' }>
       </KCard></Pop>
     </Page>
   );
-  const skins = { w: kidSkin(kid).id, b: v.foe as SkinId, board: v.foe as SkinId, gold: goldToday(kid) };
+  const skins = { w: kidSkin(kid).id, b: v.foe as SkinId, board: v.foe === 'turma' ? kidBoard(kid) : v.foe as SkinId, gold: goldToday(kid) };
   if (step === 'try') return (
     <Page>
       <View style={{ gap: 10 }}>

@@ -12,7 +12,6 @@ import { PieceCard } from '../PieceCard';
 import { firstGameDone, trailDone } from '../profiles';
 import { Victory } from '../Result';
 import { sfx } from '../sfx';
-import { COINS } from '../skins';
 import { Bubble, Coin, DialogBar, Dots, K, KBtn, KCard, KF, KidPiece, Lock, speak, Star, WithBoard } from '../ui';
 import { Confetti, Pop } from './bits';
 import { Page, useKidApp } from './ctx';
@@ -133,12 +132,12 @@ export function ResultScreen({ v }: { v: Extract<KView, { k: 'result' }> }) {
   const nextWorld = next ? null : nextInTrail(w); const nextTrick = w.tactic ? TACTICS[TACTICS.findIndex(x => x.id === w.id) + 1] : undefined;
   const after = { ...kid, stars: { ...kid.stars, [v.l]: Math.max(kid.stars[v.l] ?? 0, v.stars) } };
   const pickStyle = !next && !nextWorld && !kid.mentor && firstGameDone(after);
-  const worldEnd = !!v.belt && BELTS.some(b => b.name === v.belt); const coins = v.stars * COINS.star;
+  const worldEnd = !!v.belt && BELTS.some(b => b.name === v.belt); const coins = v.coins;
   // Uma coisa de cada vez: vitória → mundo completo → cartão da peça → evolução; o botão fica sempre embaixo.
   const pages: React.ReactNode[] = [
     <View key="win" style={{ gap: 14 }}>
       <Victory key={`${v.l}-${v.prev}-${v.stars}`} hero={w.hero} avatar={kid.avatar} color={w.color} stars={v.stars} note={v.note} onSay={say} />
-      {v.stars ? <Pop delay={2200}><KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, backgroundColor: '#fffbea' }}><Coin size={30} /><Text style={{ flex: 1, fontFamily: KF.title, fontSize: 17, color: K.ink }}>+{coins} {coins === 1 ? 'moeda' : 'moedas'} para a Loja</Text></KCard></Pop> : null}
+      {coins ? <Pop delay={2200}><KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, backgroundColor: '#fffbea' }}><Coin size={30} /><Text style={{ flex: 1, fontFamily: KF.title, fontSize: 17, color: K.ink }}>+{coins} {coins === 1 ? 'moeda' : 'moedas'} para a Loja</Text></KCard></Pop> : null}
     </View>,
   ];
   if (worldEnd || !next) pages.push(
