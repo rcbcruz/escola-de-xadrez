@@ -2,7 +2,7 @@
 // depois de perder uma partida. Cada personagem tem a sua fala e a sua reação.
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import type { Mood } from './Character';
 import type { Kind } from './engine';
 import { Faisca } from './Faisca';
@@ -15,13 +15,13 @@ const ND = Platform.OS !== 'web';
 const I = K.ink;
 
 /** Faixa de título, como as de festa. A cor muda com o número de estrelas. */
-function Ribbon({ text, stars, small }: { text: string; stars: number; small?: boolean }) {
+function Ribbon({ text, stars, k }: { text: string; stars: number; /** Tamanho (1 = inteiro). */ k: number }) {
   const v = useRef(new Animated.Value(0)).current; const calm = useCalm();
   useEffect(() => { Animated.spring(v, { toValue: 1, speed: 9, bounciness: calm ? 0 : 14, useNativeDriver: ND }).start(); }, []);
   const [band, dark] = stars === 3 ? ['#ff6b6b', '#d9473f'] : stars === 2 ? ['#4fa8f0', '#2f7fc4'] : ['#5cb86a', '#3d8f4b'];
   return (
-    <View style={{ height: small ? 68 : 88, alignItems: 'center', justifyContent: 'center' }}>
-    <Animated.View style={{ width: 330, height: 88, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, small ? 0.77 : 1] }) }, { rotate: v.interpolate({ inputRange: [0, 0.7, 1], outputRange: ['-6deg', '2deg', '0deg'] }) }] }}>
+    <View style={{ height: 88 * k, alignItems: 'center', justifyContent: 'center' }}>
+    <Animated.View style={{ width: 330, height: 88, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.4 * k, k] }) }, { rotate: v.interpolate({ inputRange: [0, 0.7, 1], outputRange: ['-6deg', '2deg', '0deg'] }) }] }}>
       <Svg width={330} height={88} viewBox="0 0 330 88" style={{ position: 'absolute' }}>
         <Path d="M8 34 H52 V78 H8 L24 56 Z" fill={dark} stroke={I} strokeWidth={3.5} strokeLinejoin="round" />
         <Path d="M322 34 H278 V78 H322 L306 56 Z" fill={dark} stroke={I} strokeWidth={3.5} strokeLinejoin="round" />
@@ -58,6 +58,15 @@ function Rays({ size, color }: { size: number; color: string }) {
   );
 }
 
+/** Pódio dourado: a tampa de cima e a frente. */
+const Podium = ({ w }: { w: number }) => (
+  <Svg width={w} height={w * 0.2} viewBox="0 0 250 50" style={{ position: 'absolute', bottom: 0 }}>
+    <Path d="M4 16 V30 Q4 47 125 47 Q246 47 246 30 V16 Z" fill="#f0a532" stroke={I} strokeWidth={4} strokeLinejoin="round" />
+    <Path d="M52 41 V30 M88 44 V32 M125 45 V33 M162 44 V32 M198 41 V30" stroke="#c97f1c" strokeWidth={4} strokeLinecap="round" />
+    <Ellipse cx={125} cy={16} rx={121} ry={13} fill="#ffdf85" stroke={I} strokeWidth={4} />
+  </Svg>
+);
+
 /** Uma estrela que cai do céu, gira e pousa. As ganhas tocam um sininho, cada uma mais aguda. */
 function FallingStar({ i, on, size, onLand }: { i: number; on: boolean; size: number; onLand: () => void }) {
   const v = useRef(new Animated.Value(0)).current; const calm = useCalm();
@@ -69,7 +78,7 @@ function FallingStar({ i, on, size, onLand }: { i: number; on: boolean; size: nu
   }, []);
   return (
     <Animated.View style={{ opacity: v.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }), transform: [
-      { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [calm ? -10 : -140, i === 1 ? -14 : 0] }) },
+      { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [calm ? -10 : -140, i === 1 ? -size * 0.17 : 0] }) },
       { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) },
       { rotate: v.interpolate({ inputRange: [0, 1], outputRange: [calm ? '0deg' : '-200deg', '0deg'] }) },
     ] }}>
@@ -80,8 +89,8 @@ function FallingStar({ i, on, size, onLand }: { i: number; on: boolean; size: nu
 
 /** Topo da tela de resultado: faixa, palco com o herói e a criança, estrelas e a fala do herói. */
 export function Victory({ hero, avatar, color, stars, note, onSay, partner, under }: { hero: Kind; avatar: Kind; color: string; stars: number; note?: string; onSay: (t: string) => void; partner?: React.ReactNode; /** Entre as estrelas e a fala (as moedas ganhas). */ under?: React.ReactNode }) {
-  // Tela baixa: tudo menor, para o que vem embaixo aparecer sem rolar.
-  const small = useWindowDimensions().height < 760;
+  // Tela baixa: tudo menor, para as moedas e a fala aparecerem sem rolar.
+  const { height } = useWindowDimensions(); const k = height < 640 ? 0.58 : height < 760 ? 0.74 : 1; const small = k < 1;
   const [talk, setTalk] = useState(false);
   const hop = useRef(new Animated.Value(0)).current;
   const bubble = useRef(new Animated.Value(0)).current;
@@ -102,27 +111,29 @@ export function Victory({ hero, avatar, color, stars, note, onSay, partner, unde
   const ty = hop.interpolate({ inputRange: [0, 1], outputRange: [0, -22] });
   return (
     <View style={{ gap: 6 }}>
-      <Ribbon text={s === 3 ? 'Perfeito!' : s === 2 ? 'Muito bem!' : 'Conseguiu!'} stars={s} small={small} />
-      <View style={{ height: small ? 170 : 230, alignItems: 'center', justifyContent: 'center' }}>
-        <Rays size={small ? 204 : 300} color={color} />
-        {/* O palco fica atrás: o pé das peças aparece inteiro em cima dele. */}
-        <View style={{ marginTop: small ? 20 : 30, paddingBottom: 10, alignItems: 'center' }}>
-          <View style={{ position: 'absolute', bottom: 0, width: small ? 190 : 240, height: 22, borderRadius: 12, backgroundColor: '#5cb86a', borderWidth: 3, borderColor: I }} />
+      <Ribbon text={s === 3 ? 'Perfeito!' : s === 2 ? 'Muito bem!' : 'Conseguiu!'} stars={s} k={k} />
+      <View style={{ height: 230 * k, alignItems: 'center', justifyContent: 'center' }}>
+        <Rays size={300 * k} color={color} />
+        {/* O palco fica atrás: o pé das peças aparece inteiro, pisando nele. */}
+        <View style={{ marginTop: 34 * k, paddingBottom: 26 * k, alignItems: 'center' }}>
+          <Podium w={256 * k} />
           <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
-            <Animated.View style={{ transform: [{ translateY: ty }] }}><KidPiece kind={hero} size={small ? 100 : 132} mood={heroMood} tickle /></Animated.View>
-            <Animated.View style={{ marginLeft: small ? -14 : -18, transform: [{ translateY: Animated.multiply(ty, 0.6) }] }}>{partner ? <View style={small ? { width: 70, height: 70, alignItems: 'center', justifyContent: 'center' } : undefined}><View style={small ? { transform: [{ scale: 0.76 }] } : undefined}>{partner}</View></View> : <KidPiece kind={avatar} size={small ? 70 : 92} mood={kidMood} />}</Animated.View>
+            <Animated.View style={{ transform: [{ translateY: ty }] }}><KidPiece kind={hero} size={132 * k} mood={heroMood} tickle /></Animated.View>
+            <Animated.View style={{ marginLeft: -18 * k, transform: [{ translateY: Animated.multiply(ty, 0.6) }] }}>
+              {partner ? <View style={small ? { width: 92 * k, height: 92 * k, alignItems: 'center', justifyContent: 'center' } : undefined}><View style={small ? { transform: [{ scale: k }] } : undefined}>{partner}</View></View> : <KidPiece kind={avatar} size={92 * k} mood={kidMood} />}
+            </Animated.View>
           </View>
         </View>
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: 8, marginTop: -6, paddingTop: small ? 6 : 0 }}>
-        {[0, 1, 2].map(i => <FallingStar key={i} i={i} on={i < stars} size={small ? (i === 1 ? 54 : 42) : i === 1 ? 80 : 62} onLand={jump} />)}
+      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: 8, marginTop: small ? 0 : -6 }}>
+        {[0, 1, 2].map(i => <FallingStar key={i} i={i} on={i < stars} size={(i === 1 ? 80 : 62) * k} onLand={jump} />)}
       </View>
       {under}
       <Animated.View style={{ opacity: bubble, transform: [{ scale: bubble.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
         <View style={{ alignSelf: 'center', width: 0, height: 0, borderLeftWidth: 12, borderRightWidth: 12, borderBottomWidth: 14, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: I, marginTop: 6 }} />
         <Pressable accessibilityLabel="Ouvir de novo" onPress={() => { onSay(line); jingle(hero); }}>
-          <KCard style={{ paddingVertical: 12 }}>
-            <Text style={{ fontFamily: KF.semi, fontSize: 19, lineHeight: 25, color: I, textAlign: 'center' }}>{line}</Text>
+          <KCard style={{ paddingVertical: small ? 8 : 12 }}>
+            <Text style={{ fontFamily: KF.semi, fontSize: small ? 17 : 19, lineHeight: small ? 22 : 25, color: I, textAlign: 'center' }}>{line}</Text>
           </KCard>
         </Pressable>
         {note && s < 3 ? (

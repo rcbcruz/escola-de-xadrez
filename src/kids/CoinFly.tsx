@@ -76,9 +76,9 @@ export function CoinGain({ amount, label, delay = 0, onDone, style, children }: 
   return (
     <Animated.View style={{ opacity: pop.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }), transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }] }}>
       <KCard style={[{ gap: 8, paddingVertical: 8, backgroundColor: '#fffbea' }, style]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
           <View ref={icon} collapsable={false}><Animated.View style={{ transform: [{ scale: hop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }] }}><Coin size={34} /></Animated.View></View>
-          <Text style={{ flex: 1, fontFamily: KF.title, fontSize: 18, color: K.ink }}>{label ?? `+${amount} ${amount === 1 ? 'moeda' : 'moedas'}`}</Text>
+          <Text style={{ flexShrink: 1, fontFamily: KF.title, fontSize: 20, color: K.ink }}>{label ?? `+${amount} ${amount === 1 ? 'moeda' : 'moedas'}`}</Text>
         </View>
         {children}
       </KCard>
@@ -124,23 +124,23 @@ function Coins({ n, from, to }: Omit<Flight, 'id'>) {
   return (
     <>
       {Array.from({ length: n }, (_, i) => {
-        // Pula do cartão, para um instante no ar e corre para o selo, subindo pelo lado direito (sem passar na cara de ninguém).
-        const top = { x: from.x + (i - mid) * 26 + 22, y: from.y - 52 - rnd(i, 3) * 26 }; const c = { x: to.x + 6 - rnd(i, 5) * 60, y: from.y + (to.y - from.y) * 0.3 };
+        // Pula do cartão, para um instante no ar e corre para o selo pela direita (sem passar na cara de ninguém).
+        const top = { x: from.x + (i - mid) * 26 + 22, y: from.y - 52 - rnd(i, 3) * 26 }; const c = { x: to.x + 46 - rnd(i, 5) * 40, y: from.y - 6 - rnd(i, 6) * 40 };
         const at = (t: number) => {
-          if (t < 0.36) { const k = E.out(t / 0.36); return { x: from.x + (top.x - from.x) * k, y: from.y + (top.y - from.y) * k, s: 0.5 + 0.62 * k }; }
+          if (t < 0.36) { const k = E.out(t / 0.36); return { x: from.x + (top.x - from.x) * k, y: from.y + (top.y - from.y) * k, s: 0.5 + 0.62 * k, flip: 0 }; }
           const k = Math.pow((t - 0.36) / 0.64, 1.7), q = 1 - k;
-          return { x: q * q * top.x + 2 * q * k * c.x + k * k * to.x, y: q * q * top.y + 2 * q * k * c.y + k * k * to.y, s: 1.12 - 0.46 * k };
+          return { x: q * q * top.x + 2 * q * k * c.x + k * k * to.x, y: q * q * top.y + 2 * q * k * c.y + k * k * to.y, s: 1.12 - 0.46 * k, flip: 360 * k };
         };
         return (
           <Glide key={i} ms={FLY} delay={i * STEP} style={{ left: -SIZE / 2, top: -SIZE / 2 }}
-            frames={path(t => ({ ...at(t), flip: (540 + (i % 2) * 180) * t, turn: (i - mid) * 10 * (1 - t), o: t === 0 || t === 1 ? 0 : 1 }), 16)}><Coin size={SIZE} /></Glide>
+            frames={path(t => ({ ...at(t), turn: (i - mid) * 10 * (1 - t), o: t === 0 || t === 1 ? 0 : 1 }), 16)}><Coin size={SIZE} /></Glide>
         );
       })}
-      {/* Chegou: faíscas em volta da moeda do selo. */}
+      {/* Chegou: faíscas em volta da moeda do selo (do lado do número, não). */}
       {Array.from({ length: 6 }, (_, i) => {
-        const a = (i / 6) * Math.PI * 2 + 0.4;
+        const a = Math.PI * (0.45 + (i / 5) * 1.1);
         return <Glide key={`f${i}`} ms={420} delay={FLY + (n - 1) * STEP} style={{ left: to.x - 4, top: to.y - 4, width: 8, height: 8, borderRadius: 4, backgroundColor: i % 2 ? '#ffffff' : K.yellow, borderWidth: 1.5, borderColor: K.ink }}
-          frames={path(t => ({ x: Math.cos(a) * 30 * E.out(t), y: Math.sin(a) * 30 * E.out(t), s: 1.1 - 0.8 * t, o: t === 0 || t === 1 ? 0 : 1 }), 6)} />;
+          frames={path(t => ({ x: Math.cos(a) * 36 * E.out(t), y: Math.sin(a) * 36 * E.out(t), s: 1.2 - 0.8 * t, o: t === 0 || t === 1 ? 0 : 1 }), 6)} />;
       })}
     </>
   );
