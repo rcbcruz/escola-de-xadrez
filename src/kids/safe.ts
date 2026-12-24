@@ -15,7 +15,7 @@ const stars = (x: unknown) => pick(x, (v): v is number => isNum(v) && v >= 0 && 
 const OPTIONAL: Record<string, (v: unknown) => boolean> = {
   sound: v => typeof v === 'boolean', calm: v => typeof v === 'boolean', colorblind: v => typeof v === 'boolean', classic: v => typeof v === 'boolean', switched: v => typeof v === 'boolean',
   skin: v => typeof v === 'string', mentor: v => typeof v === 'string', pieces: v => v === 'claras' || v === 'personagens' || v === 'classicas', start: v => v === 'zero' || v === 'pecas' || v === 'joga',
-  coins: isNum, limit: isNum, extra: isObj, daily: isObj, train: isObj, home: isObj, stats: isObj, arena: isObj,
+  coins: isNum, limit: isNum, reviews: isNum, extra: isObj, daily: isObj, train: isObj, home: isObj, stats: isObj, arena: isObj,
 };
 
 /** Perfil com tudo o que o jogo espera, ou `null` quando não dá para aproveitar. Um perfil em ordem volta igual (mesmo objeto). */

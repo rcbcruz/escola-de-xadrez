@@ -2,6 +2,7 @@
 // como num espelho. Cada estilo tem o seu Caminho do Mestre e um desafio final contra um robô treinado naquele
 // estilo. Os jogadores aparecem pelo nome e por fatos reais, sem foto nem desenho deles e sem falas inventadas.
 // (O id `MentorId` e os nomes de arquivo "mentor" ficaram do tempo dos mentores animais.)
+import { moveItem } from './item';
 import type { Bot, Taunts } from './arena';
 import { POS } from './masterGames';
 import { checkMoves, devMoves, fenAfter, mateMoves, safeMoves, safePromotions, stopMateMoves, winningMoves } from './arena';
@@ -42,7 +43,7 @@ export const stageOf = (belts: number) => STAGES.reduce((s, x, i) => (belts >= x
 export const stageName = (_m: Mentor, stage: number) => STAGES[stage].name;
 
 const START = fenAfter('');
-const item = (fen: string, accept: string[], ask: string, why: string, wrong: string) => ({ fen, accept, ask, why, wrong });
+const item = moveItem;
 const move = (items: MoveL['items']): MoveL => ({ type: 'move', items });
 /** Passo de uma partida real (`masterGames.ts`): a posição e as jogadas aceitas vêm conferidas pelo Stockfish. */
 const real = (id: string, i: number, ask: string, why: string, wrong: string) => item(POS[id][i][0], POS[id][i][1], ask, why, wrong);
@@ -59,22 +60,22 @@ export const MENTORS: Mentor[] = [
     path: [
       { id: 'judit1', name: 'Abertura do ataque', say: 'A Judit começava com o peão do rei e já pensava no ataque. Mire no ponto f7!', kind: 'move', level: move([
         item(START, ['e4'], 'Abra caminho para a rainha e o bispo: peão do rei duas casas!', 'O peão no centro abre as diagonais.', 'A Judit começaria pelo peão do rei. Tente de novo!'),
-        item(fenAfter('e4 e5'), ['Nf3'], 'Cavalo para a batalha! Leve-o para perto do centro, ameaçando o peão e5.', 'O cavalo ataca o peão e já ajuda no ataque.', 'Tente o cavalo do lado do rei, perto do centro.'),
-        item(fenAfter('e4 e5 Nf3 Nc6'), ['Bc4'], 'Agora o bispo mira no ponto fraco do preto: o f7!', 'Bispo apontado para o f7: o ataque está pronto!', 'Procure a casa do bispo que aponta para o f7.'),
+        item(() => fenAfter('e4 e5'), ['Nf3'], 'Cavalo para a batalha! Leve-o para perto do centro, ameaçando o peão e5.', 'O cavalo ataca o peão e já ajuda no ataque.', 'Tente o cavalo do lado do rei, perto do centro.'),
+        item(() => fenAfter('e4 e5 Nf3 Nc6'), ['Bc4'], 'Agora o bispo mira no ponto fraco do preto: o f7!', 'Bispo apontado para o f7: o ataque está pronto!', 'Procure a casa do bispo que aponta para o f7.'),
       ]) },
       { id: 'judit2', name: 'Caçador de xeques', say: 'Quem ataca procura os xeques primeiro. Ache um!', kind: 'move', level: move([
-        item('4k3/8/8/8/1B6/2N5/8/R3K3 w - - 0 1', checkMoves('4k3/8/8/8/1B6/2N5/8/R3K3 w - - 0 1'), 'Dê um xeque no rei preto!', 'Xeque! O rei preto precisa fugir.', 'Essa não ataca o rei. Siga as linhas até ele!'),
+        item('4k3/8/8/8/1B6/2N5/8/R3K3 w - - 0 1', checkMoves, 'Dê um xeque no rei preto!', 'Xeque! O rei preto precisa fugir.', 'Essa não ataca o rei. Siga as linhas até ele!'),
         item('7k/8/8/8/8/8/R7/1R4K1 w - - 0 1', ['Ra7', 'Rb7'], 'A escadinha: use uma torre para prender o rei na última fileira.', 'Agora o rei preto não sai da última fileira.', 'Coloque uma torre na sétima fileira, ao lado do rei.'),
-        item('6k1/1R6/8/8/8/8/R7/6K1 w - - 0 1', mateMoves('6k1/1R6/8/8/8/8/R7/6K1 w - - 0 1'), 'O rei está preso. Agora dê o xeque-mate!', 'Xeque-mate da escadinha!', 'Leve a outra torre para a última fileira.'),
+        item('6k1/1R6/8/8/8/8/R7/6K1 w - - 0 1', mateMoves, 'O rei está preso. Agora dê o xeque-mate!', 'Xeque-mate da escadinha!', 'Leve a outra torre para a última fileira.'),
       ]) },
       { id: 'judit3', name: 'Sem medo de entregar peças', say: 'A Judit entregava peças para chegar no rei. Veja esta armadilha famosa dos anos 1700: o atacante entrega até a rainha!', kind: 'move', level: move([
-        item(fenAfter('e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6'), ['Nxe5'], 'O bispo preto prende o seu cavalo na rainha. Ataque mesmo assim: capture o peão e5!', 'Se o preto capturar a sua rainha, vem o mate!', 'Pense como a Judit: o cavalo captura o peão do centro.'),
-        item(fenAfter('e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5 Bxd1'), ['Bxf7+'], 'Ele capturou a rainha! Agora xeque no f7.', 'O rei preto só tem uma casa para fugir.', 'Procure o xeque com o bispo.'),
-        item(fenAfter('e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5 Bxd1 Bxf7+ Ke7'), mateMoves(fenAfter('e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5 Bxd1 Bxf7+ Ke7')), 'Termine com um cavalo: xeque-mate!', 'Mate de Légal! Os cavalos e o bispo venceram sem a rainha.', 'Procure o cavalo que dá xeque no rei preto.'),
+        item(() => fenAfter('e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6'), ['Nxe5'], 'O bispo preto prende o seu cavalo na rainha. Ataque mesmo assim: capture o peão e5!', 'Se o preto capturar a sua rainha, vem o mate!', 'Pense como a Judit: o cavalo captura o peão do centro.'),
+        item(() => fenAfter('e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5 Bxd1'), ['Bxf7+'], 'Ele capturou a rainha! Agora xeque no f7.', 'O rei preto só tem uma casa para fugir.', 'Procure o xeque com o bispo.'),
+        item(() => fenAfter('e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5 Bxd1 Bxf7+ Ke7'), mateMoves, 'Termine com um cavalo: xeque-mate!', 'Mate de Légal! Os cavalos e o bispo venceram sem a rainha.', 'Procure o cavalo que dá xeque no rei preto.'),
       ]) },
       { id: 'judit4', name: 'Ataque final', say: 'O rei preto está sem saída. Dê o golpe final!', kind: 'move', level: move([
-        item('k7/1p6/1P6/8/8/8/8/K2Q4 w - - 0 1', mateMoves('k7/1p6/1P6/8/8/8/8/K2Q4 w - - 0 1'), 'O peão branco vigia o a7. Dê xeque-mate com a rainha!', 'Rainha e peão trabalhando juntos!', 'Ataque a última fileira com a rainha.'),
-        item('6k1/5ppp/8/8/8/8/5PPP/3RK3 w - - 0 1', mateMoves('6k1/5ppp/8/8/8/8/5PPP/3RK3 w - - 0 1'), 'Os peões pretos prendem o próprio rei. Aproveite!', 'Mate do corredor!', 'Leve a torre para a última fileira.'),
+        item('k7/1p6/1P6/8/8/8/8/K2Q4 w - - 0 1', mateMoves, 'O peão branco vigia o a7. Dê xeque-mate com a rainha!', 'Rainha e peão trabalhando juntos!', 'Ataque a última fileira com a rainha.'),
+        item('6k1/5ppp/8/8/8/8/5PPP/3RK3 w - - 0 1', mateMoves, 'Os peões pretos prendem o próprio rei. Aproveite!', 'Mate do corredor!', 'Leve a torre para a última fileira.'),
         item('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', ['Qxf7#'], 'Rainha e bispo miram no mesmo lugar. Xeque-mate!', 'O f7 caiu: o bispo protege a rainha.', 'Olhe o ponto f7: quem mira nele?'),
       ]) },
       { id: 'judit6', name: 'A rainha de presente', say: 'Partida de verdade! Em 1988, com 12 anos, a Judit entregou a rainha para dar xeque-mate. Faça as jogadas dela!', kind: 'move', level: move([
@@ -107,25 +108,25 @@ export const MENTORS: Mentor[] = [
     path: [
       { id: 'kasparov1', name: 'Abertura relâmpago', say: 'A Escocesa: uma abertura antiga que o Kasparov trouxe de volta. Peças para fora e ataque rápido!', kind: 'move', level: move([
         item(START, ['e4'], 'Peão do rei duas casas: abra o caminho!', 'Rainha e bispo já podem sair.', 'O Kasparov começaria pelo peão do rei.'),
-        item(fenAfter('e4 e5'), ['Nf3'], 'Cavalo para fora, rapidinho!', 'Uma peça a mais pronta para a luta.', 'Tire o cavalo do lado do rei.'),
-        item(fenAfter('e4 e5 Nf3 Nc6'), ['d4'], 'Agora abra o centro com o outro peão!', 'O centro abre e as suas peças ganham espaço.', 'Avance o peão da rainha duas casas.'),
-        item(fenAfter('e4 e5 Nf3 Nc6 d4 exd4'), ['Bc4'], 'Não perca tempo recuperando o peão: tire o bispo!', 'Peças fora de casa antes do adversário: é o estilo do Kasparov.', 'Desenvolva o bispo para uma casa ativa.'),
+        item(() => fenAfter('e4 e5'), ['Nf3'], 'Cavalo para fora, rapidinho!', 'Uma peça a mais pronta para a luta.', 'Tire o cavalo do lado do rei.'),
+        item(() => fenAfter('e4 e5 Nf3 Nc6'), ['d4'], 'Agora abra o centro com o outro peão!', 'O centro abre e as suas peças ganham espaço.', 'Avance o peão da rainha duas casas.'),
+        item(() => fenAfter('e4 e5 Nf3 Nc6 d4 exd4'), ['Bc4'], 'Não perca tempo recuperando o peão: tire o bispo!', 'Peças fora de casa antes do adversário: é o estilo do Kasparov.', 'Desenvolva o bispo para uma casa ativa.'),
       ]) },
       { id: 'kasparov2', name: 'Peças para fora!', say: 'Cavalos e bispos saem antes. E não esqueça o roque!', kind: 'move', level: move([
-        item(fenAfter('e4 e5 Nf3 Nc6 Bc4 Bc5'), devMoves(fenAfter('e4 e5 Nf3 Nc6 Bc4 Bc5')), 'Tire mais uma peça de casa ou faça o roque.', 'Mais uma peça pronta!', 'Mexa um cavalo ou um bispo que ainda está em casa, ou faça o roque.'),
-        item(fenAfter('e4 e5 Nc3 Nf6'), devMoves(fenAfter('e4 e5 Nc3 Nf6')), 'Qual peça ainda está dormindo em casa? Acorde-a!', 'Desenvolvimento rápido!', 'Mexa um cavalo ou um bispo que ainda está em casa.'),
-        item(fenAfter('e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Bc5'), ['O-O'], 'Bispo e cavalo já saíram. Proteja o rei com o roque!', 'Rei seguro e torre pronta: agora pode atacar.', 'É hora do roque: rei duas casas para o lado da torre.'),
+        item(() => fenAfter('e4 e5 Nf3 Nc6 Bc4 Bc5'), devMoves, 'Tire mais uma peça de casa ou faça o roque.', 'Mais uma peça pronta!', 'Mexa um cavalo ou um bispo que ainda está em casa, ou faça o roque.'),
+        item(() => fenAfter('e4 e5 Nc3 Nf6'), devMoves, 'Qual peça ainda está dormindo em casa? Acorde-a!', 'Desenvolvimento rápido!', 'Mexa um cavalo ou um bispo que ainda está em casa.'),
+        item(() => fenAfter('e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Bc5'), ['O-O'], 'Bispo e cavalo já saíram. Proteja o rei com o roque!', 'Rei seguro e torre pronta: agora pode atacar.', 'É hora do roque: rei duas casas para o lado da torre.'),
       ]) },
       { id: 'kasparov3', name: 'Os mestres do passado', say: 'O Kasparov estudou muito os grandes do passado. Paris, 1858: Paul Morphy jogou numa ópera e venceu com peças super rápidas. Adivinhe as jogadas dele!', kind: 'move', level: move([
-        item(fenAfter('e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5'), ['Nxb5'], 'O preto avançou o peão b5. Morphy sacrificou o cavalo para abrir caminho. Capture!', 'O cavalo saiu para abrir as linhas!', 'Morphy capturou o peão b5 com uma peça. Qual?'),
-        item(fenAfter('e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8'), ['Rxd7'], 'Agora a torre entra no ataque. Capture no d7!', 'A torre abriu a coluna para a outra torre.', 'A torre captura a peça que está no d7.'),
-        item(fenAfter('e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7'), ['Qb8+'], 'O lance mais famoso: Morphy entregou a rainha com xeque no b8!', 'O cavalo é obrigado a capturar… e vem o mate!', 'A rainha dá xeque na última fileira.'),
-        item(fenAfter('e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8'), mateMoves(fenAfter('e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8')), 'Termine a partida mais famosa da história!', 'Xeque-mate! Morphy venceu com poucas peças, mas todas trabalhando.', 'A torre que sobrou dá o mate.'),
+        item(() => fenAfter('e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5'), ['Nxb5'], 'O preto avançou o peão b5. Morphy sacrificou o cavalo para abrir caminho. Capture!', 'O cavalo saiu para abrir as linhas!', 'Morphy capturou o peão b5 com uma peça. Qual?'),
+        item(() => fenAfter('e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8'), ['Rxd7'], 'Agora a torre entra no ataque. Capture no d7!', 'A torre abriu a coluna para a outra torre.', 'A torre captura a peça que está no d7.'),
+        item(() => fenAfter('e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7'), ['Qb8+'], 'O lance mais famoso: Morphy entregou a rainha com xeque no b8!', 'O cavalo é obrigado a capturar… e vem o mate!', 'A rainha dá xeque na última fileira.'),
+        item(() => fenAfter('e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8'), mateMoves, 'Termine a partida mais famosa da história!', 'Xeque-mate! Morphy venceu com poucas peças, mas todas trabalhando.', 'A torre que sobrou dá o mate.'),
       ]) },
       { id: 'kasparov4', name: 'Ataque relâmpago', say: 'Com as peças fora de casa, o ataque vem rápido. Ache o mate!', kind: 'move', level: move([
         item('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', ['Qxf7#'], 'Rainha e bispo juntos: xeque-mate em uma jogada!', 'Mate rápido!', 'Olhe o ponto f7.'),
-        item('6k1/5ppp/8/8/8/8/5PPP/3RK3 w - - 0 1', mateMoves('6k1/5ppp/8/8/8/8/5PPP/3RK3 w - - 0 1'), 'A torre está pronta. Xeque-mate!', 'Mate do corredor!', 'Leve a torre para a última fileira.'),
-        item('k7/1p6/1P6/8/8/8/8/K2Q4 w - - 0 1', mateMoves('k7/1p6/1P6/8/8/8/8/K2Q4 w - - 0 1'), 'Última! Xeque-mate com a rainha.', 'Raio certeiro!', 'Ataque a última fileira com a rainha.'),
+        item('6k1/5ppp/8/8/8/8/5PPP/3RK3 w - - 0 1', mateMoves, 'A torre está pronta. Xeque-mate!', 'Mate do corredor!', 'Leve a torre para a última fileira.'),
+        item('k7/1p6/1P6/8/8/8/8/K2Q4 w - - 0 1', mateMoves, 'Última! Xeque-mate com a rainha.', 'Raio certeiro!', 'Ataque a última fileira com a rainha.'),
       ]) },
       { id: 'kasparov6', name: 'Cavalos relâmpago', say: 'Partida de verdade! Em 1982, ainda bem jovem, o Kasparov terminou esta partida com um ataque rapidinho dos cavalos.', kind: 'move', level: move([
         real('magerramov', 0, 'Capture o peão f7 com o cavalo, dando xeque!', 'O rei preto foi para o canto.', 'O Kasparov começou com um cavalo. Procure o xeque!'),
@@ -157,23 +158,23 @@ export const MENTORS: Mentor[] = [
     path: [
       { id: 'mequinho1', name: 'Abertura firme', say: 'O Mequinho gostava de começar pelo peão da rainha. Peças bem colocadas e uma defesa firme!', kind: 'move', level: move([
         item(START, ['d4'], 'Comece pelo peão da rainha.', 'Peão firme no centro.', 'O Mequinho começaria pelo peão da rainha.'),
-        item(fenAfter('d4 d5'), ['Bf4'], 'Tire o bispo da casa antes de fechar a muralha.', 'Bispo para fora: ele não fica preso atrás dos peões.', 'Leve o bispo da rainha para fora.'),
-        item(fenAfter('d4 d5 Bf4 Nf6'), ['e3', 'Nf3'], 'Agora feche a muralha: peão e3 ou cavalo f3.', 'Muralha pronta e o rei pode fazer o roque.', 'Proteja o centro com um peão ou um cavalo.'),
+        item(() => fenAfter('d4 d5'), ['Bf4'], 'Tire o bispo da casa antes de fechar a muralha.', 'Bispo para fora: ele não fica preso atrás dos peões.', 'Leve o bispo da rainha para fora.'),
+        item(() => fenAfter('d4 d5 Bf4 Nf6'), ['e3', 'Nf3'], 'Agora feche a muralha: peão e3 ou cavalo f3.', 'Muralha pronta e o rei pode fazer o roque.', 'Proteja o centro com um peão ou um cavalo.'),
       ]) },
       { id: 'mequinho2', name: 'Muralha de proteção', say: 'Uma peça atacada precisa de ajuda. Salve-a!', kind: 'move', level: move([
-        item('4k3/8/8/8/3p4/4B3/8/4K3 w - - 0 1', safeMoves('4k3/8/8/8/3p4/4B3/8/4K3 w - - 0 1'), 'O peão preto ataca o seu bispo. Proteja-o!', 'Bispo a salvo!', 'Assim uma peça sua fica para ser capturada.'),
-        item('4k3/8/8/8/5n2/8/6R1/4K3 w - - 0 1', safeMoves('4k3/8/8/8/5n2/8/6R1/4K3 w - - 0 1'), 'O cavalo preto ataca a sua torre. Onde ela fica segura?', 'Torre segura: 5 pontos guardados.', 'Assim uma peça sua fica para ser capturada.'),
-        item('4k3/8/8/8/6b1/5N2/8/4K3 w - - 0 1', safeMoves('4k3/8/8/8/6b1/5N2/8/4K3 w - - 0 1'), 'O bispo preto ataca o seu cavalo, e ninguém protege ele. Salve-o!', 'Cavalo salvo!', 'Assim uma peça sua fica para ser capturada.'),
+        item('4k3/8/8/8/3p4/4B3/8/4K3 w - - 0 1', safeMoves, 'O peão preto ataca o seu bispo. Proteja-o!', 'Bispo a salvo!', 'Assim uma peça sua fica para ser capturada.'),
+        item('4k3/8/8/8/5n2/8/6R1/4K3 w - - 0 1', safeMoves, 'O cavalo preto ataca a sua torre. Onde ela fica segura?', 'Torre segura: 5 pontos guardados.', 'Assim uma peça sua fica para ser capturada.'),
+        item('4k3/8/8/8/6b1/5N2/8/4K3 w - - 0 1', safeMoves, 'O bispo preto ataca o seu cavalo, e ninguém protege ele. Salve-o!', 'Cavalo salvo!', 'Assim uma peça sua fica para ser capturada.'),
       ]) },
       { id: 'mequinho3', name: 'Segure o ataque', say: 'Em Petrópolis, 1973, o Mequinho não perdeu nenhuma partida: primeiro segurava o ataque, depois contra-atacava. Pare o plano do adversário!', kind: 'move', level: move([
-        item('6k1/5ppp/8/8/8/7N/r4PPP/6K1 w - - 0 1', stopMateMoves('6k1/5ppp/8/8/8/7N/r4PPP/6K1 w - - 0 1'), 'A torre preta quer dar mate na sua última fileira. Impeça!', 'Agora o seu rei tem uma casinha para fugir.', 'Ainda dá mate. Abra uma casinha para o rei!'),
-        item('6k1/5ppp/3b4/8/7q/2N5/5PPP/5RK1 w - - 0 1', stopMateMoves('6k1/5ppp/3b4/8/7q/2N5/5PPP/5RK1 w - - 0 1'), 'Rainha e bispo pretos miram no h2. Defenda!', 'Ataque parado antes de começar.', 'Ainda dá mate no h2. Proteja essa casa!'),
-        item('r5k1/5ppp/8/8/8/7B/5PPP/6K1 w - - 0 1', stopMateMoves('r5k1/5ppp/8/8/8/7B/5PPP/6K1 w - - 0 1'), 'A torre preta pode descer para a sua última fileira. Prepare-se!', 'Muralha com saída: o rei não fica preso.', 'Ainda dá mate. Abra uma casinha para o rei!'),
+        item('6k1/5ppp/8/8/8/7N/r4PPP/6K1 w - - 0 1', stopMateMoves, 'A torre preta quer dar mate na sua última fileira. Impeça!', 'Agora o seu rei tem uma casinha para fugir.', 'Ainda dá mate. Abra uma casinha para o rei!'),
+        item('6k1/5ppp/3b4/8/7q/2N5/5PPP/5RK1 w - - 0 1', stopMateMoves, 'Rainha e bispo pretos miram no h2. Defenda!', 'Ataque parado antes de começar.', 'Ainda dá mate no h2. Proteja essa casa!'),
+        item('r5k1/5ppp/8/8/8/7B/5PPP/6K1 w - - 0 1', stopMateMoves, 'A torre preta pode descer para a sua última fileira. Prepare-se!', 'Muralha com saída: o rei não fica preso.', 'Ainda dá mate. Abra uma casinha para o rei!'),
       ]) },
       { id: 'mequinho4', name: 'Contra-ataque', say: 'Depois de defender, o Mequinho pegava o que o adversário deixou solto!', kind: 'move', level: move([
-        item('4k3/8/8/4r3/8/8/1B6/6K1 w - - 0 1', winningMoves('4k3/8/8/4r3/8/8/1B6/6K1 w - - 0 1'), 'Uma peça preta ficou sozinha. Capture!', 'Contra-ataque: 5 pontos!', 'Olhe as diagonais do bispo.'),
-        item('4k3/8/2q5/8/3N4/8/8/4K3 w - - 0 1', winningMoves('4k3/8/2q5/8/3N4/8/8/4K3 w - - 0 1'), 'Tem uma rainha sem proteção. Ache o caminho!', 'Cavalo capturou a rainha: 9 pontos!', 'Faça um L com o cavalo.'),
-        item('4k3/8/8/8/1b6/8/8/1R2K3 w - - 0 1', winningMoves('4k3/8/8/8/1b6/8/8/1R2K3 w - - 0 1'), 'Mais uma peça solta!', 'A torre subiu e capturou.', 'Siga a coluna da torre.'),
+        item('4k3/8/8/4r3/8/8/1B6/6K1 w - - 0 1', winningMoves, 'Uma peça preta ficou sozinha. Capture!', 'Contra-ataque: 5 pontos!', 'Olhe as diagonais do bispo.'),
+        item('4k3/8/2q5/8/3N4/8/8/4K3 w - - 0 1', winningMoves, 'Tem uma rainha sem proteção. Ache o caminho!', 'Cavalo capturou a rainha: 9 pontos!', 'Faça um L com o cavalo.'),
+        item('4k3/8/8/8/1b6/8/8/1R2K3 w - - 0 1', winningMoves, 'Mais uma peça solta!', 'A torre subiu e capturou.', 'Siga a coluna da torre.'),
       ]) },
       { id: 'mequinho6', name: 'Mequinho com 13 anos', say: 'Partida de verdade! Em 1965, com 13 anos, o Mequinho jogou de pretas e deu este mate com xeques seguidos. Você joga com as pretas!', kind: 'move', level: move([
         real('vasconcellos', 0, 'Você está de pretas. Dê xeque com o cavalo!', 'O rei branco teve que andar.', 'Procure o xeque do cavalo.'),
@@ -208,23 +209,23 @@ export const MENTORS: Mentor[] = [
     path: [
       { id: 'magnus1', name: 'Abertura da estratégia', say: 'O Magnus joga de tudo. Comece pelo Gambito da Dama: calmo e muito forte.', kind: 'move', level: move([
         item(START, ['d4'], 'Comece pelo peão da rainha, duas casas.', 'O peão d4 é protegido pela rainha desde o começo.', 'O Magnus começaria pelo peão da rainha.'),
-        item(fenAfter('d4 d5'), ['c4'], 'Ofereça o peão do lado: é o Gambito da Dama!', 'Se o preto capturar, você recupera o peão depois e fica com o centro.', 'Tente o peão ao lado do peão d4.'),
-        item(fenAfter('d4 d5 c4 e6'), ['Nc3', 'Nf3'], 'Agora traga um cavalo para perto do centro.', 'Peças no centro alcançam mais casas.', 'Mexa um cavalo para perto do centro.'),
+        item(() => fenAfter('d4 d5'), ['c4'], 'Ofereça o peão do lado: é o Gambito da Dama!', 'Se o preto capturar, você recupera o peão depois e fica com o centro.', 'Tente o peão ao lado do peão d4.'),
+        item(() => fenAfter('d4 d5 c4 e6'), ['Nc3', 'Nf3'], 'Agora traga um cavalo para perto do centro.', 'Peças no centro alcançam mais casas.', 'Mexa um cavalo para perto do centro.'),
       ]) },
       { id: 'magnus2', name: 'Rei e torre', say: 'Técnica de mestre: o seu rei ajuda a torre a dar o mate.', kind: 'move', level: move([
-        item('2k5/8/2K5/8/8/8/8/7R w - - 0 1', mateMoves('2k5/8/2K5/8/8/8/8/7R w - - 0 1'), 'Os reis estão frente a frente. Xeque-mate com a torre!', 'O seu rei segura as casas da frente.', 'Leve a torre para a fileira do rei preto.'),
-        item('4k3/8/4K3/8/8/8/8/R7 w - - 0 1', mateMoves('4k3/8/4K3/8/8/8/8/R7 w - - 0 1'), 'De novo! Ache o mate.', 'Rei de frente para o rei: assim a torre dá o mate.', 'A torre ataca a última fileira.'),
-        item('7k/8/6K1/8/8/8/8/1Q6 w - - 0 1', mateMoves('7k/8/6K1/8/8/8/8/1Q6 w - - 0 1'), 'Agora com a rainha.', 'A rainha fecha a última fileira e o rei vigia o resto.', 'Ataque a última fileira com a rainha.'),
+        item('2k5/8/2K5/8/8/8/8/7R w - - 0 1', mateMoves, 'Os reis estão frente a frente. Xeque-mate com a torre!', 'O seu rei segura as casas da frente.', 'Leve a torre para a fileira do rei preto.'),
+        item('4k3/8/4K3/8/8/8/8/R7 w - - 0 1', mateMoves, 'De novo! Ache o mate.', 'Rei de frente para o rei: assim a torre dá o mate.', 'A torre ataca a última fileira.'),
+        item('7k/8/6K1/8/8/8/8/1Q6 w - - 0 1', mateMoves, 'Agora com a rainha.', 'A rainha fecha a última fileira e o rei vigia o resto.', 'Ataque a última fileira com a rainha.'),
       ]) },
       { id: 'magnus3', name: 'O segredo do final', say: 'O Magnus vence muitas partidas no final, com poucas peças. Um peão que chega do outro lado vira rainha!', kind: 'move', level: move([
-        item('8/4P3/8/4K3/8/8/8/k7 w - - 0 1', safePromotions('8/4P3/8/4K3/8/8/8/k7 w - - 0 1'), 'Leve o peão até o fim e transforme em rainha!', 'Uma rainha nova: agora o mate fica fácil.', 'Ande com o peão até a última fileira.'),
-        item('3k4/1P6/2K5/8/8/8/8/8 w - - 0 1', safePromotions('3k4/1P6/2K5/8/8/8/8/8 w - - 0 1'), 'Promova o peão sem deixar o rei preto capturar a rainha.', 'O seu rei protege a rainha nova.', 'Promova numa casa que o seu rei protege.'),
-        item('8/6P1/5k2/8/8/8/8/K7 w - - 0 1', safePromotions('8/6P1/5k2/8/8/8/8/K7 w - - 0 1'), 'Cuidado: o rei preto está perto. Onde a rainha nova fica segura?', 'Rainha longe do rei preto: segura!', 'O rei preto pode capturar ali. Escolha outra casa.'),
+        item('8/4P3/8/4K3/8/8/8/k7 w - - 0 1', safePromotions, 'Leve o peão até o fim e transforme em rainha!', 'Uma rainha nova: agora o mate fica fácil.', 'Ande com o peão até a última fileira.'),
+        item('3k4/1P6/2K5/8/8/8/8/8 w - - 0 1', safePromotions, 'Promova o peão sem deixar o rei preto capturar a rainha.', 'O seu rei protege a rainha nova.', 'Promova numa casa que o seu rei protege.'),
+        item('8/6P1/5k2/8/8/8/8/K7 w - - 0 1', safePromotions, 'Cuidado: o rei preto está perto. Onde a rainha nova fica segura?', 'Rainha longe do rei preto: segura!', 'O rei preto pode capturar ali. Escolha outra casa.'),
       ]) },
       { id: 'magnus4', name: 'Trocas inteligentes', say: 'Quem planeja bem não deixa peça de graça e captura o que o outro esqueceu.', kind: 'move', level: move([
-        item('4k3/8/8/2b5/8/8/8/4K1N1 w - - 0 1', safeMoves('4k3/8/8/2b5/8/8/8/4K1N1 w - - 0 1'), 'Faça uma jogada que não deixe nenhuma peça sua sem proteção.', 'Calma e segurança: assim joga o Magnus.', 'Assim uma peça sua fica para ser capturada.'),
-        item('4k3/8/8/8/3n4/8/8/3RK3 w - - 0 1', winningMoves('4k3/8/8/8/3n4/8/8/3RK3 w - - 0 1'), 'Tem uma peça preta sozinha. Capture!', 'Ganhou 3 pontos sem perder nada.', 'Siga a linha da torre.'),
-        item('4k3/8/8/1q6/8/8/4B3/4K3 w - - 0 1', winningMoves('4k3/8/8/1q6/8/8/4B3/4K3 w - - 0 1'), 'A rainha preta ficou numa diagonal perigosa…', 'Você ganhou a rainha: 9 pontos!', 'Olhe as diagonais do bispo.'),
+        item('4k3/8/8/2b5/8/8/8/4K1N1 w - - 0 1', safeMoves, 'Faça uma jogada que não deixe nenhuma peça sua sem proteção.', 'Calma e segurança: assim joga o Magnus.', 'Assim uma peça sua fica para ser capturada.'),
+        item('4k3/8/8/8/3n4/8/8/3RK3 w - - 0 1', winningMoves, 'Tem uma peça preta sozinha. Capture!', 'Ganhou 3 pontos sem perder nada.', 'Siga a linha da torre.'),
+        item('4k3/8/8/1q6/8/8/4B3/4K3 w - - 0 1', winningMoves, 'A rainha preta ficou numa diagonal perigosa…', 'Você ganhou a rainha: 9 pontos!', 'Olhe as diagonais do bispo.'),
       ]) },
       { id: 'magnus6', name: 'Magnus com 13 anos', say: 'Partida de verdade! Em 2004, com 13 anos, o Magnus entregou peças para chegar no rei e ganhou o prêmio de partida mais bonita do torneio.', kind: 'move', level: move([
         real('ernst1', 0, 'Entregue o cavalo em g6!', 'O preto capturou o cavalo, e a coluna h abriu para as peças brancas.', 'O Magnus levou um cavalo até g6.'),
@@ -260,23 +261,23 @@ export const MENTORS: Mentor[] = [
     path: [
       { id: 'fischer1', name: '1.e4, o melhor', say: 'O Fischer começava quase sempre com o peão do rei. Ele dizia que era o melhor começo!', kind: 'move', level: move([
         item(START, ['e4'], 'Peão do rei duas casas, como o Fischer!', 'O centro é seu e as peças podem sair.', 'O Fischer começaria pelo peão do rei.'),
-        item(fenAfter('e4 e5'), ['Nf3'], 'Agora o cavalo: ele ataca o peão e5.', 'Peça para fora com ameaça: jogada clara.', 'Tire o cavalo do lado do rei, perto do centro.'),
-        item(fenAfter('e4 e5 Nf3 Nc6'), ['Bb5'], 'A Espanhola, a abertura preferida do Fischer: bispo ataca o cavalo que protege o e5.', 'O bispo já pressiona o centro preto.', 'Leve o bispo até o cavalo preto.'),
+        item(() => fenAfter('e4 e5'), ['Nf3'], 'Agora o cavalo: ele ataca o peão e5.', 'Peça para fora com ameaça: jogada clara.', 'Tire o cavalo do lado do rei, perto do centro.'),
+        item(() => fenAfter('e4 e5 Nf3 Nc6'), ['Bb5'], 'A Espanhola, a abertura preferida do Fischer: bispo ataca o cavalo que protege o e5.', 'O bispo já pressiona o centro preto.', 'Leve o bispo até o cavalo preto.'),
       ]) },
       { id: 'fischer2', name: 'A variante Fischer', say: 'Uma ideia que leva o nome dele: trocar o bispo pelo cavalo e deixar os peões pretos dobrados.', kind: 'move', level: move([
-        item(fenAfter('e4 e5 Nf3 Nc6 Bb5 a6'), ['Bxc6'], 'O peão preto ataca o bispo. Faça a troca: capture o cavalo!', 'Agora os peões pretos ficam dobrados.', 'Capture o cavalo com o bispo.'),
-        item(fenAfter('e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6'), ['O-O'], 'Agora o lance do Fischer: rei seguro com o roque!', 'Rei seguro e a torre pronta para o centro.', 'É hora do roque: rei duas casas para o lado da torre.'),
-        item('4k3/8/8/8/8/2n5/8/2R1K3 w - - 0 1', winningMoves('4k3/8/8/8/8/2n5/8/2R1K3 w - - 0 1'), 'Ficou uma peça preta sozinha. Capture!', 'Peça ganha sem perder nada.', 'Siga a coluna da torre.'),
+        item(() => fenAfter('e4 e5 Nf3 Nc6 Bb5 a6'), ['Bxc6'], 'O peão preto ataca o bispo. Faça a troca: capture o cavalo!', 'Agora os peões pretos ficam dobrados.', 'Capture o cavalo com o bispo.'),
+        item(() => fenAfter('e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6'), ['O-O'], 'Agora o lance do Fischer: rei seguro com o roque!', 'Rei seguro e a torre pronta para o centro.', 'É hora do roque: rei duas casas para o lado da torre.'),
+        item('4k3/8/8/8/8/2n5/8/2R1K3 w - - 0 1', winningMoves, 'Ficou uma peça preta sozinha. Capture!', 'Peça ganha sem perder nada.', 'Siga a coluna da torre.'),
       ]) },
       { id: 'fischer3', name: 'Nada de graça', say: 'O Fischer jogava com precisão: não deixava peça solta e pegava toda peça que o outro esquecia.', kind: 'move', level: move([
-        item('4k3/8/3r4/8/8/8/8/3QK3 w - - 0 1', winningMoves('4k3/8/3r4/8/8/8/8/3QK3 w - - 0 1'), 'A torre preta ficou sem proteção. Ache a captura!', 'Ganhou 5 pontos!', 'Siga a coluna da rainha.'),
-        item('4k3/8/8/8/8/5p2/6B1/4K3 w - - 0 1', safeMoves('4k3/8/8/8/8/5p2/6B1/4K3 w - - 0 1'), 'O peão preto ataca o seu bispo. Resolva sem deixar nada de graça!', 'Bispo a salvo!', 'Assim uma peça sua fica para ser capturada.'),
-        item('4k3/8/8/2q5/8/3N4/8/4K3 w - - 0 1', winningMoves('4k3/8/8/2q5/8/3N4/8/4K3 w - - 0 1'), 'Tem uma peça grande sem proteção perto do seu cavalo…', 'Rainha capturada: 9 pontos!', 'Faça um L com o cavalo.'),
+        item('4k3/8/3r4/8/8/8/8/3QK3 w - - 0 1', winningMoves, 'A torre preta ficou sem proteção. Ache a captura!', 'Ganhou 5 pontos!', 'Siga a coluna da rainha.'),
+        item('4k3/8/8/8/8/5p2/6B1/4K3 w - - 0 1', safeMoves, 'O peão preto ataca o seu bispo. Resolva sem deixar nada de graça!', 'Bispo a salvo!', 'Assim uma peça sua fica para ser capturada.'),
+        item('4k3/8/8/2q5/8/3N4/8/4K3 w - - 0 1', winningMoves, 'Tem uma peça grande sem proteção perto do seu cavalo…', 'Rainha capturada: 9 pontos!', 'Faça um L com o cavalo.'),
       ]) },
       { id: 'fischer4', name: 'Golpe limpo', say: 'Quando a posição está clara, o Fischer terminava a partida sem perder tempo. Ache o mate!', kind: 'move', level: move([
-        item('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', mateMoves('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1'), 'Os peões prendem o rei preto. Xeque-mate!', 'Mate do corredor!', 'Leve a torre para a última fileira.'),
-        item('6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1', mateMoves('6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1'), 'O rei preto está cercado pelas próprias peças. O cavalo dá o mate!', 'Mate sufocado: o rei não tem para onde ir!', 'Procure o salto do cavalo que dá xeque.'),
-        item('1k6/8/1K6/8/8/8/8/7Q w - - 0 1', mateMoves('1k6/8/1K6/8/8/8/8/7Q w - - 0 1'), 'O seu rei ajuda. Xeque-mate com a rainha!', 'Rei e rainha juntos: mate!', 'Ataque a última fileira com a rainha.'),
+        item('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', mateMoves, 'Os peões prendem o rei preto. Xeque-mate!', 'Mate do corredor!', 'Leve a torre para a última fileira.'),
+        item('6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1', mateMoves, 'O rei preto está cercado pelas próprias peças. O cavalo dá o mate!', 'Mate sufocado: o rei não tem para onde ir!', 'Procure o salto do cavalo que dá xeque.'),
+        item('1k6/8/1K6/8/8/8/8/7Q w - - 0 1', mateMoves, 'O seu rei ajuda. Xeque-mate com a rainha!', 'Rei e rainha juntos: mate!', 'Ataque a última fileira com a rainha.'),
       ]) },
       { id: 'fischer6', name: 'A Partida do Século', say: 'Partida de verdade! Em 1956, com 13 anos, o Fischer jogou de pretas e entregou a rainha. Ela ficou conhecida como "a Partida do Século". Você joga com as pretas!', kind: 'move', level: move([
         real('century1', 0, 'A rainha preta está atacada… e o Fischer deixou! Leve o bispo para e6.', 'O bispo vai ganhar muitas peças em troca da rainha.', 'O Fischer mexeu o bispo, não a rainha.'),

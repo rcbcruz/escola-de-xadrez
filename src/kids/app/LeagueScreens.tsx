@@ -6,6 +6,7 @@ import { botById, BotId, BOTS, nextTrainLevel, o, PREP, seasonBot, TRAIN_START, 
 import { ArenaGame, ArenaList } from '../Arena';
 import { MoveGame } from '../Levels';
 import { dailyOf, Kid } from '../profiles';
+import type { Played } from '../replay';
 import { Victory } from '../Result';
 import { Robot, RobotArt } from '../Robot';
 import { isSeason } from '../season';
@@ -15,10 +16,14 @@ import { SkinPrize } from '../Pieces';
 import { Coin, K, KBtn, KCard, KF } from '../ui';
 import { Pop } from './bits';
 import { Page, useKidApp } from './ctx';
+import { ReplayCard } from './ReplayScreen';
 import type { KView } from './views';
 
 /** O chefão do evento joga no nível do Torneio sem fim da criança. */
 const botFor = (kid: Kid, id: BotId) => (isSeason(id) ? seasonBot(id, kid.train?.level ?? 8) : botById(id));
+
+/** Rever uma partida da Liga ou do torneio, com as peças do adversário. */
+const replayView = (game: Played[], bot: { id: string }): KView => ({ k: 'replay', game, foe: skinOfBot(bot.id)?.id ?? 'turma', back: { k: 'league' } });
 
 export function LeagueScreen() {
   const { kid, go } = useKidApp();
@@ -65,6 +70,7 @@ export function LeagueGameScreen({ v }: { v: Extract<KView, { k: 'leagueGame' }>
   return (
     <Page>
       <ArenaGame bot={bot} kid={kid} px={px} onSay={say} onPrep={() => go({ k: 'leaguePrep', bot: bot.id, run: Date.now() })} onExit={() => go({ k: 'league' })}
+        onReplay={game => go(replayView(game, bot))}
         onEnd={(r, stars) => {
           countEvent(`xequinho/liga/${r}`); const coins = leagueCoins(r, stars, bot.boss);
           got.current = { first: r === 'win' && !(kid.arena?.[bot.id]?.wins), coins };
@@ -73,7 +79,7 @@ export function LeagueGameScreen({ v }: { v: Extract<KView, { k: 'leagueGame' }>
             return { ...k, coins: coinsOf(k) + coins, arena: { ...(k.arena ?? {}), [bot.id]: { wins: rec.wins + (won ? 1 : 0), games: rec.games + 1, stars: Math.max(rec.stars, stars) } }, daily: won ? { ...d, levels: d.levels + 1, stars: d.stars + stars } : k.daily };
           });
         }}
-        onWin={(stars, note) => go({ k: 'leagueWin', bot: bot.id, stars, note, ...got.current })} />
+        onWin={(stars, note, game) => go({ k: 'leagueWin', bot: bot.id, stars, note, game, ...got.current })} />
     </Page>
   );
 }
@@ -95,6 +101,7 @@ export function LeagueWinScreen({ v }: { v: Extract<KView, { k: 'leagueWin' }> }
           </KCard>
         ) : null}
         <Pop delay={2200}><KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, backgroundColor: '#fffbea' }}><Coin size={34} /><Text style={{ flex: 1, fontFamily: KF.title, fontSize: 18, color: K.ink }}>+{v.coins} moedas para a Loja!</Text></KCard></Pop>
+        {v.game.length > 3 ? <ReplayCard onPress={() => go(replayView(v.game, bot))} /> : null}
         {/* Primeira vitória: as peças do adversário vão para a criança. */}
         {v.first && prize ? <SkinPrize skin={prize} kid={kid} onUse={() => { save(k => ({ ...k, skin: prize.id })); sfx('magic'); }} onSee={() => go({ k: 'colecao' })} /> : null}
         {v.first && next ? (
@@ -126,10 +133,10 @@ export function TrainGameScreen() {
   return (
     <Page>
       <ArenaGame bot={trainBot(from)} kid={kid} px={px} onSay={say} onWin={() => {}} onExit={() => go({ k: 'league' })} exitLabel="Voltar para a Liga"
-        onEnd={(r, stars) => {
+        onEnd={(r, stars, game) => {
           const to = nextTrainLevel(from, r, stars); const coins = leagueCoins(r, stars, 0);
           save(k => { const t = k.train ?? { level: TRAIN_START, games: 0, wins: 0, best: TRAIN_START }; return { ...k, coins: coinsOf(k) + coins, train: { level: to, games: t.games + 1, wins: t.wins + (r === 'win' ? 1 : 0), best: Math.max(t.best, to) } }; });
-          setTimeout(() => go({ k: 'trainEnd', r, stars, from, to, coins }), r === 'win' ? 1800 : 1200);
+          setTimeout(() => go({ k: 'trainEnd', r, stars, from, to, coins, game }), r === 'win' ? 1800 : 1200);
         }} />
     </Page>
   );
@@ -153,6 +160,7 @@ export function TrainEndScreen({ v }: { v: Extract<KView, { k: 'trainEnd' }> }) 
           {v.coins ? <Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }}>+{v.coins} moedas para a Loja</Text> : null}
           <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.mute }}>Seu recorde: nível {kid.train?.best ?? v.to}</Text>
         </KCard>
+        {v.game.length > 3 ? <ReplayCard onPress={() => go(replayView(v.game, trainBot(v.from)))} /> : null}
       </View>
     </Page>
   );

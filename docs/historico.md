@@ -68,6 +68,7 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 - **Base confiável (#76, 24/12):** cópia do perfil por link (área dos pais), dados conferidos ao abrir, tela de erro amigável, app adulto carregado à parte (o link do Xequinho baixa uns 25% menos), cartão bonito ao mandar o link e um teste automático que abre o app e joga em todo pull request.
 - **Código das telas reorganizado (#77, 24/12):** o `KidsApp.tsx` passou de 70 KB para 12 KB; cada grupo de telas tem o seu arquivo em `src/kids/app/`. Nada mudou para a criança (fotos das telas iguais antes e depois).
 - **Toque com folga e área dos pais (#78, 24/12):** tocar ou soltar a peça pertinho da casa certa vale; a primeira vez vai mais direto para o jogo; a área dos pais ganhou tempo combinado por dia (opcional), ajustes recolhidos e a página de privacidade, com a opção de não participar da contagem.
+- **Rever a partida (#79, 24/12):** no fim de cada partida a criança revê a melhor jogada e tenta de novo até duas posições em que podia ter jogado melhor. O app também abre mais rápido, porque as respostas das aulas só são calculadas na hora.
 
 ## Pendente (está nas Issues)
 
@@ -97,7 +98,7 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 
 1. O pedido vira uma issue.
 2. Criar uma branch por tarefa e abrir um Pull Request com prints.
-3. O Rodrigo junta o PR, e só então o site publica.
+3. O Claude junta o PR quando o check fica verde (autorizado em dez/2026), e só então o site publica.
 4. Toda regra nova vai para o `CLAUDE.md` no mesmo PR.
 
 Regras fixas:

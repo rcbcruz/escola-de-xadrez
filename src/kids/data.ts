@@ -1,4 +1,5 @@
 // Conteúdo do setor Kids: personagens, mundos e fases. Tudo original (personagens próprios do rcpolgar).
+import { moveItem } from './item';
 import { Kind, Piece } from './engine';
 import { doubleMoves, forkMoves, pinMoves } from './tactics';
 
@@ -252,10 +253,10 @@ NEW_LEVELS.rei.push({ id: 'k7', name: 'Xeque-mate!', say: 'Dê xeque-mate: ataqu
 
 // Escola de Táticas (dez/2026): depois da trilha, um mundo novo por tema. As jogadas certas são calculadas
 // (`forkMoves`, `pinMoves`, `doubleMoves` em tactics.ts); `test:kids` confere que toda posição tem resposta.
-const tq = (fen: string, accept: string[], ask: string, why: string, wrong: string) => ({ fen, accept, ask, why, wrong });
-const fork = (fen: string, ask: string, why: string) => tq(fen, forkMoves(fen), ask, why, 'Procure uma casa de onde a peça ataque duas peças pretas ao mesmo tempo.');
-const pin = (fen: string, ask: string, why: string) => tq(fen, pinMoves(fen), ask, why, 'Procure a linha em que uma peça preta fica na frente de outra mais valiosa.');
-const dbl = (fen: string, ask: string, why: string) => tq(fen, doubleMoves(fen), ask, why, 'Procure uma jogada que ameace duas coisas de uma vez.');
+const tq = moveItem;
+const fork = (fen: string, ask: string, why: string) => tq(fen, forkMoves, ask, why, 'Procure uma casa de onde a peça ataque duas peças pretas ao mesmo tempo.');
+const pin = (fen: string, ask: string, why: string) => tq(fen, pinMoves, ask, why, 'Procure a linha em que uma peça preta fica na frente de outra mais valiosa.');
+const dbl = (fen: string, ask: string, why: string) => tq(fen, doubleMoves, ask, why, 'Procure uma jogada que ameace duas coisas de uma vez.');
 WORLDS.push(
   {
     id: 'garfo', extra: true, tactic: true, name: 'Garfo', hero: 'n', char: 'Caco, o Cavalo', color: '#ff9a3d', sticker: 'Caco do garfo',

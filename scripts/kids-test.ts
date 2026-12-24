@@ -1,14 +1,15 @@
 // Confere as fases do Kids: par mínimo das coletas, rodadas de fuga possíveis, quiz e mates.
 import { Chess } from 'chess.js';
 import { CORE, TRAIL, WORLDS } from '../src/kids/data';
-import { dailyLevel } from '../src/kids/daily';
+import { dailyLevel, rng } from '../src/kids/daily';
 import { activeSeason, easter, SEASONS } from '../src/kids/season';
 import { SKINS } from '../src/kids/skins';
 import { BODIES } from '../src/kids/bodies';
 import { BOARD_SHAPES, boardPaint, lum } from '../src/kids/boardPieces';
 import { addCopy, fixKid, fixKids, mergeKid, packKid, unpackKid } from '../src/kids/safe';
 import { stageOf } from '../src/kids/stage';
-import { botById } from '../src/kids/arena';
+import { botById, botMove } from '../src/kids/arena';
+import { MAX_RETRY, Played, replayOf } from '../src/kids/replay';
 import { BADGES, badgesOf } from '../src/kids/badges';
 import { unlockAll } from '../src/kids/testKid';
 import { DROP_SLACK, nearSquare, TAP_SLACK } from '../src/components/snap';
@@ -101,6 +102,25 @@ console.log('ok escola de táticas');
   if (e(2025) !== '2025-04-20' || e(2026) !== '2026-04-05' || e(2027) !== '2027-03-28') fail('data da Páscoa');
   for (const s of SEASONS) { if (!SKINS.some(k => k.from === s.id && k.season === s.id)) fail(`evento ${s.id} sem peças`); if (botById(s.id).name !== s.boss) fail(`evento ${s.id} sem chefão`); }
   console.log('ok eventos da época');
+}
+// Rever a partida: acha a melhor jogada e as horas de tentar de novo, com respostas certas.
+{
+  const game = (moves: string) => { const c = new Chess(); const out: Played[] = []; for (const san of moves.split(' ')) { if (c.turn() === 'w') out.push({ pre: c.fen(), san }); c.move(san); } return out; };
+  const mate = replayOf(game('e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7#')); if (mate.best?.san !== 'Qxf7#' || mate.retry.length) fail('mate do pastor mal revisto');
+  // A rainha entra onde o peão captura: perdeu a rainha; antes disso, nada para rever.
+  const lost = replayOf(game('e4 e5 Qh5 g6 Qg5 Nc6 Qg4 d5 Qxg6 hxg6 d3 d4')); if (!lost.retry.some(r => r.kind === 'perdeu' && r.ask.includes('a sua rainha')) || lost.retry.some(r => r.accept.includes('Qxg6'))) fail('rainha perdida não apareceu');
+  const missed = replayOf(game('e4 e5 Bc4 Nc6 Qh5 Nf6 a3 a6 b3 b6')); if (missed.retry[0]?.kind !== 'mate' || !missed.retry[0].accept.includes('Qxf7#')) fail('xeque-mate perdido não apareceu');
+  const free = replayOf(game('e4 e5 Nf3 Qg5 h3 h6 a3 a6')); if (free.retry[0]?.kind !== 'solta' || !free.retry[0].accept.includes('Nxg5')) fail('peça solta não apareceu');
+  if (replayOf([]).best || replayOf([]).retry.length) fail('partida vazia');
+  // Partidas inteiras: toda pergunta tem resposta válida, nem toda jogada serve e a própria jogada da partida nunca é a resposta.
+  const r = rng('rever'); let asked = 0;
+  for (let g = 0; g < 4; g++) {
+    const c = new Chess(); const g1: Played[] = [];
+    while (!c.isGameOver() && c.history().length < 80) { const pre = c.fen(); const m = botMove(pre, 'bip', r); if (!m) break; const mv = c.move(m); if (mv.color === 'w') g1.push({ pre, san: mv.san }); }
+    const R = replayOf(g1); if (R.retry.length > MAX_RETRY || R.moves !== g1.length) fail('replay com perguntas demais');
+    for (const q of R.retry) { asked++; const all = new Chess(q.fen).moves(); if (!q.accept.length || q.accept.length >= all.length || q.accept.some(a => !all.includes(a)) || q.accept.includes(g1[q.n].san) || !q.ask || !q.why || !q.wrong) fail(`pergunta ruim no replay: ${q.fen} ${q.kind} ${q.accept}`); }
+  }
+  console.log(`ok rever a partida (${asked} perguntas em 4 partidas)`);
 }
 // Mira com folga: perto da casa certa vale; longe, ou no meio de duas, não.
 {

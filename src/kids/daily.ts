@@ -8,7 +8,7 @@ import { freeCapture, mateMoves, safeMoves, winningMoves } from './arena';
 export const dayKey = (d = new Date()) => d.toLocaleDateString('sv-SE');
 
 /** Sorteio com semente (mesmo dia = mesmos problemas). */
-function rng(seed: string) {
+export function rng(seed: string) {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
   let a = h >>> 0;
