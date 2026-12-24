@@ -9,7 +9,8 @@ import { BattleGame, CollectGame, EscapeGame, FriendlyGame, MateGame, MoveGame, 
 import { MentorArt } from '../Mentor';
 import { EvolveCard, kidStage, MasterTrack } from '../MentorScreens';
 import { PieceCard } from '../PieceCard';
-import { firstGameDone, trailDone } from '../profiles';
+import { nextGoal } from '../goal';
+import { firstGameDone } from '../profiles';
 import { Victory } from '../Result';
 import { sfx } from '../sfx';
 import { Bubble, DialogBar, Dots, K, KBtn, KCard, KF, KidPiece, Lock, speak, Star, WithBoard } from '../ui';
@@ -165,8 +166,9 @@ export function ResultScreen({ v }: { v: Extract<KView, { k: 'result' }> }) {
     if (next) return [`Próxima: ${next.name}`, () => play(w, next)];
     if (nextTrick) return [`Próximo truque: ${nextTrick.name}`, () => enter(nextTrick)];
     if (nextWorld) return [`Ir para ${nextWorld.name}`, () => enter(nextWorld)];
+    // Primeiro a Festa (o fim da trilha), depois o campeão: o JOGAR do mapa leva à escolha.
+    if (nextGoal(after).k === 'party') return ['Ir para a Festa da Coroação!', () => go({ k: 'party' })];
     if (pickStyle) return ['Escolher meu campeão!', () => go({ k: 'mentorPick' })];
-    if (trailDone(after) && !kid.seen.includes('coroacao')) return ['Ir para a Festa da Coroação!', () => go({ k: 'party' })];
     return ['Ver meu álbum', () => go({ k: 'album' })];
   })();
   return (

@@ -5,15 +5,15 @@ import { Badge, newBadges, takeBadges } from '../badges';
 import { MedalDrop, NewBadge } from '../Badges';
 import { BottomBar, Icons, PlayButton } from '../Chrome';
 import { CalendarIcon, doneToday } from '../DailyScreens';
-import type { Level } from '../data';
+import { nextGoal } from '../goal';
 import { XLogo } from '../Logo';
 import { TrailMap } from '../Map';
 import { MentorArt } from '../Mentor';
 import { kidStage } from '../MentorScreens';
 import { MENTORS } from '../mentors';
-import { dailyOf, firstGameDone, minutesLeft, nextLevel, totalStars, worldDone } from '../profiles';
+import { dailyOf, firstGameDone, minutesLeft, totalStars, worldDone } from '../profiles';
 import { RobotArt } from '../Robot';
-import { BOTS } from '../arena';
+import { BOTS, o } from '../arena';
 import { activeSeason } from '../season';
 import { sfx } from '../sfx';
 import { COINS, coinsOf } from '../skins';
@@ -22,22 +22,32 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ContinueCard } from './ContinueCard';
 import { Page, useKidApp } from './ctx';
 import { ExtrasCard, GoldPop, MapTile, Missions, SeasonCard, TacticsCard, TimeLeft } from './MapCards';
-import { worldById } from './views';
+
+/** O botão JOGAR: a cara e o nome do que vem agora (ver `nextGoal`), aberto direto. */
+function Play() {
+  const { kid, go, enter, play } = useKidApp(); const g = nextGoal(kid);
+  switch (g.k) {
+    case 'level': return <PlayButton hero={g.w.hero} color={g.w.color} sub={g.l.name} onPress={() => (kid.seen.includes(g.w.id) ? play(g.w, g.l) : enter(g.w))} />;
+    case 'party': return <PlayButton hero="p" color="#ffb3c7" sub="Festa da Coroação" onPress={() => go({ k: 'party' })} />;
+    case 'pick': return <PlayButton art={<MentorArt id={MENTORS[0].id} size={58} />} color="#ffffff" sub="Escolha seu campeão" onPress={() => go({ k: 'mentorPick' })} />;
+    // Chefão abre pela entrada dele (a própria partida começa pelo palco escuro).
+    case 'bot': return <PlayButton art={<RobotArt color={g.bot.color} size={58} look={g.bot.look} mood={g.bot.boss ? 'bravo' : 'feliz'} />} color={g.bot.boss ? '#2b2547' : '#ffffff'} sub={`contra ${o(g.bot)}`} onPress={() => go({ k: 'leagueGame', bot: g.bot.id, run: Date.now() })} />;
+    case 'train': return <PlayButton art={<RobotArt color={g.bot.color} size={58} mood="bravo" />} color="#ffffff" sub={`Torneio sem fim, nível ${g.bot.level}`} onPress={() => go({ k: 'trainGame', run: Date.now() })} />;
+  }
+}
 
 export default function MapScreen() {
-  const { kid, save, go, enter, play, mentor, W } = useKidApp(); const ins = useSafeAreaInsets();
+  const { kid, save, go, enter, mentor, W } = useKidApp(); const ins = useSafeAreaInsets();
   const [gold, setGold] = useState(false); const [medals, setMedals] = useState<Badge[]>([]);
   const mw = Math.min(W - 32, 528); const played = firstGameDone(kid); const pawns = worldDone(kid, 'peao');
-  const nl = nextLevel(kid) as (Level & { world: string }) | null; const nw = nl ? worldById(nl.world) : null;
   const left = minutesLeft(kid); const badges = newBadges(kid); const season = activeSeason();
   return (
     <>
       <Page bottom={110}>
         <View style={{ gap: 10, alignItems: 'center' }}>
           <XLogo height={Math.min(56, mw / 7)} />
-          {/* O caminho óbvio: um botão grande que leva direto para a próxima fase. */}
-          {nl && nw ? <PlayButton hero={nw.hero} color={nw.color} sub={nl.name} onPress={() => (kid.seen.includes(nw.id) ? play(nw, nl) : enter(nw))} />
-            : played ? <PlayButton hero="k" color="#8e9bff" sub="Liga dos Robôs" onPress={() => go({ k: 'league' })} /> : null}
+          {/* O caminho óbvio: um botão grande que leva direto para o próximo passo da aventura. */}
+          <Play />
           <ContinueCard />
           {badges.length ? <NewBadge list={badges} onTake={() => { setMedals(badges); save(takeBadges); }} /> : null}
           {/* O tempo combinado com os pais fica à vista, sem susto quando acaba. */}

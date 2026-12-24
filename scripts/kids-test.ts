@@ -21,6 +21,7 @@ import { chooseLine, ENGINE, FOES, freeBot, jsMove, lastPick, RATINGS } from '..
 import { BADGE_COINS, BADGES, badgesOf, newBadges, takeBadges } from '../src/kids/badges';
 import { unlockAll } from '../src/kids/testKid';
 import { DROP_SLACK, nearSquare, TAP_SLACK } from '../src/components/snap';
+import { nextGoal } from '../src/kids/goal';
 import { countToday, dailyOf, firstGameDone, minutesLeft, MISSIONS, nextLevel, skipBasics, today } from '../src/kids/profiles';
 import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, Board, danger, heroMoves, riskyMove, VALUE, warnAfter } from '../src/kids/engine';
 let bad = 0; const fail = (m: string) => { console.log('ERRO', m); bad++; };
@@ -417,5 +418,34 @@ console.log('trilha:', TRAIL.map(w => `${w.id}(${w.levels.filter(l => !l.bonus).
   const only = purgeKid({ kids: '[]', 'kids.bak': JSON.stringify([k('n', 'Nina')]) }, 'n');
   if (only['kids.bak'] !== undefined) fail('a reserva guardou o último perfil apagado');
   console.log('ok lixeira');
+}
+// O fio da aventura (JOGAR): um perfil em cada capítulo, e ninguém volta atrás.
+{
+  const blank: any = { id: 'x', name: 'T', avatar: 'p', age: 'medio', voice: false, stars: {}, seen: [], minutes: {}, belts: [], created: 0 };
+  const done = skipBasics(blank, 'joga'); const trail = { ...done, start: undefined };
+  const seen = { ...trail, seen: ['coroacao'] }; const champ = { ...seen, mentor: 'judit' };
+  const beat = (...ids: string[]) => Object.fromEntries(ids.map(id => [id, { wins: 1, games: 1, stars: 1 }]));
+  const is = (name: string, k: any, want: string) => {
+    const g = nextGoal(k); const got = g.k === 'level' ? `level ${g.l.id}` : g.k === 'bot' ? `bot ${g.bot.id}` : g.k === 'train' ? `train ${g.bot.level}` : g.k;
+    if (got !== want) fail(`JOGAR (${name}): ${got}, esperado ${want}`);
+  };
+  is('perfil novo', blank, 'level p1');
+  is('sabe as peças', skipBasics(blank, 'pecas'), 'level p3');
+  is('trilha feita', trail, 'party');
+  is('mestre antigo, sem a Festa', { ...trail, mentor: 'judit' }, 'party');
+  is('já joga', done, 'pick');
+  is('já joga, com mestre', { ...done, mentor: 'judit' }, 'bot bip');
+  is('depois da Festa', seen, 'pick');
+  is('com campeão', champ, 'bot bip');
+  is('venceu o Bip', { ...champ, arena: beat('bip') }, 'bot bop');
+  is('chefão', { ...champ, arena: beat('bip', 'bop') }, 'bot ferrugem');
+  is('chefão final', { ...champ, arena: beat('bip', 'bop', 'ferrugem', 'dragao') }, 'bot bagunca');
+  is('perdeu, não venceu', { ...champ, arena: { bip: { wins: 0, games: 3, stars: 0 } } }, 'bot bip');
+  is('venceu tudo', { ...champ, arena: beat('bip', 'bop', 'ferrugem', 'dragao', 'bagunca') }, 'train 3');
+  is('torneio em andamento', { ...champ, arena: beat('bagunca'), train: { level: 9, games: 9, wins: 7, best: 9 } }, 'train 9');
+  is('veterano sem Festa não volta', { ...trail, mentor: 'judit', arena: beat('bip') }, 'bot bop');
+  is('veterano sem mestre', { ...trail, arena: beat('bip') }, 'pick');
+  is('veterano com mundo faltando não volta', { ...champ, stars: { g1: 1 }, arena: beat('bip') }, 'bot bop');
+  console.log('ok fio da aventura');
 }
 console.log(bad ? `${bad} problema(s)` : 'tudo certo'); process.exit(bad ? 1 : 0);
