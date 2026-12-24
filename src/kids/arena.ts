@@ -384,6 +384,34 @@ const TIPS = [
   'Sua vez! Dá para capturar alguma peça?',
 ];
 
+// ---------- Empate ----------
+export type Draw = 'preso' | 'repetiu' | 'cinquenta' | 'pecas';
+/** Por que a partida empatou (com o histórico: a repetição não aparece num tabuleiro montado só pela posição). */
+export const drawReason = (c: Chess): Draw | null => (c.isStalemate() ? 'preso' : c.isInsufficientMaterial() ? 'pecas' : c.isThreefoldRepetition() ? 'repetiu' : c.isDrawByFiftyMoves() ? 'cinquenta' : null);
+/** O motivo, para a criança. `king` = de quem é o rei preso ("O rei do Bip", "O seu rei"). */
+export const drawText = (d: Draw, king = 'O rei') => ({
+  preso: `${king} não está em xeque, mas não tem jogada. Dá empate.`,
+  repetiu: 'As peças ficaram três vezes nos mesmos lugares. Dá empate.',
+  cinquenta: 'Foram 50 jogadas sem capturar e sem mexer peões. Dá empate.',
+  pecas: 'Sobraram poucas peças: ninguém consegue dar xeque-mate. Dá empate.',
+}[d]);
+/** O que fazer da próxima vez. */
+export const DRAW_TIP: Record<Draw, string> = {
+  preso: 'Quando estiver ganhando, deixe uma casa para o rei fugir até você dar o xeque-mate.',
+  repetiu: 'Quando estiver ganhando, faça uma jogada nova em vez de ir e voltar com a mesma peça.',
+  cinquenta: 'Leve um peão até o outro lado: ele vira rainha e ajuda a dar o xeque-mate.',
+  pecas: 'Cuide dos seus peões: no fim da partida, um deles pode virar rainha.',
+};
+/** A última jogada empatou sem querer? Só se quem jogou não estava perdendo, ainda podia ganhar e tinha outra jogada. */
+export function drawSlip(c: Chess): Draw | null {
+  const why = drawReason(c); if (!why) return null;
+  const mv = c.undo(); if (!mv) return null;
+  const mine = c.board().flat().filter(p => p && p.color === mv.color).map(p => p!.type); const minor = mine.filter(t => t === 'n' || t === 'b').length;
+  const canWin = mine.some(t => t === 'p' || t === 'r' || t === 'q') || minor >= 2;
+  const other = canWin && mat(c, mv.color) >= mat(c, mv.color === 'w' ? 'b' : 'w') && c.moves({ verbose: true }).some(m => { c.move(m); const ok = !c.isDraw(); c.undo(); return ok; });
+  c.move(mv); return other ? why : null;
+}
+
 /** Pontos de material capturados por cada lado (para o placar). */
 export function points(fen: string) {
   const start: Record<string, number> = { p: 8, n: 2, b: 2, r: 2, q: 1 };

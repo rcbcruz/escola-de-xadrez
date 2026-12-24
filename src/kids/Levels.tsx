@@ -17,6 +17,8 @@ import { BattleL, Collect, Escape, Mate, MoveL, PIECE_INFO, Quiz, RaceL } from '
 import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, bestStep, BMove, riskyMove, warnAfter, Board as KB, danger, heroMoves, Kind, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner, VALUE } from './engine';
 import { jingle, sfx } from './sfx';
 import { TryAgain } from './Result';
+import { bestMove, Draw, DRAW_TIP, drawReason, drawSlip, drawText } from './arena';
+import { useLater } from './later';
 import { Faisca } from './Faisca';
 import { toneColors, usePrefs } from './prefs';
 import { speak } from './ui';
@@ -521,7 +523,8 @@ export function MoveGame({ level, px, onDone, face }: { level: MoveL; px: number
 
 /** Partida completa contra um robô gentil: joga lances fracos de propósito de vez em quando. */
 export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
-  const [fen, setFen] = useState(new Chess().fen());
+  const game = useRef(null as unknown as Chess); game.current ??= new Chess(); // com histórico, para o empate por repetição
+  const [fen, setFen] = useState(() => game.current.fen()); const { later, cancel } = useLater();
   const [last, setLast] = useState<{ from: string; to: string } | null>(null);
   const [think, setThink] = useState(false);
   const [hint, setHint] = useState<{ from: string; to: string } | null>(null);
@@ -529,6 +532,8 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
   const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>({ t: 'Você joga com as brancas. Faça a primeira jogada!' });
   const [over, setOver] = useState<string | null>(null);
   const [oops, setOops] = useState(false);
+  const [ask, setAsk] = useState(false); const [drew, setDrew] = useState<Draw>('preso');
+  const why = (d: Draw) => drawText(d, game.current.turn() === 'w' ? 'O seu rei' : 'O rei do Robô');
   const end = (c: Chess) => {
     if (c.isCheckmate()) return c.turn() === 'b' ? 'win' : 'loss';
     if (c.isDraw() || c.isStalemate()) return 'draw';
@@ -536,10 +541,10 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
   };
   const finish = (r: string, took = false) => {
     setOver(r);
-    if (r === 'win') { setMsg({ t: 'XEQUE-MATE! Você ganhou a partida!', tone: 'ok' }); setTimeout(() => onDone(hints <= 2 ? 3 : 2, hints > 2 ? 'ganhar usando no máximo 2 dicas.' : undefined), 2600 + capturePause(took)); }
-    else if (r === 'draw') setMsg({ t: 'Empate! Ninguém ganhou. Quer jogar de novo?', tone: 'bad' });
+    if (r === 'win') { setMsg({ t: 'XEQUE-MATE! Você ganhou a partida!', tone: 'ok' }); later(() => onDone(hints <= 2 ? 3 : 2, hints > 2 ? 'ganhar usando no máximo 2 dicas.' : undefined), 2600 + capturePause(took)); }
+    else if (r === 'draw') { const d = drawReason(game.current) ?? 'preso'; setDrew(d); setMsg({ t: `Empate! ${why(d)}` }); }
     else setMsg({ t: 'O Robô Amigo ganhou dessa vez. Vamos de novo?', tone: 'bad' });
-    if (r !== 'win') setTimeout(() => setOops(true), 2000 + capturePause(took));
+    if (r !== 'win') later(() => setOops(true), 2000 + capturePause(took));
   };
   const botMove = async (c: Chess, took: boolean) => {
     setThink(true);
@@ -550,37 +555,41 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
       try { const r = await within(evaluate(c.fen(), 2, 1, 0, true), 4000); const b = r?.best; const m = b ? ms.find(x => x.from === b.slice(0, 2) && x.to === b.slice(2, 4)) : null; if (m) pick = m; } catch {}
     }
     await new Promise(r => setTimeout(r, 450 + capturePause(took)));
+    if (c !== game.current) return; // recomeçou enquanto o robô pensava
     c.move(pick); sfx(pick.captured ? 'capture' : 'move'); setFen(c.fen()); setLast({ from: pick.from, to: pick.to }); setThink(false);
     const r = end(c); if (r) finish(r, !!pick.captured); else setMsg(c.inCheck() ? { t: 'Cuidado: seu rei está em XEQUE! Salve o rei.', tone: 'bad' } : { t: 'Sua vez!' });
   };
   const onMove = (m: { from: string; to: string; promotion?: string }) => {
-    if (think || over) return;
-    const c = new Chess(fen); let mv;
+    if (think || over || ask) return;
+    const c = game.current; let mv;
     try { mv = c.move(m); } catch { return; }
     sfx(mv.captured ? 'capture' : 'move'); setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setHint(null);
+    const slip = drawSlip(c); if (slip) { setAsk(true); setMsg({ t: `Assim dá empate! ${why(slip).replace(' Dá empate.', '')} Quer voltar a jogada?`, tone: 'bad' }); return; }
     const r = end(c); if (r) { finish(r, !!mv.captured); return; }
     setMsg(c.inCheck() ? { t: 'Xeque! Boa!', tone: 'ok' } : mv.captured ? { t: 'Capturou uma peça!', tone: 'ok' } : { t: 'O Robô Amigo está pensando…' });
     botMove(c, !!mv.captured);
   };
+  const undo = () => { game.current.undo(); setFen(game.current.fen()); setLast(null); setAsk(false); setMsg({ t: 'Jogada desfeita. Deixe uma casa para o rei do Robô e procure o xeque-mate!' }); };
   const askHint = async () => {
-    if (think || over) return;
+    if (think || over || ask) return;
     setHints(h => h + 1);
     try { const r = await within(evaluate(fen, 8, 1, 20, true), 6000); if (r?.best) setHint({ from: r.best.slice(0, 2), to: r.best.slice(2, 4) }); } catch {}
   };
-  const restart = () => { setFen(new Chess().fen()); setLast(null); setHint(null); setOver(null); setOops(false); setMsg({ t: 'Nova partida! Você começa.' }); };
+  const restart = () => { cancel(); game.current = new Chess(); setThink(false); setAsk(false); setFen(game.current.fen()); setLast(null); setHint(null); setOver(null); setOops(false); setMsg({ t: 'Nova partida! Você começa.' }); };
   return (
     <View style={{ gap: 14 }}>
       <KidChess>
         <Frame color={over === 'win' ? K.ok : '#5aa874'}>
-          <Board fx fen={fen} size={px} coords={false} last={last} movable={think || over ? null : 'w'} onMove={onMove} arrows={hint ? [{ ...hint, color: 'rgba(47,174,108,0.9)' }] : []} />
+          <Board fx fen={fen} size={px} coords={false} last={last} movable={think || over || ask ? null : 'w'} onMove={onMove} arrows={hint ? [{ ...hint, color: 'rgba(47,174,108,0.9)' }] : []} />
         </Frame>
       </KidChess>
       <Line who="k" text={msg?.t ?? ''} tone={msg?.tone} />
+      {ask ? <View style={{ flexDirection: 'row', gap: 10 }}><KBtn small title="Voltar jogada" onPress={undo} style={{ flex: 1 }} /><KBtn small kind="white" title="Seguir assim" onPress={() => { setAsk(false); finish('draw'); }} style={{ flex: 1 }} /></View> : null}
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        {!over ? <KBtn small kind="white" title="Dica" onPress={askHint} style={{ flex: 1 }} /> : null}
+        {!over && !ask ? <KBtn small kind="white" title="Dica" onPress={askHint} style={{ flex: 1 }} /> : null}
         <KBtn small kind={over ? 'yellow' : 'white'} title={over ? 'Jogar de novo' : 'Recomeçar'} onPress={restart} style={{ flex: 1 }} />
       </View>
-      {oops ? <TryAgain who="k" draw={over === 'draw'} title={over === 'draw' ? 'Empatou: ninguém ganhou.' : 'O Robô Amigo ganhou dessa vez.'} tip={over === 'draw' ? 'não deixe o rei do Robô sem nenhum lance: isso é empate. Procure o xeque-mate!' : 'proteja o seu rei e toque em "Dica" quando ficar difícil.'} onRetry={restart} onLook={() => setOops(false)} /> : null}
+      {oops ? <TryAgain who="k" draw={over === 'draw'} title={over === 'draw' ? 'Empatou: ninguém ganhou.' : 'O Robô Amigo ganhou dessa vez.'} tip={over === 'draw' ? `${why(drew)} ${DRAW_TIP[drew]}` : 'proteja o seu rei e toque em "Dica" quando ficar difícil.'} onRetry={restart} onLook={() => setOops(false)} /> : null}
     </View>
   );
 }
