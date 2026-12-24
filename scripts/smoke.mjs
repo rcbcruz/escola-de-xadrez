@@ -66,6 +66,16 @@ await part('primeira vez: criar perfil, história e primeira jogada', {}, async 
   const saved = await a.page.evaluate(() => JSON.parse(localStorage.getItem('kids') ?? '[]')); if (saved[0]?.name !== 'Ana') throw new Error('perfil não foi salvo');
 });
 
+await part('fase: jogar, ganhar estrelas e seguir', { data: kids(kid({ seen: ['historia', 'peao'] })) }, async a => {
+  await a.tap('Ana', 1200); await a.tap(a.page.getByLabel(/^Jogar: /).first(), 2200);
+  // Passo a passo: o peão sobe pegando as estrelas da coluna do meio (tabuleiro 5×5).
+  const b = await a.board(); const q = b.width / 5;
+  for (const row of [2, 3, 4]) { await a.page.mouse.click(b.x + 2.5 * q, b.y + (5.5 - row) * q); await a.page.waitForTimeout(900); }
+  await a.page.getByText(/^Próxima: /).waitFor({ timeout: 8000 }); await a.shot('07-vitoria');
+  const k = await a.page.evaluate(() => JSON.parse(localStorage.getItem('kids'))[0]); if (k.stars.p1 !== 3 || k.coins !== 3 || k.stats?.p1?.wins !== 1) throw new Error('estrelas não guardadas: ' + JSON.stringify([k.stars, k.coins, k.stats]));
+  await a.tap(a.page.getByText(/^Próxima: /), 1500); await a.sees('Capturar na diagonal'); await a.board();
+});
+
 await part('telas: todas abrem', { data: kids(FULL) }, async a => {
   await a.tap('Ana', 1200); await a.shot('10-mapa');
   const back = async () => { await a.tap(a.label('Voltar'), 700); };

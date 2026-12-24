@@ -1,0 +1,78 @@
+// O que acontece por trás das telas: ajustes do perfil, tempo de jogo e como foi cada fase (para os pais).
+import { useEffect, useRef } from 'react';
+import { countEvent } from '../../analytics';
+import { OLD_IDS } from '../arena';
+import { onKid } from '../events';
+import { migrateMentor } from '../mentors';
+import { setCalm } from '../motion';
+import { pieceStyle, setPrefs } from '../prefs';
+import { dailyOf, Kid, LevelStat, syncBelts, today } from '../profiles';
+import { setSfx } from '../sfx';
+import { stopSpeak } from '../ui';
+import type { KView } from './views';
+
+type Save = (fn: (k: Kid) => Kid) => void;
+
+/** Liga os ajustes da engrenagem, traz perfis de versões antigas para a de hoje e conta a missão das cócegas. */
+export function useKidSettings(kid: Kid | null, save: Save) {
+  // A voz não continua falando depois de sair do Xequinho.
+  useEffect(() => () => stopSpeak(), []);
+  useEffect(() => { setSfx(kid?.sound !== false); }, [kid?.sound]);
+  useEffect(() => { setCalm(!!kid?.calm); return () => setCalm(false); }, [kid?.calm]);
+  useEffect(() => {
+    setPrefs({ pieces: pieceStyle(kid), colorblind: !!kid?.colorblind, voice: !!kid?.voice });
+    return () => setPrefs({ pieces: 'claras', colorblind: false, voice: false });
+  }, [kid?.pieces, kid?.classic, kid?.colorblind, kid?.voice]);
+  useEffect(() => { save(upgrade); }, [kid?.id]);
+  // Missão do dia "faça cócegas": basta um toque em qualquer personagem.
+  const tickled = useRef('');
+  useEffect(() => onKid(e => {
+    if (e !== 'tickle' || tickled.current === today()) return;
+    tickled.current = today();
+    save(k => { const d = dailyOf(k); return d.tickle ? k : { ...k, daily: { ...d, tickle: true } }; });
+  }), [kid?.id]);
+}
+/** Perfis antigos: registro dos mundos feitos, mentores bichinhos (viram estilos de jogadores) e nomes antigos dos chefões. */
+function upgrade(old: Kid): Kid {
+  let k = migrateMentor(old);
+  const belts = syncBelts(k); if (JSON.stringify(belts) !== JSON.stringify(k.belts)) k = { ...k, belts };
+  if (k.arena && Object.keys(k.arena).some(id => OLD_IDS[id])) k = { ...k, arena: Object.fromEntries(Object.entries(k.arena).map(([id, r]) => [OLD_IDS[id] ?? id, r])) };
+  return k;
+}
+
+const REST_AFTER = 20; // minutos seguidos
+/** Conta os minutos de uso e sugere descanso (uma vez) depois de `REST_AFTER` minutos seguidos. */
+export function usePlayTime(kidId: string, save: Save, onRest: () => void) {
+  const session = useRef({ min: 0, rested: false }); const rest = useRef(onRest); rest.current = onRest;
+  useEffect(() => {
+    const id = setInterval(() => {
+      const s = session.current; s.min++;
+      save(k => ({ ...k, minutes: { ...k.minutes, [today()]: (k.minutes[today()] ?? 0) + 1 } }));
+      if (s.min >= REST_AFTER && !s.rested) { s.rested = true; rest.current(); }
+    }, 60000);
+    return () => clearInterval(id);
+  }, [kidId]);
+  return REST_AFTER;
+}
+
+/** Como foi cada fase: entrou, terminou, saiu sem terminar e o tempo. Fica só no aparelho (`kid.stats`). Devolve o "terminou". */
+export function useLevelStats(v: KView, save: Save) {
+  const run = useRef<{ l: string; run: number; t0: number; done: boolean } | null>(null);
+  const stat = (l: string, f: (x: LevelStat) => LevelStat) => save(k => ({ ...k, stats: { ...(k.stats ?? {}), [l]: f(k.stats?.[l] ?? { plays: 0, wins: 0, quits: 0, ms: 0 }) } }));
+  useEffect(() => {
+    const cur = run.current;
+    if (cur && !(v.k === 'level' && v.run === cur.run)) {
+      if (!cur.done) { const ms = Date.now() - cur.t0; stat(cur.l, x => ({ ...x, quits: x.quits + 1, ms: x.ms + ms })); }
+      run.current = null;
+    }
+    if (v.k === 'level' && !run.current) {
+      run.current = { l: v.l, run: v.run, t0: Date.now(), done: false }; stat(v.l, x => ({ ...x, plays: x.plays + 1 }));
+      countEvent('xequinho/jogou', true); countEvent(`xequinho/fase/${v.l}`);
+    }
+  }, [v]);
+  return (l: string) => {
+    const cur = run.current; if (!cur || cur.l !== l || cur.done) return;
+    const ms = Date.now() - cur.t0; cur.done = true; stat(l, x => ({ ...x, wins: x.wins + 1, ms: x.ms + ms }));
+    countEvent('xequinho/venceu-fase', true); countEvent(`xequinho/venceu/${l}`);
+  };
+}
