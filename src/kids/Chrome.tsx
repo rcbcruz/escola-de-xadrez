@@ -1,8 +1,10 @@
 // Moldura do mapa do Xequinho: botão grande "JOGAR", barra de ícones embaixo e a engrenagem de ajustes.
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import Svg, { Circle, Path, Rect, SvgXml } from 'react-native-svg';
+import { PIECES } from '../data/pieces';
 import type { Kind } from './engine';
+import type { PieceStyle } from './prefs';
 import { sfx } from './sfx';
 import { Coin, K, KBtn, KF, KidPiece, Lock } from './ui';
 
@@ -85,16 +87,35 @@ export const BulbIcon = ({ size = 22, on }: { size?: number; on?: boolean }) => 
 
 type Opt = { id: string; label: string; sub: string; on: boolean; set: (v: boolean) => void };
 /** Ajustes da criança, abertos pela engrenagem. */
-export function SettingsSheet({ opts, onClose, onStory, onExit }: { opts: Opt[]; onClose: () => void; onStory: () => void; onExit: () => void }) {
+const STYLES: { id: PieceStyle; label: string }[] = [{ id: 'claras', label: 'Fáceis de ver' }, { id: 'personagens', label: 'Personagens' }, { id: 'classicas', label: 'Clássicas' }];
+/** Uma peça em cada desenho, para escolher olhando (sem precisar ler). */
+const Sample = ({ id, kind, size }: { id: PieceStyle; kind: Kind; size: number }) => id === 'classicas'
+  ? <SvgXml xml={PIECES['w' + kind.toUpperCase()]} width={size} height={size} /> : <KidPiece kind={kind} size={size} still board={id === 'claras'} />;
+
+export function SettingsSheet({ opts, pieces, onPieces, onClose, onStory, onExit }: { opts: Opt[]; pieces: PieceStyle; onPieces: (p: PieceStyle) => void; onClose: () => void; onStory: () => void; onExit: () => void }) {
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(38,50,77,0.55)', justifyContent: 'center', padding: 16 }}>
-      <View style={{ backgroundColor: K.card, borderRadius: 26, borderWidth: 4, borderColor: K.ink, padding: 16, gap: 10, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
+      <View style={{ backgroundColor: K.card, borderRadius: 26, borderWidth: 4, borderColor: K.ink, padding: 16, gap: 10, maxWidth: 480, width: '100%', maxHeight: '100%', alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Gear size={30} />
           <Text style={{ flex: 1, fontFamily: KF.title, fontSize: 24, color: K.ink }}>Ajustes</Text>
           <Pressable accessibilityLabel="Fechar ajustes" onPress={() => { sfx('pop'); onClose(); }} style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff' }}>
             <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>✕</Text>
           </Pressable>
+        </View>
+        {/* Rola só quando não cabe (celular pequeno). */}
+        <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 10 }} showsVerticalScrollIndicator={false}>
+        <View style={{ gap: 6 }}>
+          <Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }}>Peças no tabuleiro</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {STYLES.map(o => { const on = o.id === pieces; return (
+              <Pressable key={o.id} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`Peças: ${o.label}`} onPress={() => { sfx('pop'); onPieces(o.id); }}
+                style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 8, borderRadius: 16, borderWidth: on ? 4 : 2.5, borderColor: on ? '#5cb86a' : K.ink, backgroundColor: on ? '#effbf1' : '#ffffff' }}>
+                <View style={{ flexDirection: 'row' }}><Sample id={o.id} kind="b" size={42} /><Sample id={o.id} kind="q" size={42} /></View>
+                <Text style={{ fontFamily: KF.semi, fontSize: 13, color: K.ink, textAlign: 'center' }}>{on ? '✓ ' : ''}{o.label}</Text>
+              </Pressable>
+            ); })}
+          </View>
         </View>
         {opts.map(o => (
           <Pressable key={o.id} accessibilityRole="switch" accessibilityState={{ checked: o.on }} accessibilityLabel={o.label} onPress={() => { sfx('pop'); o.set(!o.on); }}
@@ -110,9 +131,10 @@ export function SettingsSheet({ opts, onClose, onStory, onExit }: { opts: Opt[];
             <Text style={{ width: 34, fontFamily: KF.semi, fontSize: 14, color: K.ink }}>{o.on ? 'Sim' : 'Não'}</Text>
           </Pressable>
         ))}
+        </ScrollView>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <KBtn small kind="white" title="Ver a história" onPress={onStory} style={{ flex: 1 }} />
-          <KBtn small kind="white" title="Sair" onPress={onExit} style={{ flex: 1 }} />
+          <KBtn small tight kind="white" title="Ver a história" onPress={onStory} style={{ flex: 1 }} />
+          <KBtn small kind="white" title="Sair" onPress={onExit} style={{ flex: 0.7 }} />
         </View>
       </View>
     </View>

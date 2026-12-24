@@ -11,6 +11,7 @@ import WhyChessScreen from './WhyChessScreen';
 import VoiceStudio from './VoiceStudio';
 import { testLink, unlockAll } from '../kids/testKid';
 import { KidPiece } from '../kids/ui';
+import { PieceStyle, pieceStyle } from '../kids/prefs';
 import { useNav } from '../nav';
 import { F, useTheme } from '../theme';
 import { Btn, Card, Header, Progress, Row, Screen, Section, Segmented, T } from '../ui';
@@ -131,8 +132,8 @@ export default function ParentsScreen() {
                 <Segmented value={k.colorblind ? 'on' : 'off'} onChange={v => update(k.id, x => ({ ...x, colorblind: v === 'on' }))} options={[{ key: 'on', label: 'Ligado' }, { key: 'off', label: 'Desligado' }]} />
               </View>
               <View style={{ gap: 6 }}>
-                <T v="label" muted>Peças</T>
-                <Segmented value={k.classic ? 'classic' : 'chars'} onChange={v => update(k.id, x => ({ ...x, classic: v === 'classic' }))} options={[{ key: 'chars', label: 'Personagens' }, { key: 'classic', label: 'Clássicas' }]} />
+                <T v="label" muted>Peças no tabuleiro</T>
+                <Segmented value={pieceStyle(k)} onChange={v => update(k.id, x => ({ ...x, pieces: v as PieceStyle }))} options={[{ key: 'claras', label: 'Fáceis de ver' }, { key: 'personagens', label: 'Personagens' }, { key: 'classicas', label: 'Clássicas' }]} />
               </View>
               <View style={{ gap: 6 }}>
                 <T v="label" muted>Ler em voz alta</T>

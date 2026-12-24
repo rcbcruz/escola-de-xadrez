@@ -259,13 +259,20 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
   if (coords) for (let i = 0; i < 8; i++) {
     const fileSq = flip ? FILES[7 - i] : FILES[i];
     const rank = flip ? i + 1 : 8 - i;
-    labels.push(<SvgText key={'f' + i} x={i + 0.06} y={7.94} fontSize={0.2} fontFamily={F.bold} fill={(i + 7) % 2 === 0 ? t.boardDark : t.boardLight}>{fileSq}</SvgText>);
-    labels.push(<SvgText key={'r' + i} x={7.94} y={i + 0.24} fontSize={0.2} fontFamily={F.bold} textAnchor="end" fill={(i + 7) % 2 === 0 ? t.boardDark : t.boardLight}>{rank}</SvgText>);
+    // No Xequinho as peças ocupam a casa quase toda: letras e números ficam menores, no cantinho.
+    labels.push(<SvgText key={'f' + i} x={i + (pfx ? 0.025 : 0.06)} y={pfx ? 7.97 : 7.94} fontSize={pfx ? 0.16 : 0.2} fontFamily={F.bold} fill={(i + 7) % 2 === 0 ? t.boardDark : t.boardLight}>{fileSq}</SvgText>);
+    labels.push(<SvgText key={'r' + i} x={pfx ? 7.98 : 7.94} y={i + (pfx ? 0.17 : 0.24)} fontSize={pfx ? 0.16 : 0.2} fontFamily={F.bold} textAnchor="end" fill={(i + 7) % 2 === 0 ? t.boardDark : t.boardLight}>{rank}</SvgText>);
   }
 
   const overlay: React.ReactNode[] = [];
   targets.forEach(sq => {
     const { x, y } = pos(sq); const occupied = !!chess.get(sq as any);
+    if (pfx?.kidDots) {
+      overlay.push(occupied
+        ? <G key={'t' + sq}><Circle cx={x + 0.5} cy={y + 0.5} r={0.44} stroke="#26324d" strokeWidth={0.13} fill="none" /><Circle cx={x + 0.5} cy={y + 0.5} r={0.44} stroke="#ffc93c" strokeWidth={0.07} fill="none" /></G>
+        : <Circle key={'t' + sq} cx={x + 0.5} cy={y + 0.5} r={0.16} fill="#ffc93c" stroke="#26324d" strokeWidth={0.055} />);
+      return;
+    }
     overlay.push(occupied
       ? <Circle key={'t' + sq} cx={x + 0.5} cy={y + 0.5} r={0.45} stroke="rgba(18,26,43,0.35)" strokeWidth={0.08} fill="none" />
       : <Circle key={'t' + sq} cx={x + 0.5} cy={y + 0.5} r={0.16} fill="rgba(18,26,43,0.32)" />);
@@ -295,6 +302,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
       ); })}
       {pieces}
       <Svg width={size} height={size} viewBox="0 0 8 8" style={{ position: 'absolute' }} pointerEvents="none">{overlay}</Svg>
+      {pfx?.name && sel && !drag && chess.get(sel as any) ? (() => { const p = chess.get(sel as any)!; const q = pos(sel); return <View key={'nome' + sel} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: size, height: size, zIndex: 9 }}>{pfx.name!(p.color + p.type.toUpperCase(), s, q.x, q.y)}</View>; })() : null}
       {pfx?.promote && extra.current.promo ? (() => { const e = extra.current; const q = pos(e.promo!.sq); return <View key={'pro' + e.key} pointerEvents="none" style={{ position: 'absolute', left: q.x * s, top: q.y * s, width: s, height: s, zIndex: 7 }}>{pfx.promote!(e.promo!.code, s, e.wait + 120 + e.rest, q.x)}</View>; })() : null}
       {pfx?.check && extra.current.check ? (() => {
         const e = extra.current; const { sq, mate } = e.check!; const q = pos(sq);

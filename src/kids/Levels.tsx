@@ -21,26 +21,33 @@ import { Faisca } from './Faisca';
 import { toneColors, usePrefs } from './prefs';
 import { speak } from './ui';
 import { OOPS } from './talk';
-import { Cell, Dots, K, KBtn, KF, KidBoard, KidPiece, Star } from './ui';
+import { Cell, Dots, K, KBtn, KF, FRAME, KidBoard, KidPiece, PieceName, Star } from './ui';
 
 type Done = (stars: number, note?: string) => void;
 /** Cara de cada situação no tabuleiro grande (ver `PieceState`). */
 const STATE_MOOD: Record<PieceState, Mood> = { escolhida: 'animado', mira: 'perigo', xeque: 'surpreso', mate: 'tonto', ganhou: 'vitoria', perdeu: 'triste', capturou: 'animado', susto: 'surpreso', tonta: 'tonto' };
 /** Desenho das peças do tabuleiro grande no Xequinho: os próprios personagens, parados para não pesar. Só se mexem o rei
  *  em xeque e, no xeque-mate, o time que ganhou (o rei que perdeu tomba na casa). */
-const kidSkin = (code: string, size: number, state?: PieceState) => {
-  const piece = <KidPiece kind={code[1].toLowerCase() as Kind} color={code[0] as 'w' | 'b'} size={size * 0.94} mood={state ? STATE_MOOD[state] : undefined} still={state !== 'xeque' && state !== 'ganhou'} />;
-  return state === 'mate' ? <KingFall size={size * 0.94}>{piece}</KingFall> : piece;
+const kidSkin = (clear: boolean) => (code: string, size: number, state?: PieceState) => {
+  const z = clear ? size : size * 0.94;
+  const piece = <KidPiece kind={code[1].toLowerCase() as Kind} color={code[0] as 'w' | 'b'} size={z} board={clear} mood={state ? STATE_MOOD[state] : undefined} still={state !== 'xeque' && state !== 'ganhou'} />;
+  return state === 'mate' ? <KingFall size={z}>{piece}</KingFall> : piece;
 };
+const SKIN_CLEAR = kidSkin(true), SKIN_CHARS = kidSkin(false);
+/** Moldura do tabuleiro grande: fina e na mesma medida do `KidBoard` (o `px` do KidsApp conta com ela). */
+export const Frame = ({ color, children }: { color: string; children: React.ReactNode }) => <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: FRAME, borderColor: color }}>{children}</View>;
 /** Tabuleiro grande com as cores e os personagens do Xequinho. */
 /** As cores do tabuleiro vêm do conjunto em uso (`SkinCtx`): o da criança, ou o do adversário na Liga. */
 export function KidChess({ children }: { children: React.ReactNode }) {
   const bd = useBoardSkin(); const set = useSkinSet();
   const theme = useMemo(() => ({ ...kidTheme, boardLight: bd.board.light, boardDark: bd.board.dark }), [bd]);
   // Cada peça captura e anda do jeito do conjunto dela (o da criança nas brancas, o do adversário nas pretas).
-  const calm = useCalm();
+  const calm = useCalm(); const style = usePrefs().pieces; const chars = style === 'personagens';
   const pfx = useMemo(() => ({
-    aura: (size: number) => <><BoardPattern skin={bd} size={size} /><BoardParticles skin={bd} size={size} /></>,
+    // Enfeite das casas bem de leve; as partículas só com os personagens (nas outras peças elas confundiam a leitura).
+    aura: (size: number) => <><View pointerEvents="none" style={{ position: 'absolute', opacity: chars ? 1 : 0.5 }}><BoardPattern skin={bd} size={size} /></View>{chars ? <BoardParticles skin={bd} size={size} /> : null}</>,
+    kidDots: true,
+    name: (code: string, size: number, x: number, y: number) => <PieceName kind={code[1].toLowerCase() as Kind} s={size} x={x} y={y} n={8} />,
     shake: !calm,
     hit: (type: string, far: number, drop: boolean) => hitMs(type as Kind, far, drop),
     attack: (a: { code: string; size: number; dx: number; dy: number; hit: number; drop: boolean; piece: React.ReactNode }) => <AttackFx kind={a.code[1].toLowerCase() as Kind} skin={skinById(set[a.code[0] as 'w' | 'b'])} size={a.size} dx={a.dx} dy={a.dy} hit={a.hit} drop={a.drop}>{a.piece}</AttackFx>,
@@ -51,12 +58,10 @@ export function KidChess({ children }: { children: React.ReactNode }) {
     promote: (code: string, size: number, delay: number, x: number) => <PromoteFx skin={skinById(set[code[0] as 'w' | 'b'])} size={size} delay={delay} room={[x + 0.5, 7.5 - x]} />,
     check: (size: number, mate: boolean, x: number, y: number, delay: number) => <CheckFx size={size} mate={mate} x={x} y={y} delay={delay} />,
     move: (code: string, size: number, dx: number, dy: number, piece: React.ReactNode) => <MoveFx skin={skinById(set[code[0] as 'w' | 'b'])} size={size} dx={dx} dy={dy}>{piece}</MoveFx>,
-  }), [set.w, set.b, bd, calm]);
-  // Peças clássicas (engrenagem): sem os personagens no tabuleiro grande.
-  const classic = usePrefs().classic;
-  return <ThemeCtx.Provider value={theme}><PieceSkinCtx.Provider value={classic ? null : kidSkin}><PieceFxCtx.Provider value={pfx}><BurstCtx.Provider value={bd.burst}>{children}</BurstCtx.Provider></PieceFxCtx.Provider></PieceSkinCtx.Provider></ThemeCtx.Provider>;
+  }), [set.w, set.b, bd, calm, chars]);
+  return <ThemeCtx.Provider value={theme}><PieceSkinCtx.Provider value={style === 'classicas' ? null : chars ? SKIN_CHARS : SKIN_CLEAR}><PieceFxCtx.Provider value={pfx}><BurstCtx.Provider value={bd.burst}>{children}</BurstCtx.Provider></PieceFxCtx.Provider></PieceSkinCtx.Provider></ThemeCtx.Provider>;
 }
-export const kidTheme = { ...DARK, boardLight: K.light, boardDark: K.dark, lastMove: 'rgba(255,200,60,0.55)', selected: 'rgba(79,179,255,0.5)', check: 'rgba(255,90,90,0.75)' };
+export const kidTheme = { ...DARK, boardLight: K.light, boardDark: K.dark, lastMove: 'rgba(255,200,60,0.55)', selected: 'rgba(56,160,255,0.78)', check: 'rgba(255,90,90,0.75)' };
 
 /** Mensagem do jogo dita por um personagem, que mostra no rosto o que aconteceu: fica triste no erro e comemora no acerto. */
 export function Line({ text, tone, who = 'p', face }: { text: string; tone?: 'ok' | 'bad' | null; who?: Kind; /** Outro rosto no lugar da peça (o mestre, no Caminho do Mestre). */ face?: (mood: 'feliz' | 'animado' | 'pensando' | 'triste') => React.ReactNode }) {
@@ -415,9 +420,9 @@ export function QuizGame({ level, px, onDone }: { level: Quiz; px: number; onDon
     <View style={{ gap: 14 }}>
       <Dots n={level.items.length} i={i} label="Pergunta" />
       <KidChess>
-        <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: ans === null ? '#5aa874' : right ? K.ok : K.bad }}>
+        <Frame color={ans === null ? '#5aa874' : right ? K.ok : K.bad}>
           <Board fx fen={q.fen} size={px} coords={false} arrows={ans !== null ? att.map(a => ({ from: a, to: king, color: 'rgba(255,80,80,0.85)' })) : []} />
-        </View>
+        </Frame>
       </KidChess>
       <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center' }}>O rei branco está em xeque?</Text>
       {ans === null ? (
@@ -467,9 +472,9 @@ export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDon
     <View style={{ gap: 14 }}>
       <Dots n={level.fens.length} i={i} label="Mate" />
       <KidChess>
-        <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: '#5aa874' }}>
+        <Frame color={'#5aa874'}>
           <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} highlight={errs >= 2 && hint ? [hint.from] : []} arrows={errs >= 2 && hint && !lock ? [{ from: hint.from, to: hint.to, color: 'rgba(47,174,108,0.9)' }] : []} />
-        </View>
+        </Frame>
       </KidChess>
       <Line who="q" text={msg?.t ?? (errs >= 2 ? 'A Faísca mostrou o caminho: siga a seta!' : 'Você joga com as brancas.')} tone={msg?.tone} />
     </View>
@@ -505,9 +510,9 @@ export function MoveGame({ level, px, onDone, face }: { level: MoveL; px: number
     <View style={{ gap: 14 }}>
       <Dots n={level.items.length} i={i} />
       <KidChess>
-        <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: '#5aa874' }}>
+        <Frame color={'#5aa874'}>
           <Board fx fen={fen} size={px} coords={false} flip={side === 'b'} last={last} movable={lock ? null : side} onMove={onMove} arrows={errs >= 2 && right && !lock ? [{ ...right, color: 'rgba(47,174,108,0.9)' }] : []} />
-        </View>
+        </Frame>
       </KidChess>
       <Line who="p" face={face} text={msg?.t ?? (errs >= 2 ? (face ? 'Siga a seta: ela mostra o caminho!' : 'A Faísca mostrou o caminho: siga a seta!') : q.ask)} tone={msg?.tone} />
     </View>
@@ -566,9 +571,9 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
   return (
     <View style={{ gap: 14 }}>
       <KidChess>
-        <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: over === 'win' ? K.ok : '#5aa874' }}>
+        <Frame color={over === 'win' ? K.ok : '#5aa874'}>
           <Board fx fen={fen} size={px} coords={false} last={last} movable={think || over ? null : 'w'} onMove={onMove} arrows={hint ? [{ ...hint, color: 'rgba(47,174,108,0.9)' }] : []} />
-        </View>
+        </Frame>
       </KidChess>
       <Line who="k" text={msg?.t ?? ''} tone={msg?.tone} />
       <View style={{ flexDirection: 'row', gap: 10 }}>

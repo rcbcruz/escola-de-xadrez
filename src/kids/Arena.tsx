@@ -10,7 +10,7 @@ import { MentorArt } from './Mentor';
 import { daDo, mentorById, type MentorId } from './mentors';
 import { afterBotMove, afterKidMove, bestMove, Bot, botMove, BotId, BOTS, Comment, de, O, o, pieceName, points, PREP, TRAIN_START, trainBot, VALUE } from './arena';
 import { Faisca } from './Faisca';
-import { KidChess } from './Levels';
+import { Frame, KidChess } from './Levels';
 import { capturePause } from './Captures';
 import type { Kid } from './profiles';
 import { TryAgain } from './Result';
@@ -288,10 +288,16 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
 
   const pts = points(fen);
   if (intro) return <BossIntro bot={bot} onSay={onSay} onLeave={onExit} onPrep={PREP[bot.id] && !(kid.prep?.[bot.id]) ? onPrep : undefined} onAccept={() => { sfx('pop'); setIntro(false); }} />;
+  const sayCard = (
+    <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, backgroundColor: say.tone === 'bad' ? '#fff1ef' : say.tone === 'ok' ? '#effbf1' : K.card }}>
+      {say.by ? <MentorArt id={say.by as MentorId} size={48} mood={say.tone === 'bad' ? 'pensando' : 'animado'} /> : <Faisca size={44} />}
+      <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink }}>{say.text}</Text>
+    </KCard>
+  );
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: bot.boss ? '#2b2547' : bot.color + '33', alignItems: 'center', justifyContent: 'center' }}>{avatar ? avatar(mood, 70) : <Robot color={bot.color} size={70} look={bot.look} mood={mood} />}</View>
+        <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: bot.boss ? '#2b2547' : bot.color + '33', alignItems: 'center', justifyContent: 'center' }}>{avatar ? avatar(mood, 56) : <Robot color={bot.color} size={56} look={bot.look} mood={mood} />}</View>
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }} numberOfLines={1}>{bot.name}</Text>
           <View style={{ alignSelf: 'flex-start', backgroundColor: K.card, borderRadius: 12, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 8, paddingVertical: 3 }}>
@@ -306,15 +312,13 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
       {/* O adversário joga com o tabuleiro e as peças dele; a criança, com as que escolheu. */}
       <SkinCtx.Provider value={{ w: kidSkin(kid).id, b: skinOfBot(bot.id)?.id ?? 'turma', board: skinOfBot(bot.id)?.id ?? kidSkin(kid).id, gold: goldToday(kid) }}>
       <KidChess>
-        <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: over === 'win' ? K.ok : bot.color }}>
+        <Frame color={over === 'win' ? K.ok : bot.color}>
           <Board fx fen={fen} size={px} coords last={last} movable={think || over || ask ? null : 'w'} onMove={onMove} arrows={arrow ? [{ ...arrow, color: say.tone === 'bad' ? 'rgba(255,90,90,0.85)' : 'rgba(47,174,108,0.9)' }] : []} />
-        </View>
+        </Frame>
       </KidChess>
       </SkinCtx.Provider>
-      <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, backgroundColor: say.tone === 'bad' ? '#fff1ef' : say.tone === 'ok' ? '#effbf1' : K.card }}>
-        {say.by ? <MentorArt id={say.by as MentorId} size={48} mood={say.tone === 'bad' ? 'pensando' : 'animado'} /> : <Faisca size={44} />}
-        <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink }}>{say.text}</Text>
-      </KCard>
+      {/* Os botões ficam colados no tabuleiro, sempre à vista; na pergunta da Faísca, a fala vem antes. */}
+      {ask ? sayCard : null}
       {ask ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <KBtn small title="Voltar jogada" onPress={undo} style={{ flex: 1 }} />
@@ -327,6 +331,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
           <KBtn small tight kind={over ? 'yellow' : 'white'} title={over ? 'Jogar de novo' : 'Recomeçar'} onPress={restart} style={{ flex: 1.1 }} />
         </View>
       )}
+      {ask ? null : sayCard}
       {over && over !== 'win' ? <KBtn small kind="white" title={exitLabel} onPress={onExit} /> : null}
       {oops ? <TryAgain who={kid.avatar} draw={over === 'draw'} title={over === 'draw' ? 'Empatou: ninguém ganhou.' : `${O(bot)} ganhou dessa vez.`} tip={over === 'draw' ? 'quando estiver ganhando, procure o xeque-mate e não deixe o rei do adversário sem lances.' : bot.tip} onRetry={restart} onLook={() => setOops(false)} /> : null}
     </View>

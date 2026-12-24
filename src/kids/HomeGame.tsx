@@ -10,7 +10,7 @@ import { Battle, battleMoves, battlePlay, battleStart, battleWinner, BMove, Kind
 import { Faisca } from './Faisca';
 import { freeCapture } from './arena';
 import { capturePause } from './Captures';
-import { KidChess, Line } from './Levels';
+import { Frame, KidChess, Line } from './Levels';
 import { sfx } from './sfx';
 import { Cell, K, KBtn, KCard, KF, KidBoard, KidPiece, Lock } from './ui';
 
@@ -194,9 +194,9 @@ export function HomeFull({ white, black, px, onEnd }: { white: Player; black: Pl
     <View style={{ gap: 10 }}>
       <TurnBar name={who.name} color={turn} check={c.inCheck()} />
       <KidChess>
-        <View style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 6, borderColor: turn === 'w' ? '#ffffff' : '#3a3357' }}>
+        <Frame color={turn === 'w' ? '#ffffff' : '#3a3357'}>
           <Board fx fen={fen} size={px} flip={flip && turn === 'b'} coords={false} last={last} movable={done || ask ? null : turn} onMove={onMove} />
-        </View>
+        </Frame>
       </KidChess>
       {ask ? (
         <View style={{ gap: 8 }}>

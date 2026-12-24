@@ -27,15 +27,48 @@ export const KF = { title: 'Fredoka_700Bold', semi: 'Fredoka_600SemiBold', med: 
 const ND = Platform.OS !== 'web';
 
 /** Personagem do Kids (Pepe, Teca, Bia, Caco, Rita, Beto; pretos = Uvinhas). Vivo: respira, pisca e reage ao humor. */
-export const KidPiece = memo(function KidPiece({ kind, color = 'w', size, happy = true, mood, still, tickle, gaze, skin, gold }: { kind: Kind; color?: 'w' | 'b'; size: number; happy?: boolean; mood?: Mood; still?: boolean; tickle?: boolean; gaze?: [number, number] | null; skin?: SkinId; gold?: boolean }) {
-  return <Character kind={kind} color={color} size={size} mood={mood ?? (happy ? 'feliz' : 'ops')} still={still} tickle={tickle} gaze={gaze} skin={skin} gold={gold} />;
+export const KidPiece = memo(function KidPiece({ kind, color = 'w', size, happy = true, mood, still, tickle, gaze, skin, gold, board }: { kind: Kind; color?: 'w' | 'b'; size: number; happy?: boolean; mood?: Mood; still?: boolean; tickle?: boolean; gaze?: [number, number] | null; skin?: SkinId; gold?: boolean; board?: boolean }) {
+  return <Character kind={kind} color={color} size={size} mood={mood ?? (happy ? 'feliz' : 'ops')} still={still} tickle={tickle} gaze={gaze} skin={skin} gold={gold} board={board} />;
 });
 
-/** Peça no tabuleiro: o personagem, ou a peça clássica do xadrez com o ajuste "Peças clássicas" da engrenagem. */
-export function PieceOn({ kind, color = 'w', size, mood, gaze, still }: { kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; gaze?: [number, number] | null; still?: boolean }) {
+/** Moldura do tabuleiro: fina, para as casas ficarem maiores (o tabuleiro vai de um lado ao outro da tela do celular). */
+export const FRAME = 5;
+
+/** Peça no tabuleiro, no desenho escolhido na engrenagem: clara (padrão), personagem ou clássica. */
+export function PieceOn({ kind, color = 'w', size, mood, gaze, still, skin, gold }: { kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; gaze?: [number, number] | null; still?: boolean; skin?: SkinId; gold?: boolean }) {
   const p = usePrefs();
-  if (p.classic) return <SvgXml xml={PIECES[color + kind.toUpperCase()]} width={size} height={size} />;
-  return <KidPiece kind={kind} color={color} size={size} mood={mood} gaze={gaze} still={still} />;
+  if (p.pieces === 'classicas') return <SvgXml xml={PIECES[color + kind.toUpperCase()]} width={size} height={size} />;
+  // A clara ocupa a casa toda (o personagem tem espaço para os braços e os enfeites).
+  const clear = p.pieces === 'claras';
+  return <KidPiece kind={kind} color={color} size={clear ? size * 1.06 : size} mood={mood} gaze={gaze} still={still} skin={skin} gold={gold} board={clear} />;
+}
+
+/** O personagem com a peça dele no tabuleiro num quadradinho ao lado ("a Bia é o bispo"), para a criança ligar os dois. */
+export function WithBoard({ kind, s, children }: { kind: Kind; s: number; children: React.ReactNode }) {
+  const bd = useBoardSkin(); const same = usePrefs().pieces === 'personagens';
+  if (same) return <>{children}</>;
+  return (
+    <View>
+      {children}
+      <View pointerEvents="none" style={{ position: 'absolute', right: -s * 0.3, bottom: -s * 0.12, width: s + 6, height: s + 6, borderRadius: s * 0.24, borderWidth: 3, borderColor: K.ink, backgroundColor: bd.board.dark, alignItems: 'center', justifyContent: 'center' }}>
+        <PieceOn kind={kind} size={s * 0.92} still />
+      </View>
+    </View>
+  );
+}
+
+export const PIECE_NAME: Record<Kind, string> = { p: 'Peão', r: 'Torre', n: 'Cavalo', b: 'Bispo', q: 'Rainha', k: 'Rei' };
+/** Nome da peça tocada, numa etiqueta que aparece embaixo dela (em cima, na última fileira) e some sozinha (não atrapalha o toque nas casas). */
+export function PieceName({ kind, s, x, y, n }: { kind: Kind; s: number; x: number; y: number; n: number }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.sequence([Animated.timing(v, { toValue: 1, duration: 130, useNativeDriver: ND }), Animated.delay(1100), Animated.timing(v, { toValue: 0, duration: 260, useNativeDriver: ND })]).start(); }, []);
+  const w = 84, h = 30; const left = Math.max(2, Math.min(n * s - w - 2, (x + 0.5) * s - w / 2));
+  const up = y >= n - 1; // embaixo da peça: quase sempre ela anda para a frente, e a etiqueta não tapa as bolinhas
+  return (
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', left, top: up ? y * s - h - 1 : (y + 1) * s + 1, width: w, height: h, zIndex: 9, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }], backgroundColor: '#ffffff', borderRadius: 12, borderWidth: 2.5, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontFamily: KF.title, fontSize: 16, lineHeight: 20, color: K.ink }}>{PIECE_NAME[kind]}</Text>
+    </Animated.View>
+  );
 }
 
 /** Progresso sem números: uma bolinha por pergunta ou rodada (feitas cheias, a da vez maior). */
@@ -245,7 +278,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
     squares.push(
       <Animated.View key={a} style={{ position: 'absolute', left: x * s, top: (n - 1 - y) * s, width: s, height: s, opacity: sc, transform: [{ scale: sc }] }}>
         <View accessibilityLabel={a} style={{ width: s, height: s, backgroundColor: light ? bd.board.light : bd.board.dark, alignItems: 'center', justifyContent: 'center' }}>
-          {!light && !c?.ice ? <View pointerEvents="none" style={[CENTER, { opacity: 0.17 }]}><Motif id={AURA[bd.id].m} color="#ffffff" size={s * 0.62} /></View> : null}
+          {!light && !c?.ice ? <View pointerEvents="none" style={[CENTER, { opacity: prefs.pieces === 'personagens' ? 0.17 : 0.09 }]}><Motif id={AURA[bd.id].m} color="#ffffff" size={s * 0.62} /></View> : null}
           {c?.ice ? <View style={{ position: 'absolute', left: 0, top: 0 }}><Ice size={s} /></View> : null}
           {danger.includes(a) ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: tc.danger, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: KF.title, fontSize: s * 0.42, color: '#ffffff', opacity: 0.9 }}>✕</Text></View> : null}
           {sel === a || drag?.from === a ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(124,200,255,0.45)' }} /> : null}
@@ -269,10 +302,11 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
   const shake = useShake(hits, !calm, strong);
   const mood: Mood = flash === 'bad' ? 'ops' : flash === 'ok' ? 'vitoria' : heroMood ?? 'feliz';
   return (
-    <Animated.View style={{ width: px + 14, height: px + 14, padding: 7, borderRadius: 24, backgroundColor: flash === 'ok' ? tc.ok : flash === 'bad' ? tc.bad : bd.board.frame, alignSelf: 'center', transform: shake }}>
-      <View {...pan.panHandlers} accessibilityLabel="Tabuleiro" style={{ width: px, height: px, borderRadius: 17, overflow: 'hidden', backgroundColor: K.frame }}>
+    <Animated.View style={{ width: px + FRAME * 2, height: px + FRAME * 2, padding: FRAME, borderRadius: 18, backgroundColor: flash === 'ok' ? tc.ok : flash === 'bad' ? tc.bad : bd.board.frame, alignSelf: 'center', transform: shake }}>
+      <View {...pan.panHandlers} accessibilityLabel="Tabuleiro" style={{ width: px, height: px, borderRadius: 13, overflow: 'hidden', backgroundColor: K.frame }}>
         {squares}
-        <BoardParticles skin={bd} size={px} opacity={0.45} />
+        {prefs.pieces === 'personagens' ? <BoardParticles skin={bd} size={px} opacity={0.45} /> : null}
+        {sel && cells[sel]?.kind ? <PieceName key={'nome' + sel} kind={cells[sel].kind!} s={s} x={xy(sel)[0]} y={n - 1 - xy(sel)[1]} n={n} /> : null}
         {trail ? (() => { const p = pos(trail.sq); return <View key={trail.id} pointerEvents="none" style={{ position: 'absolute', left: p.left, top: p.top, width: s, height: s, zIndex: 3 }}><Trail skin={skinById(skinSet[hero?.color ?? 'w'])} s={s} dx={trail.dx} dy={trail.dy} ms={260} /></View>; })() : null}
         {ripple ? (() => { const p = pos(ripple.sq); return (
           <Animated.View key={ripple.id} pointerEvents="none" style={{ position: 'absolute', left: p.left, top: p.top, width: s, height: s, borderRadius: s, borderWidth: 4, borderColor: '#ffffff', opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.5] }) }] }} />
@@ -319,10 +353,10 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
         ) : null}
       </View>
       {hint ? (() => { const p = pos(hint); return (
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 7 + p.left, top: 7 + p.top, width: s, height: s, borderRadius: s, borderWidth: 4, borderColor: K.yellow, opacity: ringH.interpolate({ inputRange: [0, 1], outputRange: [0.95, 0] }), transform: [{ scale: ringH.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1.3] }) }] }} />
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: FRAME + p.left, top: FRAME + p.top, width: s, height: s, borderRadius: s, borderWidth: 4, borderColor: K.yellow, opacity: ringH.interpolate({ inputRange: [0, 1], outputRange: [0.95, 0] }), transform: [{ scale: ringH.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1.3] }) }] }} />
       ); })() : null}
       {hint ? (
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 7, top: 7, zIndex: 9, transform: fly.getTranslateTransform() }}>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: FRAME, top: FRAME, zIndex: 9, transform: fly.getTranslateTransform() }}>
           <Faisca size={s * 0.7} />
         </Animated.View>
       ) : null}
@@ -330,7 +364,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
         const p = pos(hero.at); const bw = Math.min(230, px * 0.7);
         const left = Math.max(0, Math.min(px - bw, p.left + s / 2 - bw / 2)); const below = p.top < s * 1.2;
         return (
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 7 + left, top: below ? 7 + p.top + s * 0.98 : undefined, bottom: below ? undefined : px + 7 - p.top + 2, width: bw, zIndex: 10, opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: FRAME + left, top: below ? FRAME + p.top + s * 0.98 : undefined, bottom: below ? undefined : px + FRAME - p.top + 2, width: bw, zIndex: 10, opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
             <View style={{ backgroundColor: '#ffffff', borderRadius: 16, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 12, paddingVertical: 7 }}>
               <Text style={{ fontFamily: KF.title, fontSize: 16, color: K.ink, textAlign: 'center' }}>{bubble}</Text>
             </View>
