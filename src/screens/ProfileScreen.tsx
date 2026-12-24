@@ -8,6 +8,7 @@ import ClassIcon from '../components/ClassIcon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { exportBackup, importBackup } from '../backup';
 import InstallCard from '../components/Install';
+import { clearLocal } from '../kids/voice';
 import { useStore } from '../store';
 import { BAD, CLS, F, useTheme } from '../theme';
 import { Btn, Card, Header, Row, Screen, Section, Segmented, T } from '../ui';
@@ -24,7 +25,7 @@ export default function ProfileScreen() {
   const [bk, setBk] = useState<{ msg: string; sure?: boolean } | null>(null);
   const doExport = async () => { try { const n = await exportBackup(); setBk({ msg: `Backup salvo: ${n}. Abra o rcpolgar no outro aparelho e use Restaurar backup com esse arquivo.` }); } catch (e: any) { setBk({ msg: e.message }); } };
   const doImport = async () => {
-    if (!bk?.sure) { setBk({ msg: 'Restaurar substitui todo o progresso deste aparelho pelo do arquivo. Toque de novo para escolher o arquivo.', sure: true }); return; }
+    if (!bk?.sure) { setBk({ msg: 'Restaurar troca o seu progresso pelo do arquivo. As crianças deste aparelho continuam, somadas às do arquivo. Toque de novo para escolher o arquivo.', sure: true }); return; }
     try { const r = await importBackup(); setBk({ msg: `Pronto: ${r.n} itens restaurados (backup de ${r.at.slice(0, 10).split('-').reverse().join('/')}). Recarregando…` }); setTimeout(() => window.location.reload(), 1200); }
     catch (e: any) { setBk({ msg: e.message }); }
   };
@@ -73,8 +74,8 @@ export default function ProfileScreen() {
             {nav.switchProfile ? <Btn small kind="secondary" title="Trocar de perfil" onPress={nav.switchProfile} /> : null}
             <Btn small kind="secondary" title="Área dos pais" onPress={() => nav.push({ name: 'parents' })} />
           </Row>
-          <T v="small" muted>Apagar tudo remove deste aparelho o seu perfil, os perfis das crianças, as partidas, as análises e o progresso. Não dá para desfazer; se quiser guardar, salve um backup antes.</T>
-          <Btn small kind={wipe ? 'danger' : 'ghost'} title={wipe ? 'Toque de novo para apagar tudo' : 'Apagar todos os dados deste aparelho'} onPress={async () => { if (!wipe) { setWipe(true); return; } await AsyncStorage.clear(); if (Platform.OS === 'web') window.location.reload(); }} />
+          <T v="small" muted>Apagar tudo remove deste aparelho o seu perfil, os perfis das crianças, as partidas, as análises, o progresso e as gravações de voz. Não dá para desfazer; se quiser guardar, salve um backup antes.</T>
+          <Btn small kind={wipe ? 'danger' : 'ghost'} title={wipe ? 'Toque de novo para apagar tudo' : 'Apagar todos os dados deste aparelho'} onPress={async () => { if (!wipe) { setWipe(true); return; } await clearLocal(); await AsyncStorage.clear(); if (Platform.OS === 'web') window.location.reload(); }} />
         </Card>
       </Section>
       <InstallCard />

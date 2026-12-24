@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { counting, setCounting } from '../analytics';
+import { TRASH_DAYS } from '../kids/keep';
 import { useTheme } from '../theme';
 import { Card, Header, Screen, Section, Segmented, T } from '../ui';
 
@@ -23,7 +24,8 @@ export default function PrivacyScreen({ onBack, backText }: { onBack: () => void
           {item('Perfil', 'Primeiro nome ou apelido, personagem e faixa de idade que você escolheu.')}
           {item('Progresso', 'Estrelas, partidas, prêmios, minutos de jogo e como foi cada fase, para você acompanhar na Área dos pais.')}
           {item('Voz', 'Se vocês gravarem falas no Estúdio de voz, as gravações ficam só aqui.')}
-          <T>Para apagar tudo de uma criança, use "Apagar perfil" na Área dos pais.</T>
+          <T>"Apagar perfil" leva o perfil para "Perfis apagados", na Área dos pais, por até {TRASH_DAYS} dias, para dar tempo de trazer de volta. Passado o prazo, ele sai de vez na próxima vez que o app abrir. Para apagar na hora, toque em "Apagar de vez".</T>
+          <T muted>Isso não apaga as cópias que você guardou (link ou arquivo de backup) nem as gravações de voz, que não são de um perfil: apague cada uma no Estúdio de voz.</T>
         </Card>
       </Section>
       <Section title="O que sai do aparelho">
@@ -41,7 +43,7 @@ export default function PrivacyScreen({ onBack, backText }: { onBack: () => void
       </Section>
       <Section title="O que você controla">
         <Card style={{ gap: 6 }}>
-          <T>Na Área dos pais você vê o tempo de cada dia, combina um limite de minutos, desliga sons, voz e animações, guarda uma cópia e apaga o perfil.</T>
+          <T>Na Área dos pais você vê o tempo de cada dia, combina um limite de minutos, desliga sons, voz e animações, guarda uma cópia, apaga o perfil e traz de volta um apagado há pouco.</T>
           <T muted>Mesmo sem limite, o jogo sugere uma pausa depois de 20 minutos seguidos.</T>
         </Card>
       </Section>

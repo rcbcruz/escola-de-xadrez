@@ -9,6 +9,7 @@ import { boardById, BOARDS, marksAt } from '../src/kids/boards';
 import { buyItem, phaseCoins, SHOP, toggleWish, wishOf } from '../src/kids/shop';
 import { BODIES } from '../src/kids/bodies';
 import { BOARD_SHAPES, boardPaint, lum } from '../src/kids/boardPieces';
+import { fixTrash, fromTrash, purgeKid, restoreData, sweepTrash, toTrash, TRASH_DAYS } from '../src/kids/keep';
 import { addCopy, fixKid, fixKids, mergeKid, packKid, unpackKid } from '../src/kids/safe';
 import { stageOf } from '../src/kids/stage';
 import { botById, botMove, isChampion, nextFoe } from '../src/kids/arena';
@@ -381,5 +382,40 @@ console.log('trilha:', TRAIL.map(w => `${w.id}(${w.levels.filter(l => !l.bonus).
   let r: any = k, sum = 0; for (let i = 0; i < 40; i++) { const p = phaseCoins(r, 'p1', 2); sum += p.coins; r = day(p.again); } if (sum !== COINS.againMax || coinsOf(k) !== 100) fail(`repetir 40 vezes pagou ${sum}`);
   if (boardById('mar')!.price !== 70) fail('preço do mar mudou: ajuste o teste do app');
   console.log('ok Loja:', SHOP.length, 'itens');
+}
+// Restaurar o backup do adulto nunca apaga criança nem estrela.
+{
+  const k = (id: string, name: string, stars: Record<string, number>) => fixKid({ id, name, stars, created: 1 })!;
+  const here = { kids: JSON.stringify([k('n', 'Nina', { p1: 3 })]), 'partida:n': '{}', naoContar: '1', games: '[1]', 'an:x': '{}' };
+  const files: Record<string, string>[] = [{ profile: '{}' }, { kids: '[]' }, { kids: '[{"id":' }, { kids: '7' }, { kids: JSON.stringify([{ id: 'n', stars: { p1: 1, p2: 2 } }]) }];
+  for (const file of files) {
+    const out = restoreData(here, file); const nina = JSON.parse(out.kids ?? '[]')[0];
+    if (nina?.name !== 'Nina' || nina.stars.p1 !== 3 || out['kids.bak'] !== out.kids || !out['partida:n'] || out.naoContar !== '1') fail('backup apagou a Nina: ' + JSON.stringify([file, out]));
+    if (out.games || out['an:x']) fail('backup: o progresso do adulto não foi substituído');
+  }
+  const two = JSON.parse(restoreData(here, { kids: JSON.stringify([k('b', 'Beto', { p1: 2 })]), games: '[2]' }).kids);
+  if (two.map((x: any) => x.name).join() !== 'Nina,Beto') fail('backup não juntou as crianças: ' + JSON.stringify(two));
+  // Lista estragada no aparelho: vale a reserva. Sem reserva e sem crianças no arquivo, o texto fica como está.
+  if (!restoreData({ kids: '[{', 'kids.bak': here.kids }, {}).kids.includes('Nina')) fail('backup ignorou a reserva');
+  if (restoreData({ kids: '[{' }, {}).kids !== '[{') fail('backup apagou o que não soube ler');
+  console.log('ok restaurar backup');
+}
+// Lixeira: apagar e voltar sem perder estrela; vencido o prazo (ou "Apagar de vez"), some de todo lugar, menos os irmãos.
+{
+  const k = (id: string, name: string) => fixKid({ id, name, stars: { p1: 3 }, created: 1 })!;
+  const all = [k('n', 'Nina'), k('b', 'Beto')]; const day = 86400000;
+  const gone = toTrash(all, [], 'n', 1000);
+  if (gone.kids.length !== 1 || gone.trash[0]?.kid.name !== 'Nina') fail('apagar não foi para a lixeira');
+  const back = fromTrash(gone.kids, gone.trash, 'n');
+  if (back.trash.length || back.kids.find(x => x.id === 'n')?.stars.p1 !== 3) fail('não voltou com as estrelas');
+  const data = { kids: JSON.stringify(gone.kids), 'kids.bak': JSON.stringify(all), 'estragado:kids': '[{"name":"Nina","id":"n"', lixeira: JSON.stringify(gone.trash), 'partida:n': '{}', 'partida:b': '{}' };
+  if (sweepTrash(data, 1000 + (TRASH_DAYS - 1) * day) !== data) fail('saiu da lixeira antes do prazo');
+  for (const out of [sweepTrash(data, 1000 + TRASH_DAYS * day), purgeKid(data, 'n')]) {
+    if (/Nina/.test(JSON.stringify(out)) || out['partida:n'] || fixTrash(JSON.parse(out.lixeira)).length) fail('sobrou a Nina: ' + JSON.stringify(out));
+    if (!out.kids.includes('Beto') || !out['kids.bak'].includes('Beto') || !out['partida:b']) fail('apagar de vez mexeu no irmão: ' + JSON.stringify(out));
+  }
+  const only = purgeKid({ kids: '[]', 'kids.bak': JSON.stringify([k('n', 'Nina')]) }, 'n');
+  if (only['kids.bak'] !== undefined) fail('a reserva guardou o último perfil apagado');
+  console.log('ok lixeira');
 }
 console.log(bad ? `${bad} problema(s)` : 'tudo certo'); process.exit(bad ? 1 : 0);

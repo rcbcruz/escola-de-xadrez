@@ -4,12 +4,13 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mark } from '../components/Logo';
 import { AVATARS } from '../kids/data';
+import { TRASH_DAYS } from '../kids/keep';
 import { XLogo } from '../kids/Logo';
 import { KIDS_ONLY } from '../kidsOnly';
 import { Scene } from '../kids/Scene';
 import { Start, totalStars, useKids } from '../kids/profiles';
 import { K, KBtn, KCard, KF, KidPiece } from '../kids/ui';
-import { clearLink, kidFromLink } from '../kids/SaveProgress';
+import { brokenLink, clearLink, kidFromLink } from '../kids/SaveProgress';
 import { setTest, TEST_NAME, TEST_TAPS, testOn, unlockAll } from '../kids/testKid';
 import { useStore } from '../store';
 import { F, useTheme } from '../theme';
@@ -20,6 +21,7 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy, onPriv
   const { kids, add, update, remove, restore } = useKids();
   // Perfil que chegou pelo link de uma cópia: pergunta antes de guardar.
   const [arrived, setArrived] = useState(kidFromLink);
+  const [cut, setCut] = useState(brokenLink);
   // Modo teste (Rodrigo): link com `?teste` ou 5 toques no logo. Entra direto num perfil com tudo liberado.
   const [test, setOn] = useState(testOn); const taps = useRef(0);
   const tapLogo = () => { if (++taps.current >= TEST_TAPS) { taps.current = 0; setTest(true); setOn(true); } };
@@ -142,6 +144,15 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy, onPriv
             </View>
           </Pressable>
         ) : null}
+        {cut ? (
+          <KCard style={{ gap: 12, backgroundColor: '#fff7d6' }}>
+            <View style={{ gap: 4 }}>
+              <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>O link chegou cortado</Text>
+              <Text style={{ fontFamily: KF.med, fontSize: 15, lineHeight: 20, color: K.ink }}>Não deu para trazer o perfil. Peça a um adulto para mandar o link inteiro de novo.</Text>
+            </View>
+            <KBtn small title="Entendi" onPress={() => { clearLink(); setCut(false); }} />
+          </KCard>
+        ) : null}
         {arrived ? (
           <KCard style={{ gap: 12, backgroundColor: '#fff7d6' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -162,7 +173,7 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy, onPriv
               <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind={k.avatar} size={40} /></View>
               <TextInput defaultValue={k.name} onEndEditing={e => { const n = e.nativeEvent.text.trim(); if (n) update(k.id, x => ({ ...x, name: n.slice(0, 20) })); }} onBlur={(e: any) => { const n = String(e?.nativeEvent?.text ?? e?.target?.value ?? '').trim(); if (n) update(k.id, x => ({ ...x, name: n.slice(0, 20) })); }}
                 style={{ flex: 1, minWidth: 0, fontFamily: KF.semi, fontSize: 18, color: K.ink, backgroundColor: K.card, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }} />
-              <Pressable accessibilityLabel={`Apagar ${k.name}`} onPress={() => { if (del === k.id) { remove(k.id); setDel(null); } else setDel(k.id); }} style={{ paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: del === k.id ? '#ff6b6b' : K.card }}>
+              <Pressable accessibilityLabel={`Apagar ${k.name}`} onPress={() => { if (del === k.id) { remove(k.id); setDel(null); if (kids.length === 1) setEdit(false); } else setDel(k.id); }} style={{ paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: del === k.id ? '#ff6b6b' : K.card }}>
                 <Text style={{ fontFamily: KF.semi, fontSize: 14, color: del === k.id ? '#fff' : '#d9473f' }}>{del === k.id ? 'Confirmar' : 'Apagar'}</Text>
               </Pressable>
             </View>
@@ -184,7 +195,7 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy, onPriv
             <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.ink }}>Aprender xadrez brincando, uma peça de cada vez</Text>
           </View>
         </Pressable> : null}
-        {edit ? <Text style={{ fontFamily: F.body, fontSize: 14, color: KIDS_ONLY ? K.ink : t.mute }}>Toque no nome para mudar. Apagar remove o perfil e o progresso da criança deste aparelho.</Text> : null}
+        {edit ? <Text style={{ fontFamily: F.body, fontSize: 14, color: KIDS_ONLY ? K.ink : t.mute }}>Toque no nome para mudar. O perfil apagado fica {TRASH_DAYS} dias na Área dos pais, em "Perfis apagados".</Text> : null}
         {/* A Área dos pais aparece sempre, até no primeiro acesso (sem nenhuma criança ainda); "Editar perfis" só quando há perfis. */}
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
           {kids.length ? (
