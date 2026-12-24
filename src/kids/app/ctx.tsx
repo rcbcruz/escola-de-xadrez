@@ -6,6 +6,7 @@ import type { Level, World } from '../data';
 import type { Mentor } from '../mentors';
 import type { Kid } from '../profiles';
 import { K } from '../ui';
+import { DockRoom, SlotOut } from './dock';
 import type { KView } from './views';
 
 export type KidApp = {
@@ -25,8 +26,15 @@ export const KidAppCtx = createContext<KidApp>(null as any);
 export const useKidApp = () => useContext(KidAppCtx);
 
 /** Conteúdo que rola e, se houver, botões fixos embaixo (nunca precisa rolar para achar o próximo passo). */
-export function Page({ children, footer, bottom = 32 }: { children: React.ReactNode; footer?: React.ReactNode; /** Espaço no fim da rolagem. */ bottom?: number }) {
+export function Page({ children, footer, bottom = 32, dock }: { children: React.ReactNode; footer?: React.ReactNode; /** Espaço no fim da rolagem. */ bottom?: number; /** Os botões do minijogo (`<Dock>`) ficam fixos embaixo. */ dock?: boolean }) {
   const { pad, W } = useKidApp(); const ins = useSafeAreaInsets();
+  // O rodapé do minijogo ocupa o próprio espaço (a rolagem acaba em cima dele), com a altura que tiver.
+  if (dock) return (
+    <DockRoom slot="bottom">
+      <ScrollView contentContainerStyle={{ padding: pad, paddingTop: 4, paddingBottom: 8, width: '100%', maxWidth: W, alignSelf: 'center' }}>{children}</ScrollView>
+      <SlotOut slot="bottom" wrap={n => <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: ins.bottom + 8, backgroundColor: '#ffffff', borderTopWidth: 3, borderColor: K.ink }}><View style={{ maxWidth: 528, width: '100%', alignSelf: 'center' }}>{n}</View></View>} />
+    </DockRoom>
+  );
   return (
     <>
       <ScrollView contentContainerStyle={{ padding: pad, paddingBottom: ins.bottom + (footer ? 150 : bottom), width: '100%', maxWidth: W, alignSelf: 'center' }}>{children}</ScrollView>

@@ -1,8 +1,9 @@
 // Os minijogos: coletar/capturar, fugir do ataque, guerra dos peões, xeque ou não e mate em 1.
 import { Chess, Square } from 'chess.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 import Board from '../components/Board';
+import { Dock } from './app/dock';
 import { evaluate, within } from '../chess/engine';
 import { DARK, ThemeCtx } from '../theme';
 import { BurstCtx, PieceFxCtx, PieceSkinCtx, PieceState } from '../components/PieceSkin';
@@ -79,7 +80,7 @@ export function Line({ text, tone, who = 'p', face }: { text: string; tone?: 'ok
       {text ? (face ? face(mood as 'feliz' | 'animado' | 'pensando' | 'triste') : <KidPiece kind={who} size={54} mood={mood} />) : null}
       {/* Sempre num cartão: texto solto ficava por cima dos morros do cenário. */}
       {text ? (
-        <View style={{ flex: 1, backgroundColor: tone === 'ok' ? tc.okSoft : tone === 'bad' ? tc.badSoft : K.card, borderRadius: 18, borderBottomLeftRadius: 6, borderWidth: 3, borderColor: tone === 'ok' ? tc.ok : tone === 'bad' ? tc.bad : K.ink, paddingHorizontal: 12, paddingVertical: 8 }}>
+        <View testID="fala" style={{ flex: 1, backgroundColor: tone === 'ok' ? tc.okSoft : tone === 'bad' ? tc.badSoft : K.card, borderRadius: 18, borderBottomLeftRadius: 6, borderWidth: 3, borderColor: tone === 'ok' ? tc.ok : tone === 'bad' ? tc.bad : K.ink, paddingHorizontal: 12, paddingVertical: 8 }}>
           <Text style={{ fontFamily: KF.semi, fontSize: 17, lineHeight: 23, color: K.ink }}>{tone === 'bad' && !/^(Ops|Eita|Hmm|Opa|Oh|Minha|Cuidado|Empate|O adversário|O Robô)/.test(text) ? <Text style={{ fontFamily: KF.title, color: '#d9473f' }}>{OOPS[who]} </Text> : null}{text}</Text>
         </View>
       ) : <View style={{ flex: 1 }} />}
@@ -98,16 +99,18 @@ export const PHRASES: Record<Kind, string[]> = {
 
 /** Banquinho onde os Uvinhas capturados ficam torcendo. */
 function Bench({ total, out }: { total: number; out: Kind[] }) {
-  if (!total) return null;
+  // Em celular baixo o banquinho fica menor (e some no muito baixo): a fala e os botões vêm antes.
+  const { height } = useWindowDimensions(); const small = height < 760; const s = small ? 30 : 44;
+  if (!total || height < 660) return null;
   return (
     <View style={{ alignItems: 'center', gap: 2 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, minHeight: 46, paddingHorizontal: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, minHeight: s + 2, paddingHorizontal: 10 }}>
         {Array.from({ length: total }, (_, i) => i < out.length
-          ? <KidPiece key={i} kind={out[i]} color="b" size={44} mood="triste" tickle />
-          : <View key={i} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'flex-end' }}><View style={{ width: 26, height: 8, borderRadius: 6, backgroundColor: 'rgba(38,50,77,0.15)' }} /></View>)}
+          ? <KidPiece key={i} kind={out[i]} color="b" size={s} mood="triste" tickle />
+          : <View key={i} style={{ width: s, height: s, alignItems: 'center', justifyContent: 'flex-end' }}><View style={{ width: 26, height: 8, borderRadius: 6, backgroundColor: 'rgba(38,50,77,0.15)' }} /></View>)}
       </View>
       <View style={{ height: 12, alignSelf: 'stretch', marginHorizontal: 24, borderRadius: 6, backgroundColor: '#c98a52', borderWidth: 3, borderColor: K.ink }} />
-      <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>Banquinho dos Uvinhas</Text>
+      {small ? null : <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }}>Banquinho dos Uvinhas</Text>}
     </View>
   );
 }
@@ -187,24 +190,21 @@ export function CollectGame({ level, px, onDone, teach }: { level: Collect; px: 
   const dz = showDanger ? [...danger(b)] : [];
   return (
     <View style={{ gap: 14 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 14, borderWidth: 2.5, borderColor: K.ink, paddingHorizontal: 12, paddingVertical: 4 }}>
-          <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>Jogadas</Text>
-          <Text style={{ fontFamily: KF.title, fontSize: 17, color: moves > level.par ? '#d97a2b' : K.ink }}>{moves}</Text>
+      <Dock to="top">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: K.card, borderRadius: 10, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 7, marginTop: 2 }}>
+          <Text numberOfLines={1} style={{ fontFamily: KF.semi, fontSize: 13, color: K.ink }}>Jogadas <Text style={{ fontFamily: KF.title, color: moves > level.par ? '#d97a2b' : K.ink }}>{moves}</Text></Text>
+          <Star size={13} />
+          <Text numberOfLines={1} style={{ fontFamily: KF.semi, fontSize: 13, color: K.ink }}>Meta: {level.par}</Text>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff7d6', borderRadius: 14, borderWidth: 2.5, borderColor: K.ink, paddingHorizontal: 12, paddingVertical: 4 }}>
-          <Star size={16} />
-          <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink }}>Meta: {level.par}</Text>
-        </View>
-      </View>
+      </Dock>
       <KidBoard n={level.size} px={px} cells={cells} hero={b.hero} dots={over || busy ? [] : legal} danger={dz} onTap={tap} flash={flash} trap={b.trap} heroMood={b.trap?.kind === 'hole' ? 'triste' : hint ? 'pensando' : msg?.tone === 'ok' ? 'animado' : 'feliz'} hint={hint} gaze={best} say={say} demo={teach && moves === 0 && !hint ? best : null} />
       <Line text={msg?.t ?? (teach && moves === 0 ? 'Olhe a peça clarinha: ela mostra uma jogada!' : '')} tone={msg?.tone} who={b.hero.kind} />
       <Bench total={(level.enemies ?? []).length} out={(level.enemies ?? []).filter(e => !b.enemies.some(x => x.at === e.at)).map(e => e.kind)} />
       {!over ? (
-        <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Dock><View style={{ flexDirection: 'row', gap: 10 }}>
           <KBtn small kind="white" title="Recomeçar" style={{ flex: 1 }} onPress={() => { setB(start()); setMoves(0); setMsg(null); setBusy(false); setHint(null); }} />
           <KBtn small title="Faísca, me ajuda!" style={{ flex: 1.4 }} onPress={() => { if (!best) return; stopSpeak(); sfx('magic'); setHint(best); setMsg({ t: 'A Faísca voou até uma boa casa!', tone: 'ok' }); }} />
-        </View>
+        </View></Dock>
       ) : null}
     </View>
   );
@@ -245,7 +245,7 @@ export function EscapeGame({ level, px, onDone }: { level: Escape; px: number; o
   (r.rocks ?? []).forEach(s => (cells[s] = { rock: true }));
   return (
     <View style={{ gap: 14 }}>
-      <Dots n={level.rounds.length} i={i} label="Rodada" />
+      <Dock to="top"><Dots n={level.rounds.length} i={i} label="Rodada" /></Dock>
       <KidBoard key={i} n={level.size} px={px} cells={cells} hero={hero} dots={lock ? [] : legal} danger={dz} onTap={tap} flash={flash} hint={errs >= 2 && !lock ? safe : null} />
       <Line text={msg?.t ?? ''} tone={msg?.tone} who={hero.kind} />
     </View>
@@ -290,7 +290,7 @@ export function RaceGame({ level, px, onDone }: { level: RaceL; px: number; onDo
     <View style={{ gap: 14 }}>
       <KidBoard n={level.size} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} sel={sel} onTap={tap} onDrop={drop} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} moods={end === 'w' ? { w: 'vitoria', b: 'triste' } : end === 'b' ? { w: 'triste', b: 'vitoria' } : undefined} />
       <Line text={msg?.t ?? (r.turn === 'b' ? 'O adversário está pensando…' : 'Sua vez!')} tone={msg?.tone} who="p" />
-      {end === 'b' ? <KBtn title="Jogar de novo" onPress={again} /> : null}
+      {end === 'b' ? <Dock><KBtn title="Jogar de novo" onPress={again} /></Dock> : null}
       {oops ? <TryAgain who="p" title="Os Uvinhas chegaram primeiro." tip="avance o peão que tem o caminho livre e capture na diagonal quando puder." onRetry={again} onLook={() => setOops(false)} /> : null}
     </View>
   );
@@ -302,12 +302,12 @@ const suaA = (k: Kind) => (k === 'r' || k === 'q' ? 'sua ' : 'seu ') + PIECE_INF
 const oPreto = (k: Kind) => (k === 'r' || k === 'q' ? `a ${PIECE_INFO[k].name.toLowerCase()} preta` : `o ${PIECE_INFO[k].name.toLowerCase()} preto`);
 
 /** Mini-partida somando peças: as peças que a criança já conhece, dos dois lados (regras em `battle*`, engine.ts). */
-export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; onDone: Done }) {
+export function BattleGame({ level, px, onDone, short, onStart }: { level: BattleL; px: number; onDone: Done; /** Celular baixo: falas mais curtas. */ short?: boolean; onStart?: () => void }) {
   const start = () => battleStart(level.size, level.w, level.b);
   const [g, setG] = useState<Battle>(start);
   const [sel, setSel] = useState<string | null>(null);
   const [tries, setTries] = useState(1);
-  const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>({ t: 'Você é o branco e começa. Leve um peão até o outro lado ou capture mais pontos!' });
+  const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>({ t: short ? 'Você começa. Toque numa peça!' : 'Você é o branco e começa. Leve um peão até o outro lado ou capture mais pontos!' });
   const [end, setEnd] = useState<'w' | 'b' | 'd' | null>(null);
   const [oops, setOops] = useState(false);
   const [last, setLast] = useState<{ from: string; to: string; n: number } | null>(null);
@@ -342,6 +342,7 @@ export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; 
     }
   }, [g, ask]);
   const play = (m: BMove) => {
+    onStart?.();
     const w = warnAfter(g, m);
     if (w) setAsk({ prev: g, prevLast: last, text: `Cuidado! ${oPreto(w.by)[0].toUpperCase()}${oPreto(w.by).slice(1)} pode capturar ${suaA(w.kind)} (${VALUE[w.kind]} ${VALUE[w.kind] === 1 ? 'ponto' : 'pontos'}). Quer voltar a jogada?` });
     sfx(m.cap ? 'capture' : 'move'); setLast(l => ({ from: m.from, to: m.to, n: (l?.n ?? 0) + 1 })); setSel(null);
@@ -385,25 +386,27 @@ export function BattleGame({ level, px, onDone }: { level: BattleL; px: number; 
         <Score who="Você" n={g.pts.w} c="w" />
         <Score who="Uvinhas" n={g.pts.b} c="b" />
       </View>
-      {/* Jogadas que faltam: uma barrinha que vai enchendo (sem precisar ler números). */}
-      <View accessibilityLabel={`Jogada ${turnNo} de ${level.limit}`} style={{ flexDirection: 'row', gap: 3, backgroundColor: K.card, borderRadius: 12, borderWidth: 3, borderColor: K.ink, padding: 4 }}>
-        {Array.from({ length: level.limit }, (_, k) => <View key={k} style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: k < turnNo - 1 ? '#5cb86a' : k === turnNo - 1 ? K.yellow : '#e3e9f0' }} />)}
-      </View>
+      {/* Jogadas que faltam: uma barrinha no topo que vai enchendo (sem precisar ler números). */}
+      <Dock to="top">
+        <View accessibilityLabel={`Jogada ${turnNo} de ${level.limit}`} style={{ flex: 1, flexDirection: 'row', gap: 2, backgroundColor: K.card, borderRadius: 10, borderWidth: 2, borderColor: K.ink, padding: 3, marginTop: 3 }}>
+          {Array.from({ length: level.limit }, (_, k) => <View key={k} style={{ flex: 1, height: 9, borderRadius: 5, backgroundColor: k < turnNo - 1 ? '#5cb86a' : k === turnNo - 1 ? K.yellow : '#e3e9f0' }} />)}
+        </View>
+      </Dock>
       <KidBoard n={level.size} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} points risky={risky} sel={sel} onTap={tap} onDrop={drop} flash={end === 'w' ? 'ok' : end === 'b' ? 'bad' : null} moods={end === 'w' ? { w: 'vitoria', b: 'triste' } : end === 'b' ? { w: 'triste', b: 'vitoria' } : undefined} />
       {ask ? (
-        <View style={{ gap: 10 }}>
+        <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff1ef', borderRadius: 18, borderWidth: 3, borderColor: K.ink, padding: 10 }}>
             <Faisca size={44} />
-            <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink }}>{ask.text}</Text>
+            <Text testID="fala" style={{ flex: 1, fontFamily: KF.semi, fontSize: 16, lineHeight: 22, color: K.ink }}>{ask.text}</Text>
           </View>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Dock><View style={{ flexDirection: 'row', gap: 10 }}>
             <KBtn small title="Voltar jogada" onPress={undo} style={{ flex: 1 }} />
             <KBtn small kind="white" title="Seguir assim" onPress={goOn} style={{ flex: 1 }} />
-          </View>
-        </View>
+          </View></Dock>
+        </>
       ) : null}
       {ask ? null : <Line text={msg?.t ?? (g.turn === 'b' ? 'Os Uvinhas estão pensando…' : 'Sua vez!')} tone={msg?.tone} who={(level.w.find(p => p.kind === 'q') ?? level.w.find(p => p.kind === 'n') ?? level.w.find(p => p.kind === 'b') ?? level.w.find(p => p.kind === 'r') ?? level.w[0]).kind} />}
-      {end === 'b' && !oops ? <KBtn title="Jogar de novo" onPress={again} /> : null}
+      {end === 'b' && !oops ? <Dock><KBtn title="Jogar de novo" onPress={again} /></Dock> : null}
       {oops ? <TryAgain who="p" title="Os Uvinhas ganharam desta vez." tip="não deixe peça onde um peão preto pode capturar, e avance o peão que tem caminho livre." onRetry={again} onLook={() => setOops(false)} /> : null}
     </View>
   );
@@ -426,23 +429,24 @@ export function QuizGame({ level, px, onDone }: { level: Quiz; px: number; onDon
   const right = ans !== null && ans === q.check;
   return (
     <View style={{ gap: 14 }}>
-      <Dots n={level.items.length} i={i} label="Pergunta" />
+      <Dock to="top"><Dots n={level.items.length} i={i} label="Pergunta" /></Dock>
       <KidChess>
         <Frame color={ans === null ? '#5aa874' : right ? K.ok : K.bad}>
           <Board fx fen={q.fen} size={px} coords={false} arrows={ans !== null ? att.map(a => ({ from: a, to: king, color: 'rgba(255,80,80,0.85)', kind: 'perigo' as const })) : []} />
         </Frame>
       </KidChess>
-      <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center' }}>O rei branco está em xeque?</Text>
+      {/* Depois da resposta, a fala de baixo toma o lugar da pergunta. */}
+      {ans === null ? <Text testID="fala" style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center', backgroundColor: K.card, borderRadius: 14, borderWidth: 3, borderColor: K.ink }}>O rei branco está em xeque?</Text> : null}
       {ans === null ? (
-        <View style={{ flexDirection: 'row', gap: 12 }}>
+        <Dock><View style={{ flexDirection: 'row', gap: 12 }}>
           <KBtn title="Sim, xeque!" onPress={() => answer(true)} style={{ flex: 1 }} />
           <KBtn title="Não" kind="white" onPress={() => answer(false)} style={{ flex: 1 }} />
-        </View>
+        </View></Dock>
       ) : (
-        <View style={{ gap: 10 }}>
+        <>
           <Line who="k" tone={right ? 'ok' : 'bad'} text={(right ? 'Acertou! ' : 'Quase! ') + (q.check ? 'A seta mostra quem ataca o rei.' : 'Nenhuma peça preta alcança o rei.')} />
-          <KBtn kind="green" title={i + 1 < level.items.length ? 'Próxima' : 'Terminar'} onPress={() => { if (i + 1 < level.items.length) { setI(i + 1); setAns(null); } else onDone(starsFor(mist), mistNote(mist)); }} />
-        </View>
+          <Dock><KBtn kind="green" title={i + 1 < level.items.length ? 'Próxima' : 'Terminar'} onPress={() => { if (i + 1 < level.items.length) { setI(i + 1); setAns(null); } else onDone(starsFor(mist), mistNote(mist)); }} /></Dock>
+        </>
       )}
     </View>
   );
@@ -478,7 +482,7 @@ export function MateGame({ level, px, onDone }: { level: Mate; px: number; onDon
   };
   return (
     <View style={{ gap: 14 }}>
-      <Dots n={level.fens.length} i={i} label="Mate" />
+      <Dock to="top"><Dots n={level.fens.length} i={i} label="Mate" /></Dock>
       <KidChess>
         <Frame color={'#5aa874'}>
           <Board fx fen={fen} size={px} coords={false} last={last} movable={lock ? null : 'w'} onMove={onMove} highlight={errs >= 2 && hint ? [hint.from] : []} arrows={errs >= 2 && hint && !lock ? [{ from: hint.from, to: hint.to, color: 'rgba(47,174,108,0.9)', kind: 'dica' }] : []} />
@@ -516,7 +520,7 @@ export function MoveGame({ level, px, onDone, face }: { level: MoveL; px: number
   };
   return (
     <View style={{ gap: 14 }}>
-      <Dots n={level.items.length} i={i} />
+      <Dock to="top"><Dots n={level.items.length} i={i} /></Dock>
       <KidChess>
         <Frame color={'#5aa874'}>
           <Board fx fen={fen} size={px} coords={false} flip={side === 'b'} last={last} movable={lock ? null : side} onMove={onMove} arrows={errs >= 2 && right && !lock ? [{ ...right, color: 'rgba(47,174,108,0.9)', kind: 'dica' }] : []} />
@@ -535,7 +539,7 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
   const [think, setThink] = useState(false);
   const [hint, setHint] = useState<{ from: string; to: string } | null>(null);
   const [hints, setHints] = useState(0);
-  const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>({ t: 'Você joga com as brancas. Faça a primeira jogada!' });
+  const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>({ t: 'Você joga com as brancas. Comece!' });
   const [over, setOver] = useState<string | null>(null);
   const [oops, setOops] = useState(false);
   const [ask, setAsk] = useState(false); const [drew, setDrew] = useState<Draw>('preso');
@@ -583,18 +587,21 @@ export function FriendlyGame({ px, onDone }: { px: number; onDone: Done }) {
   };
   const restart = () => { cancel(); game.current = new Chess(); setThink(false); setAsk(false); setFen(game.current.fen()); setLast(null); setHint(null); setOver(null); setOops(false); setMsg({ t: 'Nova partida! Você começa.' }); };
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 8 }}>
       <KidChess rival="b">
         <Frame color={over === 'win' ? K.ok : '#5aa874'}>
           <Board fx fen={fen} size={px} coords={false} last={last} movable={think || over || ask ? null : 'w'} onMove={onMove} arrows={hint ? [{ ...hint, color: 'rgba(47,174,108,0.9)', kind: 'dica' }] : []} />
         </Frame>
       </KidChess>
       <Line who="k" text={msg?.t ?? ''} tone={msg?.tone} />
-      {ask ? <View style={{ flexDirection: 'row', gap: 10 }}><KBtn small title="Voltar jogada" onPress={undo} style={{ flex: 1 }} /><KBtn small kind="white" title="Seguir assim" onPress={() => { setAsk(false); finish('draw'); }} style={{ flex: 1 }} /></View> : null}
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        {!over && !ask ? <KBtn small kind="white" title="Dica" onPress={askHint} style={{ flex: 1 }} /> : null}
-        <KBtn small kind={over ? 'yellow' : 'white'} title={over ? 'Jogar de novo' : 'Recomeçar'} onPress={restart} style={{ flex: 1 }} />
-      </View>
+      <Dock>{ask ? (
+        <View style={{ flexDirection: 'row', gap: 10 }}><KBtn small title="Voltar jogada" onPress={undo} style={{ flex: 1 }} /><KBtn small kind="white" title="Seguir assim" onPress={() => { setAsk(false); finish('draw'); }} style={{ flex: 1 }} /></View>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {!over ? <KBtn small kind="white" title="Dica" onPress={askHint} style={{ flex: 1 }} /> : null}
+          <KBtn small kind={over ? 'yellow' : 'white'} title={over ? 'Jogar de novo' : 'Recomeçar'} onPress={restart} style={{ flex: 1 }} />
+        </View>
+      )}</Dock>
       {oops ? <TryAgain who="k" draw={over === 'draw'} title={over === 'draw' ? 'Empatou: ninguém ganhou.' : 'O Robô Amigo ganhou dessa vez.'} tip={over === 'draw' ? `${why(drew)} ${DRAW_TIP[drew]}` : 'proteja o seu rei e toque em "Dica" quando ficar difícil.'} onRetry={restart} onLook={() => setOops(false)} /> : null}
     </View>
   );

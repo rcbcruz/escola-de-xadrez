@@ -4,7 +4,9 @@ import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { ParentGate, PhaseDots } from './app/bits';
+import { useBack } from './app/back';
 import { KidApp, KidAppCtx } from './app/ctx';
+import { DockRoom, SlotOut } from './app/dock';
 import { LeagueGameScreen, LeagueScreen, LeagueWinScreen, PrepDoneScreen, PrepScreen, TrainEndScreen, TrainGameScreen } from './app/LeagueScreens';
 import AnalysisScreen from './app/AnalysisScreen';
 import { FreeEndScreen, FreeGameScreen, FreeScreen } from './app/FreeScreens';
@@ -14,7 +16,7 @@ import { AlbumScreen, DailyDoneScreen, DailyScreen, EXTRA_MINUTES, HomeEndScreen
 import { DuelScreen, DuelWinScreen, PathScreen, PickScreen, StepDoneScreen, StepScreen, StyleScreen } from './app/PathScreens';
 import { LevelScreen, ResultScreen, WorldScreen } from './app/TrailScreens';
 import { seasonSongs, useKidSettings, useLevelStats, useMusic, usePlayTime } from './app/session';
-import { backOf, KView, openWorld, titleOf, viewKey, worldById } from './app/views';
+import { backOf, depthOf, KView, openWorld, titleOf, viewKey, worldById } from './app/views';
 import { Gear, SettingsSheet } from './Chrome';
 import Coronation from './Coronation';
 import { Level, TRAIL, World } from './data';
@@ -44,6 +46,14 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   usePlayTime(kid, v, save, why => go({ k: 'rest', why }));
   useMusic(kid, v);
   const levelDone = useLevelStats(v, save);
+  // Voltar do aparelho: fecha primeiro a janela aberta; depois faz o mesmo que a seta (na história, o mesmo que "Pular").
+  useBack(depthOf(v) + (gear || gate ? 1 : 0), () => {
+    sfx('pop'); stopSpeak();
+    if (gate) setGate(false);
+    else if (gear) setGear(false);
+    else if (v.k === 'story') storyDone();
+    else go(backOf(v));
+  });
   if (!kid) return null;
 
   // Tamanho da tela: no celular pequeno a margem diminui; no tablet o conteúdo fica mais largo. No celular o tabuleiro vai de
@@ -83,9 +93,10 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
     play: (w, l) => { go({ k: 'level', w: w.id, l: l.id, run: Date.now() }); say(l.say); },
   };
   const seen = (what: string) => save(k => ({ ...k, seen: k.seen.includes(what) ? k.seen : [...k.seen, what] }));
+  const storyDone = () => { seen('historia'); go(kid.mentor || !firstGameDone(kid) ? { k: 'map' } : { k: 'mentorPick' }); };
   // Filmes: ocupam a tela toda, sem o topo.
   if (v.k === 'party') return <Coronation name={kid.name} voice={!!kid.voice} onDone={() => { seen('coroacao'); go({ k: 'map' }); }} />;
-  if (v.k === 'story') return <Story name={kid.name} voice={!!kid.voice} onDone={() => { seen('historia'); go(kid.mentor || !firstGameDone(kid) ? { k: 'map' } : { k: 'mentorPick' }); }} />;
+  if (v.k === 'story') return <Story name={kid.name} voice={!!kid.voice} onDone={storyDone} />;
 
   const screen = () => {
     switch (v.k) {
@@ -129,8 +140,10 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         <View style={{ flex: 1, backgroundColor: K.bg }}>
           <Scene tint={v.k === 'world' || v.k === 'level' || v.k === 'result' ? worldById(v.w).color : '#9fd4a6'} />
           <View style={{ height: ins.top }} />
-          <TopBar v={v} app={app} tight={width < 390} onGear={() => setGear(true)} />
-          <React.Fragment key={viewKey(v)}>{screen()}</React.Fragment>
+          <DockRoom slot="top">
+            <TopBar v={v} app={app} tight={width < 390} onGear={() => setGear(true)} />
+            <React.Fragment key={viewKey(v)}>{screen()}</React.Fragment>
+          </DockRoom>
           {gear ? <SettingsSheet onClose={() => setGear(false)} onStory={() => { setGear(false); go({ k: 'story' }); }} onExit={onExit} opts={[
             { id: 'voice', label: 'Voz', sub: 'Os personagens falam as frases em voz alta.', on: !!kid.voice, set: x => save(k => ({ ...k, voice: x })) },
             { id: 'sound', label: 'Sons', sub: 'Musiquinhas e barulhos das jogadas.', on: kid.sound !== false, set: x => save(k => ({ ...k, sound: x })) },
@@ -163,11 +176,13 @@ function TopBar({ v, app, tight, onGear }: { v: KView; app: KidApp; /** Celular 
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }} numberOfLines={1}>{titleOf(v, kid)}</Text>
         {map ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }} numberOfLines={1}>{mentor ? stageName(mentor, kidStage(kid)) : `${TRAIL.filter(w => worldDone(kid, w.id)).length}/${TRAIL.length} mundos`}</Text> : null}
-        {v.k === 'level' ? <LevelDots v={v} /> : null}
+        {/* Embaixo do nome: as bolinhas das fases e o que o minijogo manda para cima (jogadas, meta, rodadas). */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{v.k === 'level' ? <LevelDots v={v} /> : null}<SlotOut slot="top" /></View>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: small ? 7 : 11, paddingVertical: 6 }}>
+      {/* Na fase em celular estreito o total de estrelas dá lugar às jogadas. */}
+      {tight && v.k === 'level' ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: small ? 7 : 11, paddingVertical: 6 }}>
         <Star size={small ? 17 : 20} /><Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }}>{totalStars(kid)}</Text>
-      </View>
+      </View>}
       {map || v.k === 'colecao' || v.k === 'loja' || v.k === 'leagueWin' || v.k === 'result' ? (
         <Pressable accessibilityLabel={`${coinsOf(kid)} moedas, abrir a Loja`} onPress={() => { sfx('pop'); go({ k: 'loja' }); }}><CoinPill big={!small} n={coinsOf(kid)} /></Pressable>
       ) : null}

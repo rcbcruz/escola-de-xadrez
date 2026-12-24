@@ -49,6 +49,9 @@ const BACK: Partial<Record<KView['k'], KView>> = {
 };
 export const backOf = (v: KView): KView => (v.k === 'level' ? { k: 'world', w: v.w, step: 99 } : v.k === 'replay' || v.k === 'analysis' ? v.back : BACK[v.k] ?? { k: 'map' });
 
+/** Quantos "voltar" faltam até a tela inicial (o mapa ou a hora do descanso). */
+export const depthOf = (v: KView): number => (v.k === 'map' || v.k === 'rest' ? 0 : 1 + depthOf(backOf(v)));
+
 /** Tela do mundo: a abertura, se a criança ainda não viu, ou a lista de fases. */
 export const openWorld = (kid: Kid, w: World): KView => ({ k: 'world', w: w.id, step: kid.seen.includes(w.id) ? 99 : 0 });
 /** Cada tela nova começa do topo; voltar à mesma tela (outra fase do mesmo mundo, outra partida) também. */

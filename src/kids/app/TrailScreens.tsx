@@ -1,6 +1,7 @@
 // A trilha: abertura e lista de fases de um mundo, a fase e o resultado.
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Mood } from '../Character';
 import { BulbIcon, SpeakerIcon } from '../Chrome';
 import { BELTS, Level, TACTICS, World } from '../data';
@@ -83,13 +84,20 @@ function WorldLevels({ w }: { w: World }) {
   );
 }
 
+/** Tabuleiro da fase para a fala e os botões caberem sem rolar. Só encolhe se faltar altura, e só até 6×6 com casas de 48
+ *  ou mais (o 8×8 já tem a largura da tela). O número é o que a fase ocupa além do tabuleiro, medido nas telas. */
+export function boardPx(l: Level, px: number, height: number) {
+  const rest = l.type === 'collect' ? (l.enemies?.length ? 388 : 330) : l.type === 'battle' ? 398 : l.type === 'race' ? 316 : 0;
+  return rest && 'size' in l ? Math.min(px, Math.max(l.size * 48, height - rest)) : px;
+}
+
 /** O minijogo de cada tipo de fase. */
-function Game({ l, px, first, onDone }: { l: Level; px: number; /** Ainda sem estrela: mostra o movimento com a peça fantasma. */ first: boolean; onDone: (stars: number, note?: string) => void }) {
+function Game({ l, px, first, onDone, short, onStart }: { l: Level; px: number; /** Ainda sem estrela: mostra o movimento com a peça fantasma. */ first: boolean; onDone: (stars: number, note?: string) => void; /** Celular baixo. */ short: boolean; /** Primeira jogada da mini-partida. */ onStart: () => void }) {
   switch (l.type) {
     case 'collect': return <CollectGame level={l} px={px} onDone={onDone} teach={first} />;
     case 'escape': return <EscapeGame level={l} px={px} onDone={onDone} />;
     case 'race': return <RaceGame level={l} px={px} onDone={onDone} />;
-    case 'battle': return <BattleGame level={l} px={px} onDone={onDone} />;
+    case 'battle': return <BattleGame level={l} px={px} onDone={onDone} short={short} onStart={onStart} />;
     case 'quiz': return <QuizGame level={l} px={Math.round(px * 0.9)} onDone={onDone} />;
     case 'move': return <MoveGame level={l} px={px} onDone={onDone} />;
     case 'game': return <FriendlyGame px={px} onDone={onDone} />;
@@ -100,28 +108,32 @@ function Game({ l, px, first, onDone }: { l: Level; px: number; /** Ainda sem es
 export function LevelScreen({ v }: { v: Extract<KView, { k: 'level' }> }) {
   const { kid, px, say, finish, mentor } = useKidApp(); const [tip, setTip] = useState(false);
   const w = worldById(v.w); const l = w.levels.find(x => x.id === v.l)!;
+  // Celular baixo: na mini-partida, depois da primeira jogada o enunciado dá lugar ao aviso e aos botões.
+  const ins = useSafeAreaInsets(); const height = useWindowDimensions().height - ins.top - ins.bottom;
+  const short = height < 660; const [playing, setPlaying] = useState(false); // Na partida completa a fala de baixo já diz o que fazer.
+  const head = !(short && (playing || l.type === 'game'));
   const round = { width: 40, height: 40, borderRadius: 20, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' } as const;
   return (
-    <Page>
+    <Page dock>
       <View style={{ gap: 10 }}>
         {/* Tudo pequeno em cima e o tabuleiro logo abaixo, sem precisar rolar. A dica fica na lâmpada. */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {head ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Hero w={w} size={52} border={3} piece={44} mood="animado" />
-          <View style={{ flex: 1, backgroundColor: K.card, borderRadius: 16, borderBottomLeftRadius: 4, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 10, paddingVertical: 6 }}>
+          <View testID="enunciado" style={{ flex: 1, backgroundColor: K.card, borderRadius: 16, borderBottomLeftRadius: 4, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 10, paddingVertical: 6 }}>
             <Text numberOfLines={4} style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 20, color: K.ink }}>{l.say}</Text>
           </View>
           <View style={{ gap: 6, flexDirection: l.say.length <= 60 ? 'row' : 'column' }}>
             <Pressable accessibilityLabel="Ouvir" onPress={() => speak(l.say)} style={{ ...round, backgroundColor: '#ffffff' }}><SpeakerIcon /></Pressable>
             <Pressable accessibilityLabel="Dica" onPress={() => { sfx('pop'); setTip(!tip); if (!tip) say(l.tip); }} style={{ ...round, backgroundColor: tip ? K.yellow : '#ffffff' }}><BulbIcon on={tip} /></Pressable>
           </View>
-        </View>
-        {tip ? (
+        </View> : null}
+        {tip && head ? (
           <KCard style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, backgroundColor: '#fffbea' }}>
             {mentor ? <MentorArt id={mentor.id} size={40} stage={kidStage(kid)} mood="pensando" /> : <BulbIcon size={30} on />}
             <Text style={{ flex: 1, fontFamily: KF.semi, fontSize: 15, lineHeight: 21, color: K.ink }}>{mentor ? `No estilo ${mentor.name}: ` : ''}{l.tip}</Text>
           </KCard>
         ) : null}
-        <Game l={l} px={px} first={!(kid.stars[l.id] > 0)} onDone={(stars, note) => finish(w, l, stars, note)} />
+        <Game l={l} px={boardPx(l, px, height)} short={short} onStart={() => setPlaying(true)} first={!(kid.stars[l.id] > 0)} onDone={(stars, note) => finish(w, l, stars, note)} />
       </View>
     </Page>
   );

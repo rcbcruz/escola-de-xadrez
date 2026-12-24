@@ -24,7 +24,6 @@ export function DailyScreen() {
   return (
     <Page>
       <View style={{ gap: 12 }}>
-        <Text style={{ fontFamily: KF.semi, fontSize: 16, color: K.ink, textAlign: 'center', backgroundColor: K.card, borderRadius: 14, borderWidth: 3, borderColor: K.ink, padding: 8 }}>Três problemas novos todo dia. Amanhã tem outros!</Text>
         <MoveGame level={dailyLevel()} px={px} onDone={stars => {
           const coins = doneToday(kid) ? 0 : stars * COINS.star + DAILY_BONUS; const day = dayKey();
           save(k => ({ ...k, challenge: { ...(k.challenge ?? {}), [day]: Math.max(k.challenge?.[day] ?? 0, stars) }, coins: coinsOf(k) + coins }));
