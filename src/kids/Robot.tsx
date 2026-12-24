@@ -50,6 +50,44 @@ function Arms({ mood, color, hook }: { mood: RobotMood; color: string; hook?: bo
   );
 }
 
+/** Fantasia dos chefões dos eventos da época: o que vai atrás do robô e o que vai por cima. */
+const COSTUME: Partial<Record<BotLook, { back?: React.ReactNode; front?: React.ReactNode }>> = {
+  natal: { front: <>
+    <Path d="M24 54 Q24 78 50 82 Q76 78 76 54 Q66 63 50 62 Q34 63 24 54 Z" fill="#ffffff" stroke={I} strokeWidth={3} strokeLinejoin="round" />
+    <Path d="M36 66 Q40 73 45 68 M55 68 Q60 73 64 66" stroke="#c3d2e0" strokeWidth={2.5} fill="none" strokeLinecap="round" />
+    <Path d="M23 24 Q28 -2 58 2 Q86 4 88 26 Q78 16 75 24 Z" fill="#e5483b" stroke={I} strokeWidth={3.5} strokeLinejoin="round" />
+    <Rect x={18} y={18} width={64} height={11} rx={5.5} fill="#ffffff" stroke={I} strokeWidth={3} /><Circle cx={88} cy={28} r={6} fill="#ffffff" stroke={I} strokeWidth={3} />
+  </> },
+  ferias: { back: <>
+    <Path d="M30 84 L14 92 M28 78 L8 82 M70 84 L86 92 M72 78 L92 82" stroke={I} strokeWidth={5} strokeLinecap="round" />
+  </>, front: <>
+    <Path d="M38 22 V8 M62 22 V8" stroke={I} strokeWidth={4} strokeLinecap="round" /><Circle cx={38} cy={7} r={6} fill="#ffffff" stroke={I} strokeWidth={2.6} /><Circle cx={62} cy={7} r={6} fill="#ffffff" stroke={I} strokeWidth={2.6} /><Circle cx={39} cy={8} r={2.6} fill={I} /><Circle cx={61} cy={8} r={2.6} fill={I} />
+    <Path d="M16 74 Q-2 68 4 50 Q8 56 13 56 Q12 48 18 45 Q30 56 24 68 Z M84 74 Q102 68 96 50 Q92 56 87 56 Q88 48 82 45 Q70 56 76 68 Z" fill="#ff7a3d" stroke={I} strokeWidth={3.2} strokeLinejoin="round" />
+  </> },
+  pascoa: { back: <>
+    <Path d="M36 26 Q20 -2 32 -2 Q46 0 46 24 Z M54 24 Q56 0 68 -2 Q80 2 64 28 Z" fill="#eef3f8" stroke={I} strokeWidth={3.4} strokeLinejoin="round" /><Path d="M38 20 Q29 5 34 5 Q41 8 42 20 Z M58 20 Q60 6 66 5 Q70 8 61 22 Z" fill="#ff9ac0" />
+  </>, front: <>
+    <Path d="M45 57 h10 v7 q-2.5 2 -5 0 q-2.5 2 -5 0 Z M50 57 v7" fill="#ffffff" stroke={I} strokeWidth={2} strokeLinejoin="round" /><Path d="M24 48 L10 45 M24 53 L11 57 M76 48 L90 45 M76 53 L89 57" stroke={I} strokeWidth={2.4} strokeLinecap="round" />
+    <Path d="M50 70 L36 64 V76 Z M50 70 L64 64 V76 Z" fill="#ffc93c" stroke={I} strokeWidth={2.6} strokeLinejoin="round" /><Circle cx={50} cy={70} r={3.4} fill="#ff9ac0" stroke={I} strokeWidth={2.2} />
+  </> },
+  junina: { front: <>
+    <Path d="M30 20 Q31 -3 50 -3 Q69 -3 70 20 Z" fill="#f0c764" stroke={I} strokeWidth={3.4} strokeLinejoin="round" /><Path d="M30 13 Q50 7 70 13 L70 20 Q50 14 30 20 Z" fill="#e5483b" stroke={I} strokeWidth={2.4} strokeLinejoin="round" />
+    <Path d="M6 22 Q50 9 94 22 Q80 33 50 28 Q20 33 6 22 Z" fill="#f0c764" stroke={I} strokeWidth={3.4} strokeLinejoin="round" /><Path d="M14 23 l-5 5 M86 23 l5 5 M22 26 l-2 6 M78 26 l2 6" stroke={I} strokeWidth={2.4} strokeLinecap="round" />
+    <Path d="M30 63 Q50 72 70 63 L68 69 L50 82 L32 69 Z" fill="#e5483b" stroke={I} strokeWidth={3} strokeLinejoin="round" />{[[41, 69], [50, 74], [59, 69]].map(([x, y]) => <Circle key={x} cx={x} cy={y} r={1.8} fill="#ffffff" />)}
+  </> },
+  criancas: { back: <>
+    {[[20, 26, 10], [13, 40, 9], [17, 54, 8]].map(([x, y, r]) => <G key={y}><Circle cx={x} cy={y} r={r} fill="#ff9a3d" stroke={I} strokeWidth={3} /><Circle cx={100 - x} cy={y} r={r} fill="#ff9a3d" stroke={I} strokeWidth={3} /></G>)}
+  </>, front: <>
+    <Path d="M37 23 L52 -3 L65 23 Q50 28 37 23 Z" fill="#5aa9ff" stroke={I} strokeWidth={3} strokeLinejoin="round" /><Circle cx={52} cy={0} r={5} fill="#ffc93c" stroke={I} strokeWidth={2.6} /><Circle cx={47} cy={16} r={2.4} fill="#ffffff" /><Circle cx={56} cy={19} r={2.4} fill="#ffffff" />
+    <Circle cx={50} cy={48.5} r={5.5} fill="#ff4d4d" stroke={I} strokeWidth={2.4} /><Circle cx={48.4} cy={46.6} r={1.5} fill="#ffffff" />
+    <Path d="M22 66 Q27 60 33 65 Q38 60 44 65 Q50 60 56 65 Q62 60 67 65 Q73 60 78 66 Q74 75 67 71 Q62 77 56 72 Q50 78 44 72 Q38 77 33 71 Q26 75 22 66 Z" fill="#ffffff" stroke={I} strokeWidth={2.8} strokeLinejoin="round" />
+  </> },
+  saci: { front: <>
+    <Path d="M22 27 Q20 0 48 -2 Q80 -6 90 16 Q92 25 85 24 Q78 14 76 27 Q50 17 22 27 Z" fill="#e8392f" stroke={I} strokeWidth={3.6} strokeLinejoin="round" /><Path d="M29 20 Q33 7 47 5" stroke="#ffffff" strokeOpacity={0.6} strokeWidth={3} fill="none" strokeLinecap="round" />
+    <Ellipse cx={50} cy={86} rx={27} ry={6} fill="#b6ecd6" stroke={I} strokeWidth={2.8} /><Ellipse cx={50} cy={94} rx={35} ry={5.5} fill="#8fdcc0" stroke={I} strokeWidth={2.8} /><Path d="M32 87 Q50 92 66 86 M28 95 Q50 99 70 94" stroke={I} strokeWidth={2} fill="none" strokeLinecap="round" />
+  </> },
+};
+
 /** Robô de tela (Bip, Bop, Capitão Ferrugem e Lorde Bagunça usam a mesma base). */
 function ScreenBot({ color, mood, look, shadow }: { color: string; mood: RobotMood; look: BotLook; shadow?: boolean }) {
   const c = shadow ? '#55627e' : color;
@@ -57,8 +95,10 @@ function ScreenBot({ color, mood, look, shadow }: { color: string; mood: RobotMo
   const villain = look !== 'robo' && mood !== 'amigo';
   const eye = look === 'lorde' ? (villain ? '#ff5a5a' : '#7cf2ff') : look === 'pirata' ? (villain ? '#ffc93c' : '#7cf2ff') : '#7cf2ff';
   const faceMood: RobotMood = mood === 'amigo' ? 'feliz' : mood;
+  const extra = shadow ? undefined : COSTUME[look];
   return (
     <>
+      {extra?.back}
       {/* capa do Lorde, atrás de tudo */}
       {look === 'lorde' ? <Path d="M28 62 Q14 80 10 98 L90 98 Q86 80 72 62 Z" fill={shadow ? '#4b5470' : '#7d2e4f'} stroke={I} strokeWidth={3} strokeLinejoin="round" /> : null}
       <Arms mood={mood} color={c} hook={look === 'pirata' && !shadow} />
@@ -76,6 +116,7 @@ function ScreenBot({ color, mood, look, shadow }: { color: string; mood: RobotMo
       <Rect x={28} y={28} width={44} height={30} rx={9} fill={shadow ? '#4b5470' : I} />
       {shadow ? null : <Path d="M32 31 h10" stroke="#ffffff" strokeOpacity={0.25} strokeWidth={3} strokeLinecap="round" />}
       {shadow ? <Path d="M45 38 q5 -5 10 0 q0 5 -5 6 v3 M50 52 v1" stroke="#9fb0c4" strokeWidth={3} fill="none" strokeLinecap="round" /> : <ScreenFace mood={faceMood} eye={eye} patch={look === 'pirata' && mood !== 'amigo'} />}
+      {extra?.front}
       {/* sobrancelhas de malvado (de brincadeira) */}
       {villain && !shadow && (mood === 'bravo' || mood === 'vitoria') ? <Path d="M31 33 L45 37 M69 33 L55 37" stroke={eye} strokeWidth={3} strokeLinecap="round" /> : null}
       {/* chapéu do pirata */}
@@ -149,8 +190,9 @@ function Dragon({ color, mood, shadow }: { color: string; mood: RobotMood; shado
 
 /** Desenho parado do adversário (também usado nas listas). `shadow` mostra só a silhueta (ainda não liberado). */
 export function RobotArt({ color, size = 80, mood = 'feliz', look = 'robo', shadow }: { color: string; size?: number; mood?: RobotMood; look?: BotLook; shadow?: boolean }) {
+  // As fantasias dos eventos passam um pouco do quadro (orelhas, chapéus).
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100">
+    <Svg width={size} height={size} viewBox={COSTUME[look] ? "-4 -8 108 108" : "0 0 100 100"}>
       {look === 'dragao' ? <Dragon color={color} mood={mood} shadow={shadow} /> : <ScreenBot color={color} mood={look === 'robo' && mood === 'bravo' ? 'feliz' : mood} look={look} shadow={shadow} />}
     </Svg>
   );

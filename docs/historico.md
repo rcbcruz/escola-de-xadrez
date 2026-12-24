@@ -62,6 +62,7 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 - **Eventos da época (#58, 08/12):** Natal, Férias, Páscoa, Festa Junina, Semana das Crianças e Saci, com chefão e peças de cada evento. Desafio do dia e Jogar em casa viraram dois quadradinhos lado a lado no mapa.
 - **Já sabe jogar? (08/12):** ao criar o perfil, escolher "Ainda não", "Sabe como as peças andam" (começa pelas mini-partidas) ou "Já joga partidas" (vai direto para o mestre e a Liga). Tirada a pergunta de multiplicação da Área dos pais.
 - **Conquistas (#61, 08/12):** 17 medalhas no álbum, com quanto falta, e aviso de conquista nova no mapa com moedas.
+- **Personagens 2.0 (#70, 24/12):** olhos e volume novos, peças escuras legíveis, 56 peças novas (os 6 eventos e os 5 mestres agora têm os 6 corpos próprios), capturas e movimentos novos, tabuleiro vivo, peças que reagem a xeque e mate, chefões dos eventos fantasiados e cenário que muda com a hora e a época.
 
 ## Pendente (está nas Issues)
 

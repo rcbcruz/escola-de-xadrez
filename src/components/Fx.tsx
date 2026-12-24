@@ -53,3 +53,13 @@ export function StarPop({ size, children }: { size: number; children: React.Reac
     </Animated.View>
   );
 }
+
+/** Tremidinha do tabuleiro quando uma peça é capturada (`k` muda a cada captura). Devolve o `transform` para um `Animated.View`. */
+export function useShake(k: string | number | null | undefined, on: boolean) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!on || !k) return;
+    v.setValue(0); Animated.timing(v, { toValue: 1, duration: 340, delay: 140, easing: Easing.out(Easing.quad), useNativeDriver: native }).start();
+  }, [k]);
+  return [{ translateX: v.interpolate({ inputRange: [0, 0.15, 0.35, 0.55, 0.75, 1], outputRange: [0, -4, 4, -3, 2, 0] }) }, { translateY: v.interpolate({ inputRange: [0, 0.2, 0.5, 1], outputRange: [0, 2, -1, 0] }) }];
+}

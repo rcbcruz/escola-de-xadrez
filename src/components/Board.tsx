@@ -6,8 +6,8 @@ import { SvgXml } from 'react-native-svg';
 import { PIECES } from '../data/pieces';
 import { Cls, F, useTheme } from '../theme';
 import ClassIcon from './ClassIcon';
-import { BurstCtx, PieceFxCtx, PieceSkinCtx } from './PieceSkin';
-import { Captured, Slide } from './Fx';
+import { BurstCtx, PieceFxCtx, PieceSkinCtx, PieceState } from './PieceSkin';
+import { Captured, Slide, useShake } from './Fx';
 
 export type Arrow = { from: string; to: string; color?: string };
 type Mv = { from: string; to: string; promotion?: string };
@@ -179,6 +179,15 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
     noSlide.current = !!last && dropped.current === last.to; dropped.current = null;
     prevBoard.current = { fen, board };
   }
+  const shake = useShake(capt.current?.key === animKey.current ? capt.current?.key : null, !!pfx?.shake);
+  // Só os personagens do Xequinho reagem (as peças clássicas não têm rosto).
+  const mated = !!skin && chess.isCheckmate();
+  const stateOf = (sq: string, p: { color: string; type: string }): PieceState | undefined => {
+    if (mated) return p.color !== chess.turn() ? 'ganhou' : p.type === 'k' ? 'mate' : 'perdeu';
+    if (sq === checkSq) return 'xeque';
+    if (sq === sel) return 'escolhida';
+    return targets.includes(sq) ? 'mira' : undefined;
+  };
   const slideFor = (sq: string) => {
     if (!last || sq !== last.to || noSlide.current || !animKey.current?.startsWith(last.from + last.to)) return null;
     const a = pos(last.from), b = pos(last.to);
@@ -197,7 +206,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
     const p = board[r][f];
     if (p) {
       const sl = slideFor(sq);
-      const inner = skin ? skin(p.color + p.type.toUpperCase(), s) : <Piece code={p.color + p.type.toUpperCase()} size={s} />;
+      const inner = skin ? skin(p.color + p.type.toUpperCase(), s, stateOf(sq, p)) : <Piece code={p.color + p.type.toUpperCase()} size={s} />;
       pieces.push(<View key={sq + p.color + p.type + (sl ? animKey.current : '')} pointerEvents="none" style={{ position: 'absolute', left: x * s, top: y * s, width: s, height: s, opacity: drag?.from === sq ? 0.3 : 1, zIndex: sl ? 2 : 1 }}>{sl ? (pfx?.move ? pfx.move(p.color + p.type.toUpperCase(), s, sl.dx, sl.dy, inner) : <Slide dx={sl.dx} dy={sl.dy}>{inner}</Slide>) : inner}</View>);
     }
   }
@@ -230,9 +239,10 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
   });
 
   return (
-    <View style={{ width: size, height: size }}>
+    <Animated.View style={{ width: size, height: size, transform: shake }}>
       <Svg width={size} height={size} viewBox="0 0 8 8" style={{ position: 'absolute' }}>{squares}{labels}</Svg>
-      {capt.current && capt.current.key === animKey.current ? (() => { const q = pos(capt.current!.sq); return <View key={'cap' + capt.current!.key} pointerEvents="none" style={{ position: 'absolute', left: q.x * s, top: q.y * s, width: s, height: s, zIndex: 1 }}>{pfx?.capture ? pfx.capture(capt.current!.code, s, skin ? skin(capt.current!.code, s) : <Piece code={capt.current!.code} size={s} />) : <Captured size={s} burst={fx} colors={burst}>{skin ? skin(capt.current!.code, s) : <Piece code={capt.current!.code} size={s} />}</Captured>}</View>; })() : null}
+      {pfx?.aura?.(size)}
+      {capt.current && capt.current.key === animKey.current ? (() => { const q = pos(capt.current!.sq); return <View key={'cap' + capt.current!.key} pointerEvents="none" style={{ position: 'absolute', left: q.x * s, top: q.y * s, width: s, height: s, zIndex: 2 }}>{pfx?.capture ? pfx.capture(capt.current!.code, s, skin ? skin(capt.current!.code, s) : <Piece code={capt.current!.code} size={s} />) : <Captured size={s} burst={fx} colors={burst}>{skin ? skin(capt.current!.code, s) : <Piece code={capt.current!.code} size={s} />}</Captured>}</View>; })() : null}
       {pieces}
       <Svg width={size} height={size} viewBox="0 0 8 8" style={{ position: 'absolute' }} pointerEvents="none">{overlay}</Svg>
       {badge ? (() => { const { x, y } = pos(badge.square); const b = s * 0.42; return <View pointerEvents="none" style={{ position: 'absolute', left: Math.min(size - b, (x + 1) * s - b * 0.7), top: Math.max(0, y * s - b * 0.3) }}><ClassIcon cls={badge.cls} size={b} /></View>; })() : null}
@@ -244,6 +254,6 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
       {mode ? (
         <View {...pan.panHandlers} accessibilityLabel="Tabuleiro" style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size }, Platform.OS === 'web' ? ({ touchAction: 'none', userSelect: 'none', cursor: 'pointer' } as any) : null]} />
       ) : null}
-    </View>
+    </Animated.View>
   );
 }

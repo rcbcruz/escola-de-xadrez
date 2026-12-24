@@ -1,6 +1,6 @@
 // Peças com carinha, tabuleiro pequeno animado, voz e cores do setor Kids.
 import React, { memo, useEffect, useRef, useState } from 'react';
-import { Captured, Slide, StarPop } from '../components/Fx';
+import { StarPop, useShake } from '../components/Fx';
 import { Animated, Easing, PanResponder, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Rect, SvgXml } from 'react-native-svg';
 import { PIECES } from '../data/pieces';
@@ -12,7 +12,8 @@ import { useCalm } from './motion';
 import { sfx } from './sfx';
 import { Kind, xy } from './engine';
 import { skinById, SkinId, useBoardSkin, useSkinSet } from './skins';
-import { CaptureFx, captureSkin, MoveFx } from './SkinMoves';
+import { CaptureFx, captureSkin, MoveFx, Trail } from './SkinMoves';
+import { AURA, BoardParticles, Motif } from './BoardFx';
 
 export const K = {
   bg: '#e3f4ff', card: '#ffffff', ink: '#26324d', mute: '#46526c', line: '#c9dcec',
@@ -92,7 +93,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
   // Efeitos: peça capturada fica tonta e some com estrelinhas; estrela pega sobe e some.
   const prev = useRef<{ cells: Record<string, Cell>; hero?: string }>({ cells, hero: hero?.at });
   const [fx, setFx] = useState<{ id: number; sq: string; cell: Cell; star?: boolean }[]>([]);
-  const fxId = useRef(0);
+  const fxId = useRef(0); const [hits, setHits] = useState(0);
   useEffect(() => {
     const old = prev.current.cells; const add: { id: number; sq: string; cell: Cell; star?: boolean }[] = [];
     for (const k of Object.keys(old)) {
@@ -101,7 +102,8 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
       else if (o.kind && (hero?.at === k || (nw?.kind && nw.color !== o.color))) add.push({ id: ++fxId.current, sq: k, cell: o });
     }
     prev.current = { cells, hero: hero?.at };
-    if (add.length) { setFx(f => [...f, ...add]); const ids = add.map(a => a.id); setTimeout(() => setFx(f => f.filter(x => !ids.includes(x.id))), 1000); }
+    if (add.some(a => !a.star)) setHits(h => h + 1);
+    if (add.length) { setFx(f => [...f, ...add]); const ids = add.map(a => a.id); setTimeout(() => setFx(f => f.filter(x => !ids.includes(x.id))), 1300); }
   });
   const pos = (a: string) => { const [x, y] = xy(a); return { left: x * s, top: (n - 1 - y) * s }; };
   // Faísca: voa do canto até a casa da dica e fica pulsando ali.
@@ -136,6 +138,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
   const heroWas = useRef(hero?.at);
   const hop = useRef(new Animated.Value(0)).current;
   const warp = useRef(new Animated.Value(1)).current;
+  const [trail, setTrail] = useState<{ id: number; sq: string; dx: number; dy: number } | null>(null);
   const [ripple, setRipple] = useState<{ id: number; sq: string } | null>(null);
   const ring = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -149,6 +152,8 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
         Animated.spring(warp, { toValue: 1, speed: 12, bounciness: 12, useNativeDriver: ND }).start();
       });
     } else {
+      const from = pos(heroWas.current);
+      if (!calm) setTrail({ id: Date.now(), sq: hero.at, dx: from.left - p.left, dy: from.top - p.top });
       Animated.spring(anim, { toValue: { x: p.left, y: p.top }, useNativeDriver: false, speed: trap?.kind === 'ice' ? 9 : 14, bounciness: 7 }).start();
       hop.setValue(0); Animated.timing(hop, { toValue: 1, duration: 320, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
       setTimeout(() => { setRipple({ id: Date.now(), sq: hero.at }); ring.setValue(0); Animated.timing(ring, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); }, 230);
@@ -209,6 +214,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
     squares.push(
       <Animated.View key={a} style={{ position: 'absolute', left: x * s, top: (n - 1 - y) * s, width: s, height: s, opacity: sc, transform: [{ scale: sc }] }}>
         <View accessibilityLabel={a} style={{ width: s, height: s, backgroundColor: light ? bd.board.light : bd.board.dark, alignItems: 'center', justifyContent: 'center' }}>
+          {!light && !c?.ice ? <View pointerEvents="none" style={[CENTER, { opacity: 0.17 }]}><Motif id={AURA[bd.id].m} color="#ffffff" size={s * 0.62} /></View> : null}
           {c?.ice ? <View style={{ position: 'absolute', left: 0, top: 0 }}><Ice size={s} /></View> : null}
           {danger.includes(a) ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: tc.danger, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: KF.title, fontSize: s * 0.42, color: '#ffffff', opacity: 0.9 }}>✕</Text></View> : null}
           {sel === a || drag?.from === a ? <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(124,200,255,0.45)' }} /> : null}
@@ -228,11 +234,14 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
       </Animated.View>,
     );
   }
+  const shake = useShake(hits, !calm);
   const mood: Mood = flash === 'bad' ? 'ops' : flash === 'ok' ? 'vitoria' : heroMood ?? 'feliz';
   return (
-    <View style={{ width: px + 14, height: px + 14, padding: 7, borderRadius: 24, backgroundColor: flash === 'ok' ? tc.ok : flash === 'bad' ? tc.bad : K.frame, alignSelf: 'center' }}>
+    <Animated.View style={{ width: px + 14, height: px + 14, padding: 7, borderRadius: 24, backgroundColor: flash === 'ok' ? tc.ok : flash === 'bad' ? tc.bad : bd.board.frame, alignSelf: 'center', transform: shake }}>
       <View {...pan.panHandlers} accessibilityLabel="Tabuleiro" style={{ width: px, height: px, borderRadius: 17, overflow: 'hidden', backgroundColor: K.frame }}>
         {squares}
+        <BoardParticles skin={bd} size={px} opacity={0.45} />
+        {trail ? (() => { const p = pos(trail.sq); return <View key={trail.id} pointerEvents="none" style={{ position: 'absolute', left: p.left, top: p.top, width: s, height: s, zIndex: 3 }}><Trail skin={skinById(skinSet[hero?.color ?? 'w'])} s={s} dx={trail.dx} dy={trail.dy} ms={260} /></View>; })() : null}
         {ripple ? (() => { const p = pos(ripple.sq); return (
           <Animated.View key={ripple.id} pointerEvents="none" style={{ position: 'absolute', left: p.left, top: p.top, width: s, height: s, borderRadius: s, borderWidth: 4, borderColor: '#ffffff', opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.5] }) }] }} />
         ); })() : null}
@@ -279,7 +288,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
           </Animated.View>
         );
       })() : null}
-    </View>
+    </Animated.View>
   );
 }
 

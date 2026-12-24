@@ -5,9 +5,12 @@ import { Text, View } from 'react-native';
 import Board from '../components/Board';
 import { evaluate, within } from '../chess/engine';
 import { DARK, ThemeCtx } from '../theme';
-import { BurstCtx, PieceFxCtx, PieceSkinCtx } from '../components/PieceSkin';
+import { BurstCtx, PieceFxCtx, PieceSkinCtx, PieceState } from '../components/PieceSkin';
 import { skinById, useBoardSkin, useSkinSet } from './skins';
-import { CaptureFx, captureSkin, MoveFx } from './SkinMoves';
+import { CaptureFx, captureSkin, KingFall, MoveFx } from './SkinMoves';
+import { BoardParticles, BoardPattern } from './BoardFx';
+import { useCalm } from './motion';
+import type { Mood } from './Character';
 import { BattleL, Collect, Escape, Mate, MoveL, PIECE_INFO, Quiz, RaceL } from './data';
 import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, bestStep, BMove, riskyMove, warnAfter, Board as KB, danger, heroMoves, Kind, Race, raceBot, raceMoves, racePlay, raceStart, raceWinner, VALUE } from './engine';
 import { jingle, sfx } from './sfx';
@@ -19,18 +22,27 @@ import { OOPS } from './talk';
 import { Cell, Dots, K, KBtn, KF, KidBoard, KidPiece, Star } from './ui';
 
 type Done = (stars: number, note?: string) => void;
-/** Desenho das peças do tabuleiro grande no Xequinho: os próprios personagens (parados, para não pesar). */
-const kidSkin = (code: string, size: number) => <KidPiece kind={code[1].toLowerCase() as Kind} color={code[0] as 'w' | 'b'} size={size * 0.94} still />;
+/** Cara de cada situação no tabuleiro grande (ver `PieceState`). */
+const STATE_MOOD: Record<PieceState, Mood> = { escolhida: 'animado', mira: 'perigo', xeque: 'surpreso', mate: 'tonto', ganhou: 'vitoria', perdeu: 'triste' };
+/** Desenho das peças do tabuleiro grande no Xequinho: os próprios personagens, parados para não pesar. Só se mexem o rei
+ *  em xeque e, no xeque-mate, o time que ganhou (o rei que perdeu tomba na casa). */
+const kidSkin = (code: string, size: number, state?: PieceState) => {
+  const piece = <KidPiece kind={code[1].toLowerCase() as Kind} color={code[0] as 'w' | 'b'} size={size * 0.94} mood={state ? STATE_MOOD[state] : undefined} still={state !== 'xeque' && state !== 'ganhou'} />;
+  return state === 'mate' ? <KingFall size={size * 0.94}>{piece}</KingFall> : piece;
+};
 /** Tabuleiro grande com as cores e os personagens do Xequinho. */
 /** As cores do tabuleiro vêm do conjunto em uso (`SkinCtx`): o da criança, ou o do adversário na Liga. */
 export function KidChess({ children }: { children: React.ReactNode }) {
   const bd = useBoardSkin(); const set = useSkinSet();
   const theme = useMemo(() => ({ ...kidTheme, boardLight: bd.board.light, boardDark: bd.board.dark }), [bd]);
   // Cada peça captura e anda do jeito do conjunto dela (o da criança nas brancas, o do adversário nas pretas).
+  const calm = useCalm();
   const pfx = useMemo(() => ({
+    aura: (size: number) => <><BoardPattern skin={bd} size={size} /><BoardParticles skin={bd} size={size} /></>,
+    shake: !calm,
     capture: (code: string, size: number, piece: React.ReactNode) => <CaptureFx skin={captureSkin(set, code[0] as 'w' | 'b', skinById)} size={size}>{piece}</CaptureFx>,
     move: (code: string, size: number, dx: number, dy: number, piece: React.ReactNode) => <MoveFx skin={skinById(set[code[0] as 'w' | 'b'])} size={size} dx={dx} dy={dy}>{piece}</MoveFx>,
-  }), [set.w, set.b]);
+  }), [set.w, set.b, bd, calm]);
   // Peças clássicas (engrenagem): sem os personagens no tabuleiro grande.
   const classic = usePrefs().classic;
   return <ThemeCtx.Provider value={theme}><PieceSkinCtx.Provider value={classic ? null : kidSkin}><PieceFxCtx.Provider value={pfx}><BurstCtx.Provider value={bd.burst}>{children}</BurstCtx.Provider></PieceFxCtx.Provider></PieceSkinCtx.Provider></ThemeCtx.Provider>;

@@ -1,11 +1,11 @@
 // Os personagens do Kids (Pepe, Teca, Bia, Caco, Rita, Beto e os Uvinhas), desenhados em SVG.
 // Cada um respira, pisca sozinho e muda de cara conforme o humor. Mesmo desenho do quadro de design.
-import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable } from 'react-native';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
 import { emitKid } from './events';
-import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, Stop } from 'react-native-svg';
 import type { Kind } from './engine';
 import { Deco, Paint, Pattern, skinById, SkinId, TURMA_B, TURMA_W, useSkinSet } from './skins';
 import { SkinLayer } from './SkinFx';
@@ -15,9 +15,14 @@ export type Mood = 'feliz' | 'animado' | 'ops' | 'tonto' | 'vitoria' | 'perigo' 
 export const CHAR = { creme: '#fff4dc', uva: '#6b4fa0', tinta: '#26324d', sol: '#ffc93c', morango: '#ff6b6b', rosa: '#ff8fb1' };
 const ND = Platform.OS !== 'web';
 
+/** Mistura duas cores #rrggbb (t = 0 fica `a`, 1 vira `b`). */
+const mix = (a: string, b: string, t: number) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+/** Claridade da cor (0 preto, 1 branco). */
+const lum = (c: string) => (parseInt(c.slice(1, 3), 16) * 0.299 + parseInt(c.slice(3, 5), 16) * 0.587 + parseInt(c.slice(5, 7), 16) * 0.114) / 255;
+
 const circ = (cx: number, cy: number, r: number) => `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0`;
 
-function shapesOf(kind: Kind, P: Paint, white: boolean, custom?: BodyFn): { back: Shape[]; shapes: Shape[]; fx: number; fy: number; es: number; gap: number; arms?: [number, number, number, number]; plain?: boolean; main?: number } {
+function shapesOf(kind: Kind, P: Paint, white: boolean, custom?: BodyFn): { back: Shape[]; shapes: Shape[]; fx: number; fy: number; es: number; gap: number; arms?: [number, number, number, number]; plain?: boolean; main?: number; mouth?: string } {
   if (custom) { const b = custom(P, white); return { ...b, back: b.back ?? [] }; }
   const body = P.body, shade = P.shade, face = P.face;
   const acc = kind === 'p' ? P.scarf : P.acc;
@@ -102,17 +107,26 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
   const white = color === 'w';
   const P = paint ?? (white ? TURMA_W : TURMA_B);
   const body = P.body;
-  const ink = CHAR.tinta, face = P.face, cheek = P.cheek;
-  const { back: back0, shapes, fx, fy, es: es0, gap, arms: armsOwn, plain, main } = shapesOf(kind, P, white, custom);
+  // Corpo escuro: boca e sobrancelhas claras e um contorno claro por fora, para a peça não sumir na casa escura.
+  const dark = lum(body) < 0.46;
+  const ink = CHAR.tinta, cheek = P.cheek;
+  const face = dark ? mix(body, '#ffffff', 0.86) : P.face;
+  const uid = 'c' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const { back: back0, shapes, fx, fy, es: es0, gap, arms: armsOwn, plain, main, mouth: lip } = shapesOf(kind, P, white, custom);
   const back = wings ? [...wings, ...back0] : back0;
   const deluxe = !plain;
   const big = mood === 'perigo' || mood === 'surpreso';
   const es = es0 * (big ? 1.2 : 1);
+  // Olhos ovais, com um vãozinho entre eles (redondos e colados pareciam óculos).
+  const ex = Math.min(es * 0.9, gap - 2.2), ey = es * 1.12;
+  // Volume: as cores grandes viram um degradê (luz em cima à esquerda, sombra embaixo à direita).
+  const vol = Array.from(new Set([...back, ...shapes].filter(q => /^#[0-9a-f]{6}$/i.test(q.fill)).map(q => q.fill))).slice(0, 8);
+  const paintOf = (f: string) => { const i = vol.indexOf(f); return i < 0 ? f : `url(#${uid}g${i})`; };
   const sad = mood === 'triste' || mood === 'ops';
   const up = mood === 'animado' ? -2 : sad ? 1.6 : mood === 'pensando' ? -2.2 : 0;
   const my = fy + 13;
-  const lx = (mood === 'pensando' ? 1.6 : look[0] * 1.6), ly = look[1] * 1.2;
-  const pr = mood === 'surpreso' ? 0.42 : 0.58;
+  const lx = (mood === 'pensando' ? 1.4 : look[0] * 1.4), ly = look[1] * 1.2;
+  const pr = mood === 'surpreso' ? 0.46 : 0.72;
   // Bracinhos de macarrão: saem do corpo e mudam de pose com o humor.
   const [ax, ay, bx, by] = armsOwn ?? ARMS[kind];
   const pose = hands === 'wave' ? 'wave' : mood;
@@ -123,31 +137,43 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
   const eyesOpen = mood !== 'tonto' && mood !== 'vitoria' && mood !== 'dormindo' && !blink;
   // Sobrancelhas: dizem a emoção antes da boca. Tristes sobem no meio; surpresa sobe tudo; pensando, só uma.
   const brow = (x: number, side: -1 | 1) => {
-    const y = fy - es - 4;
+    const y = fy - ey - 4.2;
     if (mood === 'triste' || mood === 'ops' || mood === 'perigo') return `M${x + side * 5} ${y + 1.5} Q${x} ${y - 0.5} ${x - side * 4} ${y - 3.5}`;
     if (mood === 'surpreso' || mood === 'animado') return `M${x - 5} ${y - 1} Q${x} ${y - 6} ${x + 5} ${y - 1}`;
     if (mood === 'pensando') return side === 1 ? `M${x - 5} ${y - 2} Q${x} ${y - 7} ${x + 5} ${y - 3}` : `M${x - 5} ${y + 1} L${x + 5} ${y + 1}`;
     if (mood === 'tonto' || mood === 'dormindo') return '';
     return `M${x - 5} ${y} Q${x} ${y - 3.5} ${x + 5} ${y}`;
   };
+  const lipC = lip ?? face;
   const mouth = () => {
-    if (mood === 'dormindo') return <Path d={circ(fx, my + 1, 2.2)} stroke={face} strokeWidth={2.4} fill="none" />;
-    if (mood === 'feliz') return <Path d={`M${fx - 5} ${my} Q${fx} ${my + 5} ${fx + 5} ${my}`} stroke={face} strokeWidth={3} fill="none" strokeLinecap="round" />;
-    if (mood === 'animado' || mood === 'vitoria') return <Path d={`M${fx - 6} ${my - 1} Q${fx} ${my + 9} ${fx + 6} ${my - 1} Z`} stroke={face} strokeWidth={3} fill={CHAR.morango} strokeLinejoin="round" />;
-    if (mood === 'tonto') return <Path d={circ(fx, my + 1.5, 3.2)} stroke={face} strokeWidth={3} fill={face} />;
-    if (mood === 'surpreso') return <Path d={`M${fx} ${my - 2.5} a3.4 4.4 0 1 0 0.01 0 Z`} stroke={face} strokeWidth={3} fill={face} />;
-    if (mood === 'triste') return <Path d={`M${fx - 5} ${my + 3} Q${fx} ${my - 2.5} ${fx + 5} ${my + 3}`} stroke={face} strokeWidth={3} fill="none" strokeLinecap="round" />;
-    if (mood === 'pensando') return <Path d={`M${fx - 2} ${my + 1} Q${fx + 2} ${my - 0.5} ${fx + 5} ${my + 0.5}`} stroke={face} strokeWidth={3} fill="none" strokeLinecap="round" />;
-    return <Path d={`M${fx - 6} ${my + 2} q1.5 -3 3 0 t3 0 t3 0 t3 0`} stroke={face} strokeWidth={3} fill="none" strokeLinecap="round" />;
+    if (mood === 'dormindo') return <Path d={circ(fx, my + 1, 2.2)} stroke={lipC} strokeWidth={2.4} fill="none" />;
+    if (mood === 'feliz') return <Path d={`M${fx - 5} ${my} Q${fx} ${my + 5} ${fx + 5} ${my}`} stroke={lipC} strokeWidth={3} fill="none" strokeLinecap="round" />;
+    if (mood === 'animado' || mood === 'vitoria') return <Path d={`M${fx - 6} ${my - 1} Q${fx} ${my + 9} ${fx + 6} ${my - 1} Z`} stroke={lipC} strokeWidth={3} fill={CHAR.morango} strokeLinejoin="round" />;
+    if (mood === 'tonto') return <Path d={circ(fx, my + 1.5, 3.2)} stroke={lipC} strokeWidth={3} fill={lipC} />;
+    if (mood === 'surpreso') return <Path d={`M${fx} ${my - 2.5} a3.4 4.4 0 1 0 0.01 0 Z`} stroke={lipC} strokeWidth={3} fill={lipC} />;
+    if (mood === 'triste') return <Path d={`M${fx - 5} ${my + 3} Q${fx} ${my - 2.5} ${fx + 5} ${my + 3}`} stroke={lipC} strokeWidth={3} fill="none" strokeLinecap="round" />;
+    if (mood === 'pensando') return <Path d={`M${fx - 2} ${my + 1} Q${fx + 2} ${my - 0.5} ${fx + 5} ${my + 0.5}`} stroke={lipC} strokeWidth={3} fill="none" strokeLinecap="round" />;
+    return <Path d={`M${fx - 6} ${my + 2} q1.5 -3 3 0 t3 0 t3 0 t3 0`} stroke={lipC} strokeWidth={3} fill="none" strokeLinecap="round" />;
   };
   return (
     <Svg width={size} height={size} viewBox="-4 -8 108 108">
-      {back.map((s, i) => <Path key={'b' + i} d={s.d} fill={s.fill} transform={s.t} stroke={ink} strokeWidth={s.sw ?? 4} strokeLinejoin="round" strokeLinecap="round" />)}
+      <Defs>
+        {vol.map((c, i) => (
+          <LinearGradient key={c} id={`${uid}g${i}`} x1="0.15" y1="0" x2="0.85" y2="1">
+            <Stop offset="0" stopColor={mix(c, '#ffffff', lum(c) > 0.85 ? 0.6 : 0.26)} />
+            <Stop offset="0.5" stopColor={c} />
+            <Stop offset="1" stopColor={mix(c, '#2a1f4d', lum(c) > 0.85 ? 0.13 : 0.2)} />
+          </LinearGradient>
+        ))}
+      </Defs>
+      <Ellipse cx={50} cy={94} rx={34} ry={4.5} fill="#141a2e" opacity={0.2} />
+      {dark ? [...back, ...shapes].filter(q => q.fill !== 'none').map((q, i) => <Path key={'h' + i} d={q.d} transform={q.t} fill="none" stroke="#ffffff" strokeOpacity={0.9} strokeWidth={(q.sw ?? 4) + 4.5} strokeLinejoin="round" />) : null}
+      {back.map((s, i) => <Path key={'b' + i} d={s.d} fill={paintOf(s.fill)} transform={s.t} stroke={ink} strokeWidth={s.sw ?? 4} strokeLinejoin="round" strokeLinecap="round" />)}
       {shapes.map((s, i) => (
         <G key={i}>
-          <Path d={s.d} fill={s.fill} transform={s.t} stroke={ink} strokeWidth={s.sw ?? 4} strokeLinejoin="round" strokeLinecap="round" />
+          <Path d={s.d} fill={paintOf(s.fill)} transform={s.t} stroke={ink} strokeWidth={s.sw ?? 4} strokeLinejoin="round" strokeLinecap="round" />
           {/* O desenho da roupa vem logo depois do corpo, por baixo da gola, da coroa e do rosto. */}
-          {pattern !== 'none' && i === (main ?? (kind === 'q' && !custom ? 2 : 0)) ? <PatternArt id={`pt-${kind}-${color}-${pattern}`} clip={s.d} pattern={pattern} P={P} kind={kind} /> : null}
+          {pattern !== 'none' && i === (main ?? (kind === 'q' && !custom ? 2 : 0)) ? <PatternArt id={uid + 'p'} clip={s.d} pattern={pattern} P={P} kind={kind} /> : null}
         </G>
       ))}
       {kind === 'k' && deluxe ? [0, 1, 2, 3, 4].map(i => <Circle key={'d' + i} cx={32 + i * 9} cy={66 + (i === 0 || i === 4 ? -1 : 2)} r={1.3} fill={ink} />) : null}
@@ -156,10 +182,11 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
         <G key={x}>
           {eyesOpen ? (
             <>
-              <Circle cx={x} cy={fy} r={es} fill={glow ? '#1a1426' : '#fff'} stroke={ink} strokeWidth={3} />
-              <Circle cx={x + 0.6 + lx} cy={fy + 0.8 + up + ly} r={es * pr} fill={glow ? P.acc : face} />
-              <Circle cx={x + 2 + lx} cy={fy - 1 + up + ly} r={es * 0.22} fill="#fff" />
-              {sad ? <Path d={`M${x - es - 0.5} ${fy - 2} Q${x} ${fy - es - 2} ${x + es + 0.5} ${fy - 2} Z`} fill={body} stroke={ink} strokeWidth={2.5} strokeLinejoin="round" /> : null}
+              <Ellipse cx={x} cy={fy} rx={ex} ry={ey} fill={glow ? '#1a1426' : '#fff'} stroke={ink} strokeWidth={2} />
+              <Ellipse cx={x + 0.3 + lx} cy={fy + 0.9 + up * 0.8 + ly} rx={ex * pr} ry={ey * pr} fill={glow ? P.acc : ink} />
+              <Circle cx={x + 1.6 + lx} cy={fy - 1.4 + up * 0.8 + ly} r={es * 0.25} fill="#fff" />
+              <Circle cx={x - 1.3 + lx} cy={fy + 2.8 + up * 0.8 + ly} r={es * 0.12} fill="#fff" />
+              {sad ? <Path d={`M${x - ex - 0.6} ${fy - 2.4 + (i ? -1.2 : 1.2)} Q${x} ${fy - ey - 3} ${x + ex + 0.6} ${fy - 2.4 + (i ? 1.2 : -1.2)} Z`} fill={body} stroke={ink} strokeWidth={2} strokeLinejoin="round" /> : null}
               {kind === 'q' && deluxe ? <Path d={i === 0 ? `M${x - es + 1} ${fy - es + 2} l-4 -3 M${x - es + 3.5} ${fy - es} l-2.5 -4` : `M${x + es - 1} ${fy - es + 2} l4 -3 M${x + es - 3.5} ${fy - es} l2.5 -4`} stroke={ink} strokeWidth={2.2} strokeLinecap="round" /> : null}
             </>
           ) : mood === 'tonto' ? (
@@ -169,11 +196,11 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
           ) : (
             <Path d={`M${x - 5} ${fy + 1} Q${x} ${fy + 4} ${x + 5} ${fy + 1}`} stroke={face} strokeWidth={3.4} fill="none" strokeLinecap="round" />
           )}
-          {brow(x, i === 0 ? -1 : 1) ? <Path d={brow(x, i === 0 ? -1 : 1)} stroke={face} strokeWidth={2.8} fill="none" strokeLinecap="round" /> : null}
+          {brow(x, i === 0 ? -1 : 1) ? <Path d={brow(x, i === 0 ? -1 : 1)} stroke={face} strokeWidth={2.4} fill="none" strokeLinecap="round" /> : null}
         </G>
       ))}
-      <Ellipse cx={fx - gap - 6} cy={fy + es + 2} rx={4} ry={2.4} fill={cheek} opacity={sad ? 0.5 : 1} />
-      <Ellipse cx={fx + gap + 6} cy={fy + es + 2} rx={4} ry={2.4} fill={cheek} opacity={sad ? 0.5 : 1} />
+      <Ellipse cx={fx - gap - 6} cy={fy + es + 2} rx={4.6} ry={3} fill={cheek} opacity={sad ? 0.5 : 1} />
+      <Ellipse cx={fx + gap + 6} cy={fy + es + 2} rx={4.6} ry={3} fill={cheek} opacity={sad ? 0.5 : 1} />
       {mouth()}
       {deco === 'tapaolho' ? <G><Path d={`M${fx - gap - es - 7} ${fy - es - 1} L${fx + gap + es + 6} ${fy - es - 9}`} stroke={ink} strokeWidth={2.6} strokeLinecap="round" /><Ellipse cx={fx - gap} cy={fy} rx={es + 1.8} ry={es + 1.2} fill={ink} /><Path d={`M${fx - gap - 3} ${fy - 2} l3 -2`} stroke="#55627e" strokeWidth={1.6} strokeLinecap="round" /></G> : null}
       {kind === 'k' && deluxe ? <Path d={`M${fx - 10} ${my - 2} Q${fx - 5} ${my - 7} ${fx} ${my - 3} Q${fx + 5} ${my - 7} ${fx + 10} ${my - 2} Q${fx + 5} ${my + 1} ${fx} ${my - 1} Q${fx - 5} ${my + 1} ${fx - 10} ${my - 2} Z`} fill={P.stache} stroke={ink} strokeWidth={2} strokeLinejoin="round" /> : null}
@@ -196,6 +223,17 @@ export const CharArt = memo(function CharArt({ kind, color = 'w', size, mood = '
   );
 });
 
+/** A graça de cada peça: o peão dá dois pulinhos, a torre bate o pé, o bispo desliza inclinado, o cavalo empina,
+ *  a rainha rodopia e o rei estufa o peito. */
+const IDLE: Record<Kind, (v: Animated.Value, s: number) => any[]> = {
+  p: (v, s) => [{ translateY: v.interpolate({ inputRange: [0, 0.2, 0.4, 0.6, 0.8, 1], outputRange: [0, -s * 0.09, 0, -s * 0.06, 0, 0] }) }],
+  r: (v, s) => [{ translateY: v.interpolate({ inputRange: [0, 0.15, 0.25, 0.45, 0.55, 1], outputRange: [0, -s * 0.05, 0, -s * 0.05, 0, 0] }) }, { rotate: v.interpolate({ inputRange: [0, 0.15, 0.25, 0.45, 0.55, 1], outputRange: ['0deg', '-4deg', '0deg', '4deg', '0deg', '0deg'] }) }],
+  b: (v, s) => [{ translateX: v.interpolate({ inputRange: [0, 0.3, 0.7, 1], outputRange: [0, -s * 0.06, s * 0.06, 0] }) }, { rotate: v.interpolate({ inputRange: [0, 0.3, 0.7, 1], outputRange: ['0deg', '-9deg', '9deg', '0deg'] }) }],
+  n: (v, s) => [{ translateY: v.interpolate({ inputRange: [0, 0.3, 0.6, 1], outputRange: [0, -s * 0.07, 0, 0] }) }, { rotate: v.interpolate({ inputRange: [0, 0.3, 0.6, 0.8, 1], outputRange: ['0deg', '13deg', '-4deg', '2deg', '0deg'] }) }],
+  q: v => [{ scaleX: v.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [1, 0.08, 1, 0.08, 1] }) }],
+  k: (v, s) => [{ translateY: s * 0.42 }, { scale: v.interpolate({ inputRange: [0, 0.3, 0.65, 1], outputRange: [1, 1.09, 1.09, 1] }) }, { translateY: -s * 0.42 }],
+};
+
 /** Personagem vivo: respira, pisca, olha em volta, acena e reage ao humor (pula animado, balança no "ops", dança na vitória, treme em perigo).
  *  Com `tickle`, tocar nele faz cócegas: ele ri, pula e acena. */
 export const Character = memo(function Character({ kind, color = 'w', size, mood = 'feliz', still, tickle, gaze, skin, gold }: { kind: Kind; color?: 'w' | 'b'; size: number; mood?: Mood; still?: boolean; tickle?: boolean;
@@ -215,6 +253,7 @@ export const Character = memo(function Character({ kind, color = 'w', size, mood
   const breathe = useRef(new Animated.Value(0)).current;
   const act = useRef(new Animated.Value(0)).current;
   const squash = useRef(new Animated.Value(0)).current;
+  const idle = useRef(new Animated.Value(0)).current;
   const m: Mood = tick ? 'animado' : mood;
   useEffect(() => {
     if (still) return;
@@ -245,6 +284,14 @@ export const Character = memo(function Character({ kind, color = 'w', size, mood
       a.start(); return () => a.stop();
     }
   }, [m, quiet]);
+  // Jeitinho de cada peça: parada e feliz, de vez em quando ela faz a graça dela (ver `IDLE`).
+  useEffect(() => {
+    idle.stopAnimation(); idle.setValue(0);
+    if (quiet || m !== 'feliz') return;
+    let t: any;
+    const next = () => { t = setTimeout(() => { idle.setValue(0); Animated.timing(idle, { toValue: 1, duration: kind === 'q' ? 900 : 1100, easing: Easing.linear, useNativeDriver: ND }).start(({ finished }) => { if (finished) next(); }); }, 3500 + Math.random() * 6000); };
+    next(); return () => { clearTimeout(t); idle.stopAnimation(); };
+  }, [quiet, m, kind]);
   // Toda troca de humor ganha um pulinho de "estica e encolhe", para a mudança de cara ser notada.
   const first = useRef(true);
   useEffect(() => {
@@ -267,6 +314,7 @@ export const Character = memo(function Character({ kind, color = 'w', size, mood
   if (m === 'pensando') tf.push({ rotate: act.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '6deg', '0deg'] }) });
   if (m === 'surpreso') tf.push({ translateY: act.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, -size * 0.18, 0] }) });
   if (m === 'perigo') tf.push({ translateX: act.interpolate({ inputRange: [0, 0.25, 0.75, 1], outputRange: [0, -size * 0.015, size * 0.015, 0] }) });
+  if (m === 'feliz' && !quiet) tf.push(...IDLE[kind](idle, size));
   const qx = squash.interpolate({ inputRange: [0, 0.3, 0.6, 1], outputRange: [1, 1.15, 0.94, 1] });
   const qy = squash.interpolate({ inputRange: [0, 0.3, 0.6, 1], outputRange: [1, 0.85, 1.07, 1] });
   const art = (
