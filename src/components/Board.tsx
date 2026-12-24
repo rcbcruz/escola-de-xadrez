@@ -166,29 +166,67 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
   // e a peça capturada some no lugar.
   const prevBoard = useRef<{ fen: string; board: ReturnType<Chess['board']> }>({ fen, board });
   const animKey = useRef<string | null>(null);
-  const capt = useRef<{ sq: string; code: string; key: string } | null>(null);
+  // Capturas em andamento: no Xequinho a cena dura mais que a jogada, então elas ficam numa lista até terminar.
+  type Capt = { key: string; sq: string; code: string; hit: number; drop: boolean; dir: number; on: boolean };
+  const capts = useRef<Capt[]>([]);
+  /** O golpe da última jogada (fica até a próxima, para a peça não andar de novo quando a cena termina). */ const strike = useRef<Capt | null>(null);
+  const extra = useRef<{ key: string; rook?: { sq: string; from: string }; promo?: { sq: string; code: string }; check?: { sq: string; mate: boolean }; wait: number; /** Espera a cena da captura antes da festa (promoção, xeque, mate). */ rest: number }>({ key: '', wait: 0, rest: 0 });
+  /** Jogada cuja pancada (ou chegada) já aconteceu, e a captura que está assustando as vizinhas. */
+  const arrived = useRef<string | null>(null); const [gasp, setGasp] = useState<string | null>(null);
   if (prevBoard.current.fen !== fen) {
     const moveKey = last ? last.from + last.to + fen : null;
-    if (last && moveKey !== animKey.current) {
+    if (!last) { capts.current = []; strike.current = null; animKey.current = null; arrived.current = null; extra.current = { key: '', wait: 0, rest: 0 }; }
+    else if (moveKey !== animKey.current) {
       animKey.current = moveKey;
-      const [tx, ty] = [FILES.indexOf(last.to[0]), 8 - +last.to[1]];
-      const was = prevBoard.current.board[ty]?.[tx];
-      const now = chess.get(last.to as any);
-      capt.current = was && now && was.color !== now.color ? { sq: last.to, code: was.color + was.type.toUpperCase(), key: moveKey! } : null;
+      const of = (sq: string) => prevBoard.current.board[8 - +sq[1]]?.[FILES.indexOf(sq[0])];
+      const now = chess.get(last.to as any); const mover = of(last.from);
+      const drop = dropped.current === last.to; const A = pos(last.from), B = pos(last.to);
+      let sq = last.to; let was = of(sq);
+      // En passant: o peão capturado está do lado, não na casa de chegada.
+      if (!was && now?.type === 'p' && last.from[0] !== last.to[0]) { sq = last.to[0] + last.from[1]; was = of(sq); }
+      const took = was && now && was.color !== now.color;
+      const hit = took && pfx?.hit ? pfx.hit(mover?.type ?? now!.type, Math.max(Math.abs(A.x - B.x), Math.abs(A.y - B.y)), drop) : 0;
+      const old = pfx?.capture ? capts.current : [];
+      strike.current = took ? { key: moveKey!, sq, code: was!.color + was!.type.toUpperCase(), hit, drop, dir: Math.sign(B.x - A.x), on: hit <= 0 } : null;
+      capts.current = strike.current ? [...old, strike.current] : old;
+      const wait = took ? hit : drop ? 40 : 280;
+      const castle = now?.type === 'k' && Math.abs(FILES.indexOf(last.from[0]) - FILES.indexOf(last.to[0])) === 2; const rank = last.to[1];
+      let ck: { sq: string; mate: boolean } | undefined;
+      if (chess.inCheck()) for (const row of board) for (const p of row) if (p && p.type === 'k' && p.color === chess.turn()) ck = { sq: p.square, mate: chess.isCheckmate() };
+      extra.current = { key: moveKey!, wait, rest: took ? 1050 : 0, check: ck,
+        rook: castle ? (last.to[0] === 'g' ? { sq: 'f' + rank, from: 'h' + rank } : { sq: 'd' + rank, from: 'a' + rank }) : undefined,
+        promo: mover?.type === 'p' && now && now.type !== 'p' ? { sq: last.to, code: now.color + now.type.toUpperCase() } : undefined };
     }
     noSlide.current = !!last && dropped.current === last.to; dropped.current = null;
     prevBoard.current = { fen, board };
   }
-  const shake = useShake(capt.current?.key === animKey.current ? capt.current?.key : null, !!pfx?.shake);
+  const moveNow = animKey.current; const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => {
+    if (!moveNow || !pfx?.capture) return;
+    const c = strike.current; const wait = extra.current.wait;
+    const later = (ms: number, f: () => void) => setTimeout(() => { if (alive.current) f(); }, ms);
+    later(wait, () => { arrived.current = moveNow; if (c) c.on = true; setGasp(moveNow); });
+    later(wait + 950, () => setGasp(g => (g === moveNow ? null : g)));
+    if (c) later(wait + 1750, () => { capts.current = capts.current.filter(x => x !== c); setGasp(g => (g === null ? '' : g === '' ? null : g)); });
+  }, [moveNow]);
+  const landed = capts.current.filter(c => c.on); const lastHit = landed[landed.length - 1];
+  const shake = useShake(pfx?.shake ? lastHit?.key : null, !!pfx?.shake, lastHit ? ({ p: 3, n: 4.5, b: 4.5, r: 6.5, q: 9 } as Record<string, number>)[lastHit.code[1].toLowerCase()] ?? 4 : 4);
   // Só os personagens do Xequinho reagem (as peças clássicas não têm rosto).
-  const mated = !!skin && chess.isCheckmate();
+  const mated = !!skin && chess.isCheckmate() && (!pfx?.capture || arrived.current === animKey.current);
+  const scare = gasp ? capts.current.find(c => c.key === gasp) : undefined;
   const stateOf = (sq: string, p: { color: string; type: string }): PieceState | undefined => {
     if (mated) return p.color !== chess.turn() ? 'ganhou' : p.type === 'k' ? 'mate' : 'perdeu';
     if (sq === checkSq) return 'xeque';
     if (sq === sel) return 'escolhida';
-    return targets.includes(sq) ? 'mira' : undefined;
+    if (targets.includes(sq)) return 'mira';
+    if (last?.to === sq && pfx?.attack && strike.current?.key === animKey.current && strike.current) return 'capturou';
+    if (scare && scare.on && p.color === scare.code[0] && Math.max(Math.abs(FILES.indexOf(sq[0]) - FILES.indexOf(scare.sq[0])), Math.abs(+sq[1] - +scare.sq[1])) === 1) return 'susto';
+    return undefined;
   };
   const slideFor = (sq: string) => {
+    const rk = extra.current.key === animKey.current ? extra.current.rook : undefined;
+    if (pfx?.move && rk?.sq === sq && last) { const a = pos(rk.from), b = pos(sq); return { dx: (a.x - b.x) * s, dy: (a.y - b.y) * s }; }
     if (!last || sq !== last.to || noSlide.current || !animKey.current?.startsWith(last.from + last.to)) return null;
     const a = pos(last.from), b = pos(last.to);
     return { dx: (a.x - b.x) * s, dy: (a.y - b.y) * s };
@@ -205,9 +243,16 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
     if (checkSq === sq) squares.push(<Circle key={'c' + sq} cx={x + 0.5} cy={y + 0.5} r={0.5} fill={t.check} />);
     const p = board[r][f];
     if (p) {
+      const code = p.color + p.type.toUpperCase();
       const sl = slideFor(sq);
-      const inner = skin ? skin(p.color + p.type.toUpperCase(), s, stateOf(sq, p)) : <Piece code={p.color + p.type.toUpperCase()} size={s} />;
-      pieces.push(<View key={sq + p.color + p.type + (sl ? animKey.current : '')} pointerEvents="none" style={{ position: 'absolute', left: x * s, top: y * s, width: s, height: s, opacity: drag?.from === sq ? 0.3 : 1, zIndex: sl ? 2 : 1 }}>{sl ? (pfx?.move ? pfx.move(p.color + p.type.toUpperCase(), s, sl.dx, sl.dy, inner) : <Slide dx={sl.dx} dy={sl.dy}>{inner}</Slide>) : inner}</View>);
+      const inner = skin ? skin(code, s, stateOf(sq, p)) : <Piece code={code} size={s} />;
+      const cap = pfx?.attack && last?.to === sq && strike.current?.key === animKey.current ? strike.current : null;
+      const a = cap && last ? pos(last.from) : null;
+      const moving = !!sl || !!cap;
+      pieces.push(<View key={sq + code + (moving ? animKey.current : '')} pointerEvents="none" style={{ position: 'absolute', left: x * s, top: y * s, width: s, height: s, opacity: drag?.from === sq ? 0.3 : 1, zIndex: cap ? 4 : sl ? 2 : 1 }}>
+        {cap && a ? pfx!.attack!({ code, size: s, dx: cap.drop ? 0 : (a.x - x) * s, dy: cap.drop ? 0 : (a.y - y) * s, hit: cap.hit, drop: cap.drop, piece: inner })
+          : sl ? (pfx?.move ? pfx.move(code, s, sl.dx, sl.dy, inner) : <Slide dx={sl.dx} dy={sl.dy}>{inner}</Slide>) : inner}
+      </View>);
     }
   }
   const labels: React.ReactNode[] = [];
@@ -242,9 +287,19 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
     <Animated.View style={{ width: size, height: size, transform: shake }}>
       <Svg width={size} height={size} viewBox="0 0 8 8" style={{ position: 'absolute' }}>{squares}{labels}</Svg>
       {pfx?.aura?.(size)}
-      {capt.current && capt.current.key === animKey.current ? (() => { const q = pos(capt.current!.sq); return <View key={'cap' + capt.current!.key} pointerEvents="none" style={{ position: 'absolute', left: q.x * s, top: q.y * s, width: s, height: s, zIndex: 2 }}>{pfx?.capture ? pfx.capture(capt.current!.code, s, skin ? skin(capt.current!.code, s) : <Piece code={capt.current!.code} size={s} />) : <Captured size={s} burst={fx} colors={burst}>{skin ? skin(capt.current!.code, s) : <Piece code={capt.current!.code} size={s} />}</Captured>}</View>; })() : null}
+      {/* A peça capturada espera embaixo de quem ataca; depois da pancada, a cena passa por cima de tudo. */}
+      {capts.current.map(c => { const q = pos(c.sq); const draw = (st?: PieceState) => (skin ? skin(c.code, s, st) : <Piece code={c.code} size={s} />); return (
+        <View key={'cap' + c.key} pointerEvents="none" style={{ position: 'absolute', left: q.x * s, top: q.y * s, width: s, height: s, zIndex: pfx?.capture && c.on ? 6 : 1 }}>
+          {pfx?.capture ? pfx.capture({ code: c.code, size: s, hit: c.hit, x: q.x, y: q.y, dir: c.dir, draw }) : <Captured size={s} burst={fx} colors={burst}>{draw()}</Captured>}
+        </View>
+      ); })}
       {pieces}
       <Svg width={size} height={size} viewBox="0 0 8 8" style={{ position: 'absolute' }} pointerEvents="none">{overlay}</Svg>
+      {pfx?.promote && extra.current.promo ? (() => { const e = extra.current; const q = pos(e.promo!.sq); return <View key={'pro' + e.key} pointerEvents="none" style={{ position: 'absolute', left: q.x * s, top: q.y * s, width: s, height: s, zIndex: 7 }}>{pfx.promote!(e.promo!.code, s, e.wait + 120 + e.rest, q.x)}</View>; })() : null}
+      {pfx?.check && extra.current.check ? (() => {
+        const e = extra.current; const { sq, mate } = e.check!; const q = pos(sq);
+        return <View key={'chk' + e.key} pointerEvents="none" style={{ position: 'absolute', left: mate ? size / 2 - s / 2 : q.x * s, top: mate ? size / 2 - s / 2 : q.y * s, width: s, height: s, zIndex: 8 }}>{pfx.check!(s, mate, mate ? 0 : q.x < 1 ? 0.7 : q.x > 6 ? -0.7 : 0, mate ? 0 : q.y < 1 ? 0.85 : -0.85, e.wait + (e.rest || (mate ? 520 : 260)) + (e.promo ? 700 : 0))}</View>;
+      })() : null}
       {badge ? (() => { const { x, y } = pos(badge.square); const b = s * 0.42; return <View pointerEvents="none" style={{ position: 'absolute', left: Math.min(size - b, (x + 1) * s - b * 0.7), top: Math.max(0, y * s - b * 0.3) }}><ClassIcon cls={badge.cls} size={b} /></View>; })() : null}
       {drag ? (
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: s, height: s, zIndex: 5, transform: [...ghost.getTranslateTransform(), { scale: Platform.OS === 'web' ? 1.08 : 1.3 }] }}>

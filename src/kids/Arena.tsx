@@ -11,6 +11,7 @@ import { daDo, mentorById, type MentorId } from './mentors';
 import { afterBotMove, afterKidMove, bestMove, Bot, botMove, BotId, BOTS, Comment, de, O, o, pieceName, points, PREP, TRAIN_START, trainBot, VALUE } from './arena';
 import { Faisca } from './Faisca';
 import { KidChess } from './Levels';
+import { capturePause } from './Captures';
 import type { Kid } from './profiles';
 import { TryAgain } from './Result';
 import { Robot, RobotArt, RobotMood } from './Robot';
@@ -204,21 +205,21 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
   useEffect(() => () => { alive.current = false; }, []);
 
   const endOf = (c: Chess) => (c.isCheckmate() ? (c.turn() === 'b' ? 'win' : 'loss') : c.isGameOver() ? 'draw' : null);
-  const finish = (r: 'win' | 'loss' | 'draw') => {
+  const finish = (r: 'win' | 'loss' | 'draw', took = false) => {
     setOver(r); setThink(false);
     const h = helps.current.hints + helps.current.undos; const stars = h === 0 ? 3 : h <= 3 ? 2 : 1;
     onEnd(r, r === 'win' ? stars : 0);
     if (r === 'win') {
       setMood('tonto'); setTaunt(bot.taunts.defeated); setSay({ text: `XEQUE-MATE! Você ganhou ${de(bot)}!`, tone: 'ok' }); sfx('win');
-      setTimeout(() => alive.current && onWin(stars, h ? 'ganhar sem dicas e sem voltar jogadas.' : undefined), 1800);
+      setTimeout(() => alive.current && onWin(stars, h ? 'ganhar sem dicas e sem voltar jogadas.' : undefined), 2600 + capturePause(took));
     } else {
       setMood(r === 'loss' ? 'vitoria' : 'pensando'); setTaunt(r === 'loss' ? bot.taunts.win : 'Empatamos! Quero revanche!'); if (r === 'loss') onSay(bot.taunts.win);
       setSay({ text: r === 'loss' ? `${O(bot)} deu xeque-mate.` : 'Empate! Ninguém ganhou.', tone: 'bad' });
-      setTimeout(() => alive.current && setOops(true), 900);
+      setTimeout(() => alive.current && setOops(true), 2000 + capturePause(took));
     }
   };
 
-  const robotTurn = (posFen: string) => {
+  const robotTurn = (posFen: string, took = false) => {
     setThink(true); setMood('pensando');
     // Espera um pouco para a criança ver o lance dela e o robô "pensar".
     setTimeout(() => {
@@ -228,7 +229,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
       const mv = c.move(m);
       sfx(mv.captured ? 'capture' : 'move');
       setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setArrow(null);
-      const r = endOf(c); if (r) { finish(r); return; }
+      const r = endOf(c); if (r) { finish(r, !!mv.captured); return; }
       // A Faísca avisa o que é urgente (xeque, captura, mate); no resto, quem fala é o mestre da criança, do jeito dele.
       const fa = afterBotMove(c, mv, bot);
       const mc = kid.mentor && !fa.tone ? mentorComment(c, kid.mentor as MentorId, bot.coach) : null;
@@ -236,7 +237,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
       // Robô de mestre jogando a abertura de verdade do mestre: ele conta qual é.
       const bk = (m as Move & { book?: string }).book; const who = mentorById(bot.id);
       if (bk && who) setTaunt(`Bip! ${bk[0].toUpperCase() + bk.slice(1)}: abertura ${daDo(who)}!`);
-    }, 650);
+    }, 650 + capturePause(took));
   };
 
   const onMove = (m: { from: string; to: string; promotion?: string }) => {
@@ -246,13 +247,13 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
     const pre = fen; const post = c.fen();
     turns.current.push(pre);
     sfx(mv.captured ? 'capture' : 'move'); setFen(post); setLast({ from: mv.from, to: mv.to }); setArrow(null);
-    const r = endOf(c); if (r) { finish(r); return; }
+    const r = endOf(c); if (r) { finish(r, !!mv.captured); return; }
     const cm = afterKidMove(pre, mv, bot);
     setSay(cm); if (cm.arrow) setArrow(cm.arrow);
     setMood(c.inCheck() ? 'perigo' : mv.captured ? 'triste' : base);
     if (c.inCheck()) setTaunt(bot.taunts.check); else if (mv.captured) setTaunt(bot.taunts.lost);
     if (cm.undo) { setAsk({ pre, post }); setMood(base); return; }
-    robotTurn(post);
+    robotTurn(post, !!mv.captured);
   };
 
   const undo = () => {

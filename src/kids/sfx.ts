@@ -1,5 +1,6 @@
 // Sons curtos do Kids, gerados na hora (sem arquivos): lance, captura, estrela, acerto, erro e vitória.
 import { Platform } from 'react-native';
+import { isCalm } from './motion';
 
 let ctx: AudioContext | null = null;
 let on = true;
@@ -20,7 +21,7 @@ function tone(f: number, dur: number, at = 0, type: OscillatorType = 'sine', vol
   o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + dur + 0.02);
 }
 
-export type Sfx = 'gift' | 'wave' | 'chick' | 'fireworks' | 'balloon' | 'stomp' | 'zap' | 'splash' | 'fire' | 'crack' | 'boo' | 'beam' | 'fly' | 'twister' | 'move' | 'capture' | 'star' | 'ok' | 'bad' | 'win' | 'promo' | 'fall' | 'warp' | 'slide' | 'giggle' | 'pop' | 'magic' | 'whoosh' | 'open' | 'aww' | 'thunder' | 'boss' | 'friend';
+export type Sfx = 'hit' | 'roar' | 'alert' | 'gift' | 'wave' | 'chick' | 'fireworks' | 'balloon' | 'stomp' | 'zap' | 'splash' | 'fire' | 'crack' | 'boo' | 'beam' | 'fly' | 'twister' | 'move' | 'capture' | 'star' | 'ok' | 'bad' | 'win' | 'promo' | 'fall' | 'warp' | 'slide' | 'giggle' | 'pop' | 'magic' | 'whoosh' | 'open' | 'aww' | 'thunder' | 'boss' | 'friend';
 /** Ruído filtrado que cai devagar: um trovão de desenho animado (sem susto: volume baixo). */
 /** Ruído curto com filtro (água, fogo, gelo quebrando). */
 function noise(at: number, dur: number, vol: number, type: BiquadFilterType, freq: number, to?: number) {
@@ -45,7 +46,8 @@ function rumble(at = 0, dur = 1.3, vol = 0.18) {
 /** Vibração curta para cada evento (Android e app de loja; o Safari do iPhone não vibra). */
 const BUZZ: Partial<Record<Sfx, number | number[]>> = { thunder: [60, 40, 120], aww: [15, 80, 15], open: [20, 30, 40], capture: 30, star: 15, bad: [12, 60, 12], win: [40, 60, 40, 60, 120], promo: [30, 40, 30], fall: [20, 40, 60], warp: 25 };
 function buzz(kind: Sfx) {
-  const p = BUZZ[kind]; if (p == null || Platform.OS !== 'web' || typeof navigator === 'undefined') return;
+  const p = BUZZ[kind]; if (p == null || (kind === 'capture' && !isCalm()) || // com animação, a vibração vem na pancada
+     Platform.OS !== 'web' || typeof navigator === 'undefined') return;
   try { (navigator as any).vibrate?.(p); } catch {}
 }
 
@@ -72,6 +74,18 @@ export function chime(i: number) {
   try { (navigator as any).vibrate?.(18); } catch {}
 }
 
+/** Pancada da captura, com o peso da peça: 0 peão, 1 cavalo ou bispo, 2 torre, 3 rainha. */
+export function hitSound(power: number) {
+  if (!on) return;
+  try { (navigator as any).vibrate?.([25 + power * 20, 30, 15 + power * 15]); } catch {}
+  try {
+    tone(170 - power * 18, 0.2 + power * 0.06, 0, 'sine', 0.2, 50); noise(0, 0.1 + power * 0.03, 0.22, 'lowpass', 1700, 280);
+    tone(1175 + power * 120, 0.09, 0.02, 'triangle', 0.06, 700);
+    if (power >= 2) rumble(0.02, 0.5 + power * 0.15, 0.1);
+    if (power >= 3) [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.16, 0.12 + i * 0.07, 'triangle', 0.07));
+  } catch {}
+}
+
 export function sfx(kind: Sfx) {
   if (!on) return;
   buzz(kind);
@@ -92,6 +106,11 @@ export function sfx(kind: Sfx) {
     else if (kind === 'balloon') { [0, 0.09, 0.17].forEach((t, i) => { noise(t, 0.06, 0.24, 'highpass', 1200 + i * 500); tone(500 + i * 120, 0.05, t, 'square', 0.04, 120); }); }
     else if (kind === 'stomp') { tone(120, 0.22, 0, 'sine', 0.2, 50); noise(0, 0.14, 0.14, 'lowpass', 500, 120); }
     else if (kind === 'move') tone(520, 0.08, 0, 'triangle', 0.1);
+    // O ataque vem antes da pancada: aqui só o vento de quem vem chegando (o impacto toca em `hitSound`).
+    else if (kind === 'capture' && !isCalm()) { noise(0, 0.34, 0.12, 'bandpass', 500, 2600); tone(240, 0.32, 0, 'triangle', 0.05, 620); }
+    else if (kind === 'hit') { tone(150, 0.2, 0, 'sine', 0.2, 52); noise(0, 0.1, 0.2, 'lowpass', 1500, 300); }
+    else if (kind === 'roar') { tone(180, 0.6, 0, 'sawtooth', 0.06, 75); tone(120, 0.6, 0.03, 'square', 0.03, 60); noise(0, 0.6, 0.14, 'lowpass', 900, 250); }
+    else if (kind === 'alert') { [[784, 0], [988, 0.11], [784, 0.22]].forEach(([f, t]) => tone(f, 0.12, t, 'triangle', 0.09)); }
     else if (kind === 'capture') { tone(300, 0.12, 0, 'square', 0.06, 160); tone(880, 0.12, 0.05, 'triangle', 0.08, 1320); }
     else if (kind === 'star') { tone(988, 0.1, 0, 'sine', 0.1); tone(1319, 0.16, 0.07, 'sine', 0.1); }
     else if (kind === 'ok') { tone(660, 0.1, 0, 'triangle', 0.1); tone(880, 0.16, 0.08, 'triangle', 0.1); }

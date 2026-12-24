@@ -6,12 +6,14 @@ import { botById, de, o } from './arena';
 import type { Kind } from './engine';
 import type { Kid } from './profiles';
 import { RobotArt } from './Robot';
-import { CaptureFx, MoveFx } from './SkinMoves';
+import { CaptureFx } from './Captures';
+import { ATTACK_NAME, AttackFx, hitMs } from './Attacks';
 import { coinsOf, COINS, goldToday, hasSkin, kidSkin, Skin, SKINS, SkinId, skinsShown } from './skins';
 import { MentorArt } from './Mentor';
 import { PrizeChest } from './Chest';
 import { daDo, mentorById } from './mentors';
 import { useCalm } from './motion';
+import { AURA, Motif } from './BoardFx';
 import { sfx } from './sfx';
 import { Coin, K, KBtn, KCard, KF, KidPiece, Lock } from './ui';
 
@@ -75,7 +77,7 @@ export function CollectionScreen({ kid, onPick, onLeague, onShop }: { kid: Kid; 
                 : open ? null : mm ? <PrizeChest open={false} size={40} /> : <Lock size={20} color="#9fb0c4" />}
             </View>
             {open ? <SkinRow skin={s} size={44} still={!on} /> : mm ? <SkinRow skin={s} size={44} still /> : <LockedRow size={44} />}
-            {open ? <FxDemo skin={s} size={56} /> : null}
+            {open ? <FxDemo skin={s} size={52} /> : null}
             {open && !on ? <KBtn small title="Usar estas peças" onPress={() => { sfx('magic'); onPick(s.id); }} /> : null}
             {!open && bot ? <KBtn small kind="white" title={`Desafiar ${o(bot)}`} onPress={onLeague} /> : null}
             {!open && s.price ? <KBtn small kind="white" title="Ver na Loja" onPress={onShop} /> : null}
@@ -86,27 +88,43 @@ export function CollectionScreen({ kid, onPick, onLeague, onShop }: { kid: Kid; 
   );
 }
 
-/** Mostra a animação de movimento e de captura do conjunto: o cavalo anda e captura um peão do mesmo conjunto. */
-export function FxDemo({ skin, size = 64 }: { skin: Skin; size?: number }) {
-  const [run, setRun] = useState(0); const [busy, setBusy] = useState(false);
-  useEffect(() => { if (!busy) return; const t = setTimeout(() => setBusy(false), 2000); return () => clearTimeout(t); }, [busy, run]);
-  const sq = (i: number, child?: React.ReactNode) => (
-    <View key={i} style={{ width: size, height: size, backgroundColor: i % 2 ? skin.board.dark : skin.board.light, alignItems: 'center', justifyContent: 'center', zIndex: i === 2 ? 2 : 1 }}>{child}</View>
+/** Uma captura de verdade num tabuleirinho: `kind` sai da casa dela e captura `victim`. Usado na Coleção, na Loja, no prêmio e no
+ *  "vídeo" dos mestres. `run` muda a cada repetição; sem ele, as peças ficam esperando. */
+export const DEMO_FROM: Record<Kind, [number, number]> = { p: [1, 3], n: [0, 3], b: [3, 3], r: [0, 2], q: [0, 2], k: [3, 2] };
+const DEMO_TO: [number, number] = [2, 2];
+export function CaptureStage({ skin, size, kind, victim = 'p', run, onDone }: { skin: Skin; size: number; kind: Kind; victim?: Kind; run: number | null; onDone?: () => void }) {
+  const [fx, fy] = DEMO_FROM[kind], [tx, ty] = DEMO_TO; const s = size;
+  const hit = hitMs(kind, Math.max(Math.abs(fx - tx), Math.abs(fy - ty))); const [on, setOn] = useState(false);
+  useEffect(() => {
+    setOn(false); if (run === null) return;
+    const a = setTimeout(() => setOn(true), hit), b = setTimeout(() => onDone?.(), hit + 1900);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [run]);
+  const who = <KidPiece kind={kind} color="w" size={s * 0.94} skin={skin.id} still mood={on ? 'animado' : 'feliz'} />;
+  const foe = (mood: 'perigo' | 'tonto') => <KidPiece kind={victim} color="b" size={s * 0.94} skin={skin.id} still mood={mood} />;
+  const at = (x: number, y: number, z: number, child: React.ReactNode, key: string) => <View key={key} pointerEvents="none" style={{ position: 'absolute', left: x * s, top: y * s, width: s, height: s, zIndex: z, alignItems: 'center', justifyContent: 'center' }}>{child}</View>;
+  return (
+    <View style={{ borderRadius: 12, borderWidth: 4, borderColor: skin.board.frame, overflow: 'hidden', alignSelf: 'center' }}>
+      <View style={{ width: s * 4, height: s * 4 }}>
+        {Array.from({ length: 16 }, (_, i) => { const x = i % 4, y = Math.floor(i / 4); return <View key={i} style={{ position: 'absolute', left: x * s, top: y * s, width: s, height: s, backgroundColor: (x + y) % 2 ? skin.board.dark : skin.board.light, alignItems: 'center', justifyContent: 'center' }}>{(x + y) % 2 ? <View style={{ opacity: 0.17 }}><Motif id={AURA[skin.id].m} color="#ffffff" size={s * 0.6} /></View> : null}</View>; })}
+        {run === null ? [at(fx, fy, 2, who, 'a'), at(tx, ty, 1, foe('perigo'), 'b')] : [
+          at(tx, ty, on ? 4 : 1, <CaptureFx key={run} skin={skin} size={s} info={{ kind: victim, hit, ox: -0.95, oy: -0.92, room: [2.5, 1.5] }} before={foe('perigo')}>{foe('tonto')}</CaptureFx>, 'c' + run),
+          at(tx, ty, 3, <AttackFx key={run} kind={kind} skin={skin} size={s} dx={(fx - tx) * s} dy={(fy - ty) * s} hit={hit}>{who}</AttackFx>, 'd' + run),
+        ]}
+      </View>
+    </View>
   );
-  const knight = <KidPiece kind="n" color="w" size={size * 0.92} skin={skin.id} still />;
-  const pawn = <KidPiece kind="p" color="b" size={size * 0.92} skin={skin.id} mood={busy ? 'tonto' : 'perigo'} still />;
+}
+
+/** "Ver as animações": cada toque mostra o golpe de uma peça do conjunto (começa pelo cavalo). */
+const SHOW: [Kind, Kind][] = [['n', 'p'], ['r', 'b'], ['q', 'r'], ['b', 'n'], ['p', 'q'], ['k', 'p']];
+export function FxDemo({ skin, size = 56 }: { skin: Skin; size?: number }) {
+  const [i, setI] = useState(0); const [run, setRun] = useState<number | null>(null);
+  const [kind, victim] = SHOW[i % SHOW.length];
   return (
     <View style={{ alignItems: 'center', gap: 8 }}>
-      <View style={{ flexDirection: 'row', borderRadius: 12, borderWidth: 3, borderColor: skin.board.frame }}>
-        {sq(0, busy ? null : knight)}{sq(1)}
-        {sq(2, busy ? (
-          <View key={run} style={{ width: size, height: size }}>
-            <CaptureFx skin={skin} size={size}>{pawn}</CaptureFx>
-            <View style={{ position: 'absolute', left: 0, top: 0 }}><MoveFx skin={skin} size={size} dx={-2 * size} dy={0} ms={260}>{knight}</MoveFx></View>
-          </View>
-        ) : pawn)}
-      </View>
-      <KBtn small kind="white" title={busy ? 'Olha só!' : 'Ver as animações'} onPress={() => { if (busy) return; setRun(r => r + 1); setBusy(true); }} />
+      <CaptureStage skin={skin} size={size} kind={kind} victim={victim} run={run} onDone={() => { setRun(null); setI(k => k + 1); }} />
+      <KBtn small kind="white" title={run !== null ? ATTACK_NAME[kind] : i ? 'Ver o próximo golpe' : 'Ver as animações'} onPress={() => { if (run === null) { sfx('capture'); setRun(Date.now()); } }} />
     </View>
   );
 }
@@ -226,7 +244,7 @@ function Prize({ skin, title, on, onUse, onSee, delay = 0 }: { skin: Skin; title
           ))}
         </View>
         <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink, textAlign: 'center' }}>{skin.name}: {skin.about}</Text>
-        <FxDemo skin={skin} size={56} />
+        <FxDemo skin={skin} size={52} />
         {on ? <Text style={{ fontFamily: KF.title, fontSize: 15, color: K.ok }}>Já estão nas suas peças!</Text>
           : <KBtn small title="Usar estas peças agora" onPress={onUse} style={{ alignSelf: 'stretch' }} />}
         <KBtn small kind="white" title="Ver minhas peças" onPress={onSee} style={{ alignSelf: 'stretch' }} />

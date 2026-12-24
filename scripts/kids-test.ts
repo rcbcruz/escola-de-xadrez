@@ -5,6 +5,7 @@ import { dailyLevel } from '../src/kids/daily';
 import { activeSeason, easter, SEASONS } from '../src/kids/season';
 import { SKINS } from '../src/kids/skins';
 import { BODIES } from '../src/kids/bodies';
+import { stageOf } from '../src/kids/stage';
 import { botById } from '../src/kids/arena';
 import { BADGES, badgesOf } from '../src/kids/badges';
 import { unlockAll } from '../src/kids/testKid';
@@ -106,6 +107,15 @@ console.log('ok escola de táticas');
     for (const white of [true, false]) { const b = f(white ? s.w : s.b, white); for (const q of [...(b.back ?? []), ...b.shapes]) if (!q.d.startsWith('M') || /NaN|undefined/.test(q.d) || !/^(none|#[0-9a-f]{6})$/i.test(q.fill)) fail(`desenho inválido em ${s.id}/${k}: ${q.d.slice(0, 40)} ${q.fill}`); }
   }
   console.log('ok conjuntos completos');
+}
+// Palco das capturas: a peça arremessada nunca sai do tabuleiro nem fica em cima de quem capturou.
+{
+  for (const n of [4, 5, 6, 8]) for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) for (const dir of [-1, 0, 1]) {
+    const [ox, oy] = stageOf(x, y, n, dir); const X = x + ox, Y = y + oy;
+    if (X < -0.1 || X > n - 0.9 || Y < -0.1 || Y > n - 0.9) fail(`palco fora do tabuleiro ${n}x${n} em ${x},${y} (${dir}): ${X},${Y}`);
+    if (Math.hypot(ox, oy) < 0.9) fail(`palco em cima de quem capturou em ${x},${y}`);
+  }
+  console.log('ok palco das capturas');
 }
 // Conquistas: ids únicos, perfil novo sem nenhuma, perfil com tudo liberado com as de fases, Liga, táticas, evento e mestre.
 {

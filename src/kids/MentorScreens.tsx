@@ -8,7 +8,7 @@ import { daDo, Legend, masterTitle, Mentor, MentorId, MENTORS, mastered, mentorB
 export { progressOf };
 import type { Kid } from './profiles';
 import { firstGameDone, worldDone } from './profiles';
-import { SkinRow } from './Pieces';
+import { CaptureStage, SkinRow } from './Pieces';
 import { masterSkin, masterWon } from './skins';
 import { PrizeChest } from './Chest';
 import { PHOTOS } from './playerPhotos';
@@ -16,7 +16,6 @@ import { Image } from 'react-native';
 import type { RobotMood } from './Robot';
 import { sfx } from './sfx';
 import { useCalm } from './motion';
-import { CaptureFx, MoveFx } from './SkinMoves';
 import type { Kind } from './engine';
 import { K, KBtn, KCard, KF, KidPiece, Lock, Star } from './ui';
 
@@ -41,33 +40,19 @@ const SPECIAL: Record<MentorId, Kind> = { judit: 'r', kasparov: 'k', mequinho: '
 
 /** "Vídeo" do mestre: o tabuleiro e as peças do prêmio jogando sozinhos, em repetição. O cavalo e a peça especial
  *  se revezam capturando a peça preta, com o efeito do mestre. Com "Animações calmas", fica parado. */
-export function MasterReel({ m, size = 70 }: { m: Mentor; size?: number }) {
+export function MasterReel({ m, size = 56 }: { m: Mentor; size?: number }) {
   const sk = masterSkin(m.id); const calm = useCalm();
-  const [run, setRun] = useState(0); const [busy, setBusy] = useState(false);
+  const [i, setI] = useState(0); const [run, setRun] = useState<number | null>(null);
+  // Em cada volta, uma peça mostra o golpe dela: o cavalo, a peça especial do conjunto, a torre e a rainha.
+  const show: Kind[] = ['n', SPECIAL[m.id], 'r', 'q'];
   useEffect(() => {
-    if (calm || !sk) return;
-    const t = setTimeout(() => { if (busy) setBusy(false); else { setRun(r => r + 1); setBusy(true); } }, busy ? 1900 : 900);
-    return () => clearTimeout(t);
-  }, [busy, calm, sk]);
+    if (calm || !sk || run !== null) return;
+    const t = setTimeout(() => setRun(Date.now()), 900); return () => clearTimeout(t);
+  }, [run, calm, sk]);
   if (!sk) return null;
-  const knightGoes = run % 2 === 1; // em cada volta, uma peça captura
-  const knight = <KidPiece kind="n" color="w" size={size * 0.92} skin={sk.id} still={busy} />;
-  const special = <KidPiece kind={SPECIAL[m.id]} color="w" size={size * 0.92} skin={sk.id} still={busy} />;
-  const target = <KidPiece kind="p" color="b" size={size * 0.92} skin={sk.id} mood={busy ? 'tonto' : 'perigo'} still />;
-  const sq = (i: number, child?: React.ReactNode) => (
-    <View key={i} style={{ width: size, height: size, backgroundColor: i % 2 ? sk.board.dark : sk.board.light, alignItems: 'center', justifyContent: 'center', zIndex: i === 2 ? 2 : 1 }}>{child}</View>
-  );
-  const hit = (
-    <View key={run} style={{ width: size, height: size }}>
-      <CaptureFx skin={sk} size={size}>{target}</CaptureFx>
-      <View style={{ position: 'absolute', left: 0, top: 0 }}>
-        {knightGoes ? <MoveFx skin={sk} size={size} dx={-2 * size} dy={0} ms={280}>{knight}</MoveFx> : <MoveFx skin={sk} size={size} dx={size} dy={0} ms={280}>{special}</MoveFx>}
-      </View>
-    </View>
-  );
   return (
-    <View accessibilityLabel={`As peças do prêmio ${daDo(m)} em ação`} style={{ alignSelf: 'center', flexDirection: 'row', borderRadius: 14, borderWidth: 4, borderColor: sk.board.frame, overflow: 'visible' }}>
-      {sq(0, busy && knightGoes ? null : knight)}{sq(1)}{sq(2, busy ? hit : target)}{sq(3, busy && !knightGoes ? null : special)}
+    <View accessibilityLabel={`As peças do prêmio ${daDo(m)} em ação`} style={{ alignSelf: 'center' }}>
+      <CaptureStage skin={sk} size={size} kind={show[i % show.length]} victim={i % 3 === 2 ? 'q' : 'p'} run={run} onDone={() => { setRun(null); setI(k => k + 1); }} />
     </View>
   );
 }

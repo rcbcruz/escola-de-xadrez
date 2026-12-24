@@ -9,6 +9,7 @@ import { army, PIECE_INFO } from './data';
 import { Battle, battleMoves, battlePlay, battleStart, battleWinner, BMove, Kind, riskyMove, VALUE, warnAfter } from './engine';
 import { Faisca } from './Faisca';
 import { freeCapture } from './arena';
+import { capturePause } from './Captures';
 import { KidChess, Line } from './Levels';
 import { sfx } from './sfx';
 import { Cell, K, KBtn, KCard, KF, KidBoard, KidPiece, Lock } from './ui';
@@ -115,7 +116,7 @@ export function HomeMini({ back, white, black, px, onEnd }: { back: string; whit
     if (!w) return;
     setDone(true);
     const why = [...g.w, ...g.b].some(p => p.kind === 'p' && (p.at.endsWith('6') && g.w.includes(p) || p.at.endsWith('1') && g.b.includes(p))) ? 'Um peão chegou do outro lado!' : !g.w.length || !g.b.length ? 'Capturou todas as peças!' : `Pontos: ${g.pts.w} a ${g.pts.b}.`;
-    setTimeout(() => onEnd({ winner: w, why }), 1100);
+    setTimeout(() => onEnd({ winner: w, why }), 1900);
   }, [g, ask]);
   const play = (m: BMove) => {
     const warn = who.help ? warnAfter(g, m) : null;
@@ -145,7 +146,7 @@ export function HomeMini({ back, white, black, px, onEnd }: { back: string; whit
       <View accessibilityLabel={`Jogada ${turnNo} de ${HOME_LIMIT}`} style={{ flexDirection: 'row', gap: 3, backgroundColor: K.card, borderRadius: 12, borderWidth: 3, borderColor: K.ink, padding: 4 }}>
         {Array.from({ length: HOME_LIMIT }, (_, k) => <View key={k} style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: k < turnNo - 1 ? '#5cb86a' : k === turnNo - 1 ? K.yellow : '#e3e9f0' }} />)}
       </View>
-      <KidBoard n={6} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} risky={risky} sel={sel} onTap={tap} />
+      <KidBoard n={6} px={px} cells={cells} last={last} dots={mine.map(m => m.to)} risky={risky} points sel={sel} onTap={tap} />
       {ask ? (
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff1ef', borderRadius: 18, borderWidth: 3, borderColor: K.ink, padding: 10 }}>
@@ -178,8 +179,8 @@ export function HomeFull({ white, black, px, onEnd }: { white: Player; black: Pl
     try { mv = n.move({ ...m, promotion: m.promotion ?? 'q' }); } catch { return; }
     sfx(mv.captured ? 'capture' : 'move');
     setHist(h => [...h, fen]); setFen(n.fen()); setLast({ from: mv.from, to: mv.to });
-    if (n.isCheckmate()) { setDone(true); setMsg({ t: 'XEQUE-MATE!', tone: 'ok' }); setTimeout(() => onEnd({ winner: turn, why: 'Xeque-mate!' }), 1300); return; }
-    if (n.isDraw() || n.isStalemate()) { setDone(true); setTimeout(() => onEnd({ winner: 'd', why: n.isStalemate() ? 'O rei não tinha jogada e não estava em xeque (afogado).' : 'Ninguém consegue dar xeque-mate.' }), 1100); return; }
+    if (n.isCheckmate()) { setDone(true); setMsg({ t: 'XEQUE-MATE!', tone: 'ok' }); setTimeout(() => onEnd({ winner: turn, why: 'Xeque-mate!' }), 2600 + capturePause(!!mv.captured)); return; }
+    if (n.isDraw() || n.isStalemate()) { setDone(true); setTimeout(() => onEnd({ winner: 'd', why: n.isStalemate() ? 'O rei não tinha jogada e não estava em xeque (afogado).' : 'Ninguém consegue dar xeque-mate.' }), 1900); return; }
     // Ajuda da Faísca: a jogada deixou alguma peça para ser capturada de graça?
     const threat = who.help ? freeCapture(n) : null;
     if (threat && threat.gain >= 2) {
