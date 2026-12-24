@@ -1,5 +1,7 @@
 import { Chess, Move } from 'chess.js';
 import { OPENINGS } from '../data/openings';
+import { MATE } from './score';
+export { ep, MATE, mateCp, winPct } from './score';
 
 export const VAL: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const PNAME: Record<string, string> = { p: 'o peão', n: 'o cavalo', b: 'o bispo', r: 'a torre', q: 'a dama', k: 'o rei' };
@@ -12,11 +14,6 @@ export function pt(san: string): string {
   return san.replace(/^([NBRQK])/, m => ({ N: 'C', B: 'B', R: 'T', Q: 'D', K: 'R' } as any)[m]).replace(/=([NBRQ])/, (_, m) => '=' + ({ N: 'C', B: 'B', R: 'T', Q: 'D' } as any)[m]);
 }
 
-export const winPct = (cp: number) => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
-/** Pontos esperados (0 a 1) a partir da avaliação em centipeões do ponto de vista de quem jogou. */
-export const ep = (cp: number) => winPct(cp) / 100;
-export const MATE = 10000;
-export const mateCp = (m: number) => Math.sign(m || -1) * (MATE - Math.abs(m) * 10);
 export function fmtEval(cp: number | null | undefined): string {
   if (cp == null) return '–';
   if (Math.abs(cp) >= MATE - 1000) { const n = Math.max(1, Math.round((MATE - Math.abs(cp)) / 10)); return (cp > 0 ? 'M' : '-M') + n; }

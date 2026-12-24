@@ -28,7 +28,7 @@ export default function PrivacyScreen({ onBack, backText }: { onBack: () => void
       </Section>
       <Section title="O que sai do aparelho">
         <Card style={{ gap: 12 }}>
-          {item('Contagem anônima', 'Mandamos números para saber se o jogo está sendo usado: que o app abriu, que uma fase foi jogada ou vencida, que um perfil foi criado, o resultado das partidas da Liga e se uma tela deu erro. Nunca vai nome, idade ou qualquer dado do perfil, e não usamos cookies. O contador (GoatCounter) anota também o navegador, o sistema, o tamanho da tela, o idioma, o país e o site de onde a pessoa veio, e informa que não guarda o endereço de internet (IP).')}
+          {item('Contagem anônima', 'Mandamos números para saber se o jogo está sendo usado: que o app abriu, que uma fase foi jogada ou vencida, que um perfil foi criado, o resultado das partidas da Liga e do Modo livre e se uma tela deu erro. Nunca vai nome, idade ou qualquer dado do perfil, e não usamos cookies. O contador (GoatCounter) anota também o navegador, o sistema, o tamanho da tela, o idioma, o país e o site de onde a pessoa veio, e informa que não guarda o endereço de internet (IP).')}
           <Segmented value={on ? 'on' : 'off'} onChange={v => { setCounting(v === 'on'); setOn(v === 'on'); }} options={[{ key: 'on', label: 'Contar' }, { key: 'off', label: 'Não contar' }]} />
           {item('Hospedagem', 'O site fica no GitHub Pages. Como em qualquer site, o servidor recebe o endereço de internet de quem abre a página.')}
           {item('Cópia do perfil', 'Só sai se você tocar em "Guardar cópia": o link leva o nome e o progresso. Mande só para você mesmo.')}

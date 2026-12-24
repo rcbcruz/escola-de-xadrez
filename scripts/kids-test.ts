@@ -10,6 +10,8 @@ import { addCopy, fixKid, fixKids, mergeKid, packKid, unpackKid } from '../src/k
 import { stageOf } from '../src/kids/stage';
 import { botById, botMove } from '../src/kids/arena';
 import { MAX_RETRY, Played, replayOf } from '../src/kids/replay';
+import { gradeMove, summary } from '../src/kids/analysis';
+import { chooseLine, ENGINE, FOES, freeBot, jsMove, lastPick, RATINGS } from '../src/kids/free';
 import { BADGES, badgesOf } from '../src/kids/badges';
 import { unlockAll } from '../src/kids/testKid';
 import { DROP_SLACK, nearSquare, TAP_SLACK } from '../src/components/snap';
@@ -121,6 +123,37 @@ console.log('ok escola de táticas');
     for (const q of R.retry) { asked++; const all = new Chess(q.fen).moves(); if (!q.accept.length || q.accept.length >= all.length || q.accept.some(a => !all.includes(a)) || q.accept.includes(g1[q.n].san) || !q.ask || !q.why || !q.wrong) fail(`pergunta ruim no replay: ${q.fen} ${q.kind} ${q.accept}`); }
   }
   console.log(`ok rever a partida (${asked} perguntas em 4 partidas)`);
+}
+const fenOf = (moves: string) => { const c = new Chess(); for (const m of moves.split(' ')) c.move(m); return c.fen(); };
+// Modo livre: escolhas, adversário e a escolha da jogada entre as do motor.
+{
+  const blank: any = { id: 'x', name: 'T', avatar: 'p', age: 'medio', voice: false, stars: {}, seen: [], minutes: {}, belts: [], created: 0 };
+  if (RATINGS.some((r, i) => i && r <= RATINGS[i - 1])) fail('ratings fora de ordem');
+  for (const r of RATINGS) if ((r >= 900) !== !!ENGINE[r]) fail(`força do rating ${r}`);
+  for (const foe of FOES) { const b = freeBot({ foe, rating: 900, help: false }); if (b.rating !== 900 || b.boss || b.coach || !b.short || /Mestre/.test(b.taunts.defeated)) fail(`adversário livre ${foe}`); }
+  const p0 = lastPick({ ...blank } as any); if (p0.rating !== 400 || !p0.help || p0.skin !== 'turma') fail('começo do Modo livre');
+  const p1 = lastPick({ ...blank, free: { foe: 'xx', rating: 123, skin: 'nada' } } as any); if (p1.foe !== 'bip' || p1.rating !== 400 || p1.skin !== 'turma') fail('escolha estragada do Modo livre');
+  const fixed = fixKid({ ...blank, free: { foe: 'judit', beat: { judit: 900, magnus: 'x' } } }) as any; if (fixed.free.beat.judit !== 900 || 'magnus' in fixed.free.beat) fail('vitórias do Modo livre');
+  const two = mergeKid({ ...blank, free: { foe: 'bip', rating: 400, beat: { judit: 550 } } } as any, { ...blank, free: { foe: 'magnus', rating: 2000, beat: { judit: 900, bop: 700 } } } as any).free!; if (two.foe !== 'bip' || two.rating !== 400 || two.beat!.judit !== 900 || two.beat!.bop !== 700) fail('juntar o Modo livre');
+  const exact = { depth: 1, noise: 0, blunder: 0 }; const L = (...x: [string, number][]) => x.map(([u, cp], i) => ({ mp: i + 1, depth: 1, cp, pv: [u] }));
+  const pos = fenOf('e4 e5 Nf3'); if (chooseLine(pos, 'bip', L(['b8c6', 10], ['a7a6', -200]), exact)?.san !== 'Nc6') fail('sem engano, joga a melhor');
+  if (chooseLine(fenOf('f3 e5 g4'), 'bip', L(['b8c6', 10]), exact)?.san !== 'Qh4#') fail('robô não viu o xeque-mate');
+  if (chooseLine(fenOf('e4'), 'magnus', L(['c7c5', 10]), exact)?.san !== 'e5') fail('abertura do mestre no Modo livre');
+  const rr = rng('livre'); for (const foe of FOES) for (const r of [250, 700]) { const m = jsMove(pos, foe, r, rr); if (!m || !new Chess(pos).moves().includes(m.san)) fail(`jogada de ${foe} no ${r}`); }
+  console.log('ok modo livre');
+}
+// Análise: nota e texto de cada jogada.
+{
+  const ev = (best: string | null, x: { cp?: number; mate?: number }) => ({ best, lines: [{ mp: 1, depth: 12, pv: best ? [best] : [], ...x }] });
+  const at = (moves: string, san: string) => ({ pre: fenOf(moves), san });
+  const same = gradeMove(at('e4 e5', 'Nf3'), ev('g1f3', { cp: 30 }), ev('b8c6', { cp: 60 })); if (same.grade !== 'otima' || same.best) fail('a melhor jogada é sempre ótima');
+  const slip = gradeMove(at('e4 e5 Qh5 Nc6', 'Qxe5+'), ev('f1c4', { cp: 20 }), ev('c6e5', { cp: 900 })); if (slip.grade !== 'escorregao' || !/a sua rainha \(9\)/.test(slip.text) || slip.best?.san !== 'Bc4') fail(`rainha entregue: ${slip.text}`);
+  const mate = gradeMove(at('e4 e5 Bc4 Nc6 Qh5 Nf6', 'd3'), ev('h5f7', { mate: 1 }), ev('f6h5', { cp: 900 })); if (mate.grade !== 'escorregao' || !/xeque-mate/.test(mate.text)) fail(`mate perdido: ${mate.text}`);
+  const danger = gradeMove(at('f3 e5', 'g4'), ev('e2e4', { cp: -80 }), ev('d8h4', { mate: 1 })); if (danger.grade !== 'escorregao' || !/perigo de xeque-mate/.test(danger.text)) fail(`mate do louco: ${danger.text}`);
+  const win = gradeMove(at('e4 e5 Bc4 Nc6 Qh5 Nf6', 'Qxf7#'), ev('h5f7', { mate: 1 }), null); if (win.grade !== 'otima' || win.after !== 1 || win.best) fail('xeque-mate dado');
+  const s = summary([same, slip, win]); if (s.counts.otima !== 2 || s.counts.escorregao !== 1 || s.score < 50 || s.score > 90 || summary([]).score !== 0) fail(`resumo da análise: ${s.score}`);
+  if ([same, slip, mate, danger, win].some(x => /lance|comer|undefined/.test(x.text))) fail('texto da análise');
+  console.log('ok análise da partida');
 }
 // Mira com folga: perto da casa certa vale; longe, ou no meio de duas, não.
 {

@@ -1,4 +1,5 @@
 // Perfis infantis: só o primeiro nome e um personagem como avatar (nada de e-mail ou dado pessoal).
+import type { FreeSave } from './free';
 import type { PieceStyle } from './prefs';
 import { useStore } from '../store';
 import { ALL_LEVELS, BELTS, WORLDS, TRAIL, LEAGUE_AFTER, LEGACY_CORE } from './data';
@@ -18,6 +19,7 @@ export type Kid = {
   /** Como foi cada fase (só no aparelho, para os pais verem onde a criança trava): vezes que entrou, terminou, saiu sem terminar e tempo total. */ stats?: Record<string, LevelStat>;
   /** Conquistas que a criança já viu (e pegou as moedas). */ badges?: string[];
   /** Torneio sem fim: nível atual, partidas, vitórias e o maior nível alcançado. */ train?: { level: number; games: number; wins: number; best: number };
+  /** Modo livre: última escolha e o maior rating vencido de cada adversário (ver free.ts). */ free?: FreeSave;
   /** Partidas revistas até o fim (ver replay.ts). */ reviews?: number;
   /** Partidas jogadas com alguém de casa (no mesmo aparelho). */ home?: { games: number };
   /** Desafio do dia: estrelas de cada dia feito (data → estrelas). Faltar um dia não tira nada. */ challenge?: Record<string, number>;

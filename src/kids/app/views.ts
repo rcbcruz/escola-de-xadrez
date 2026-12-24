@@ -1,5 +1,6 @@
 // As telas do Xequinho: cada `KView` é uma tela com o que ela precisa saber. Quem troca de tela é o `go` do `useKidApp`.
 import type { BotId } from '../arena';
+import type { FreePick } from '../free';
 import { TRAIL, World, WORLDS } from '../data';
 import type { HomeKind, Player } from '../HomeGame';
 import type { Kid } from '../profiles';
@@ -20,6 +21,9 @@ export type KView =
   | { k: 'trainGame'; run: number } | { k: 'trainEnd'; r: 'win' | 'loss' | 'draw'; stars: number; from: number; to: number; coins: number; game: Played[] }
   // Rever a partida que acabou: `foe` = peças e tabuleiro do adversário; `back` = para onde voltar.
   | { k: 'replay'; game: Played[]; foe: string; back: KView }
+  // Modo livre: escolher tudo, jogar, fim e a análise (só se a criança quiser).
+  | { k: 'free' } | { k: 'freeGame'; pick: FreePick; run: number } | { k: 'freeEnd'; pick: FreePick; r: 'win' | 'loss' | 'draw'; stars: number; game: Played[] }
+  | { k: 'analysis'; game: Played[]; pick: FreePick; back: KView }
   // Desafio do dia e jogar com alguém de casa.
   | { k: 'daily'; run: number } | { k: 'dailyDone'; stars: number; coins: number }
   | { k: 'homeSetup' } | { k: 'homeGame'; g: HomeKind; w: Player; b: Player; run: number } | { k: 'homeEnd'; g: HomeKind; w: Player; b: Player; end: { winner: 'w' | 'b' | 'd'; why: string } }
@@ -29,21 +33,21 @@ export type KView =
   | { k: 'duel'; run: number } | { k: 'duelWin'; stars: number; note?: string; first: boolean; game: Played[] };
 
 /** Telas com uma partida ou fase em andamento: a pausa e o fim do tempo combinado esperam ela terminar. */
-export const PLAYING: KView['k'][] = ['level', 'leaguePrep', 'leagueGame', 'trainGame', 'daily', 'homeGame', 'pathStep', 'duel', 'replay', 'story', 'party'];
+export const PLAYING: KView['k'][] = ['level', 'leaguePrep', 'leagueGame', 'trainGame', 'daily', 'homeGame', 'pathStep', 'duel', 'replay', 'freeGame', 'analysis', 'story', 'party'];
 export const worldById = (id: string): World => WORLDS.find(w => w.id === id)!;
 
 const TITLE: Partial<Record<KView['k'], string>> = {
-  replay: 'Rever a partida', colecao: 'Coleção', loja: 'Loja', album: 'Meu álbum', mentorPick: 'Escolha seu estilo', mentor: 'Meu estilo', path: 'Caminho do Mestre',
+  free: 'Modo livre', freeGame: 'Modo livre', freeEnd: 'Modo livre', analysis: 'Análise da partida', replay: 'Rever a partida', colecao: 'Coleção', loja: 'Loja', album: 'Meu álbum', mentorPick: 'Escolha seu estilo', mentor: 'Meu estilo', path: 'Caminho do Mestre',
   daily: 'Desafio do dia', dailyDone: 'Desafio do dia', homeSetup: 'Jogar em casa', homeGame: 'Jogar em casa', homeEnd: 'Jogar em casa',
 };
 export const titleOf = (v: KView, kid: Kid) => (v.k === 'map' ? kid.name : v.k === 'level' ? worldById(v.w).levels.find(l => l.id === v.l)?.name ?? '' : TITLE[v.k] ?? '');
 
 /** Para onde o botão de voltar leva (sem lista: mapa). */
 const BACK: Partial<Record<KView['k'], KView>> = {
-  path: { k: 'mentor' }, pathStep: { k: 'path' }, pathDone: { k: 'path' }, duel: { k: 'path' }, duelWin: { k: 'path' },
+  freeGame: { k: 'free' }, freeEnd: { k: 'free' }, path: { k: 'mentor' }, pathStep: { k: 'path' }, pathDone: { k: 'path' }, duel: { k: 'path' }, duelWin: { k: 'path' },
   leagueGame: { k: 'league' }, leagueWin: { k: 'league' }, leaguePrep: { k: 'league' }, leaguePrepDone: { k: 'league' }, trainGame: { k: 'league' }, trainEnd: { k: 'league' },
 };
-export const backOf = (v: KView): KView => (v.k === 'level' ? { k: 'world', w: v.w, step: 99 } : v.k === 'replay' ? v.back : BACK[v.k] ?? { k: 'map' });
+export const backOf = (v: KView): KView => (v.k === 'level' ? { k: 'world', w: v.w, step: 99 } : v.k === 'replay' || v.k === 'analysis' ? v.back : BACK[v.k] ?? { k: 'map' });
 
 /** Tela do mundo: a abertura, se a criança ainda não viu, ou a lista de fases. */
 export const openWorld = (kid: Kid, w: World): KView => ({ k: 'world', w: w.id, step: kid.seen.includes(w.id) ? 99 : 0 });

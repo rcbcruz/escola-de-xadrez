@@ -165,8 +165,9 @@ const centrality = (s: string) => 7 - (Math.abs(s.charCodeAt(0) - 100.5) + Math.
 const attacks = (c: Chess, m: Move) => { c.move(m); const foe = c.turn(); let n = 0; for (const row of c.board()) for (const p of row) if (p && p.color === foe && p.type !== 'p' && c.isAttacked(p.square, m.color)) n++; c.undo(); return n; };
 const mat = (c: Chess, col: 'w' | 'b') => c.board().flat().reduce((a, p) => a + (p && p.color === col ? CP[p.type] : 0), 0);
 const heavy = (c: Chess) => c.board().flat().filter(p => p && p.type !== 'p' && p.type !== 'k').length;
+type StyleFn = (c: Chess, m: Move) => number;
 /** O jeito de cada estilo: um bônus na escolha do lance, por cima da busca. */
-const STYLE: Record<MentorBotId, (c: Chess, m: Move) => number> = {
+const STYLE: Record<MentorBotId, StyleFn> = {
   // Judit: adora xeque, captura, chegar perto do rei inimigo e avançar os peões contra ele; aceita entregar um pouco para atacar.
   judit: (c, m) => {
     const foeK = kingSq(c, m.color === 'w' ? 'b' : 'w');
@@ -204,6 +205,16 @@ const STYLE: Record<MentorBotId, (c: Chess, m: Move) => number> = {
     return v;
   },
 };
+
+/** O jeito dos robôs da Liga no Modo livre, onde qualquer um joga em qualquer rating. */
+const ROBOT_STYLE: Partial<Record<BotId, StyleFn>> = {
+  bip: (c, m) => (m.piece === 'p' ? 15 : 0), // adora empurrar peões
+  bop: (c, m) => (m.captured ? 35 : 0), // adora capturar
+  ferrugem: (c, m) => (m.captured ? VALUE[m.captured] * 9 : 0), // pirata: quanto maior o tesouro, melhor
+  dragao: (c, m) => (m.san.includes('+') ? 40 : 0) + attacks(c, m) * 8, // cospe fogo: xeques e ameaças
+  bagunca: (c, m) => (m.piece !== 'k' && m.piece !== 'p' ? (dist(m.from, kingSq(c, m.color === 'w' ? 'b' : 'w')) - dist(m.to, kingSq(c, m.color === 'w' ? 'b' : 'w'))) * 9 : 0), // corre para cima do rei
+};
+export const styleOf = (id: BotId): StyleFn | undefined => STYLE[id as MentorBotId] ?? ROBOT_STYLE[id];
 
 // ---------- Aberturas de verdade de cada mestre (o robô joga de pretas) ----------
 // Najdorf: Fischer e Kasparov; Índia do Rei: Kasparov, Fischer e Judit; Siciliana: Judit e Mequinho; Nimzo-Índia e 1...e5: Magnus.
@@ -259,11 +270,17 @@ export function botMove(fen: string, id: BotId, rnd: () => number = Math.random,
   }
   const cfg = isSeason(id) ? trainCfg(level) : { ferrugem: { depth: 2, noise: 140, blunder: 0.15 }, dragao: { depth: 2, noise: 60, blunder: 0.08 }, bagunca: { depth: 3, noise: 30, blunder: 0.04 },
     treino: trainCfg(level), judit: { depth: 2, noise: 110, blunder: 0.14 }, magnus: { depth: 2, noise: 70, blunder: 0.10 }, mequinho: { depth: 2, noise: 90, blunder: 0.12 }, kasparov: { depth: 2, noise: 90, blunder: 0.12 }, fischer: { depth: 2, noise: 80, blunder: 0.11 } }[id as Exclude<BotId, SeasonId | 'bip' | 'bop'>];
+  return searchMove(c, id, cfg, STYLE[id as MentorBotId], rnd);
+}
+/** Força do robô em JS: `depth` = jogadas à frente, `noise` = quanto ele se engana na conta, `blunder` = chance de jogar qualquer coisa. */
+export type Strength = { depth: number; noise: number; blunder: number };
+/** Jogada com a busca em JS, no jeito (`style`) de quem joga. */
+export function searchMove(c: Chess, id: BotId, cfg: Strength, style: StyleFn | undefined, rnd: () => number = Math.random): Move | null {
+  const ms = c.moves({ verbose: true }); if (!ms.length) return null;
   const mate = mateIn1(c); if (mate) return mate;
   // Robô de mestre: nas primeiras jogadas, a abertura que o mestre de verdade jogava.
-  const book = bookMove(fen, id, rnd); if (book) { const bm = ms.find(m => m.san === book.san); if (bm) return Object.assign(bm, { book: book.name }); }
+  const book = bookMove(c.fen(), id, rnd); if (book) { const bm = ms.find(m => m.san === book.san); if (bm) return Object.assign(bm, { book: book.name }); }
   if (rnd() < cfg.blunder) return pickRandom(ms, rnd);
-  const style = STYLE[id as MentorBotId];
   const scored = deepScores(c, cfg.depth, SEARCH.ms).map(x => ({ ...x, v: x.v + (style ? style(c, x.m) : 0) + (rnd() - 0.5) * 2 * cfg.noise }));
   scored.sort((a, b) => b.v - a.v);
   return scored[0].m;
