@@ -12,7 +12,7 @@ import { freeCapture } from './arena';
 import { capturePause } from './Captures';
 import { Frame, KidChess, Line } from './Levels';
 import { sfx } from './sfx';
-import { Cell, K, KBtn, KCard, KF, KidBoard, KidPiece, Lock } from './ui';
+import { Cell, K, KBtn, KCard, KF, KidBoard, KidPiece, Lock, useFala } from './ui';
 
 export type HomeKind = 'peoes' | 'torres' | 'bispos' | 'cavalos' | 'rainha' | 'completa';
 /** Os jogos, na ordem em que a criança aprende; `world` = mundo que precisa estar feito. */
@@ -104,6 +104,7 @@ export function HomeMini({ back, white, black, px, onEnd }: { back: string; whit
   const [sel, setSel] = useState<string | null>(null);
   const [last, setLast] = useState<{ from: string; to: string; n: number } | null>(null);
   const [ask, setAsk] = useState<{ prev: Battle; text: string } | null>(null);
+  useFala(ask?.text, true);
   const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>(null);
   const [done, setDone] = useState(false);
   const who = g.turn === 'w' ? white : black;
@@ -168,6 +169,7 @@ export function HomeFull({ white, black, px, onEnd }: { white: Player; black: Pl
   const [last, setLast] = useState<{ from: string; to: string } | null>(null);
   const [hist, setHist] = useState<string[]>([]);
   const [ask, setAsk] = useState<string | null>(null);
+  useFala(ask, true);
   const [msg, setMsg] = useState<{ t: string; tone?: 'ok' | 'bad' } | null>(null);
   const [flip, setFlip] = useState(false);
   const [done, setDone] = useState(false);

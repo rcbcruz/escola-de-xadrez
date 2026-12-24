@@ -1,5 +1,6 @@
 // Confere as fases do Kids: par mínimo das coletas, rodadas de fuga possíveis, quiz e mates.
 import { Chess } from 'chess.js';
+import { acabou, esvaziar, pedir, SEM_FALA, trocarTela } from '../src/kids/falas';
 import { CORE, TRAIL, WORLDS } from '../src/kids/data';
 import { dailyLevel, rng } from '../src/kids/daily';
 import { activeSeason, easter, SEASONS } from '../src/kids/season';
@@ -275,4 +276,19 @@ for (const [id, list] of Object.entries(SONGS)) for (const s of list!) {
 for (const w of TRAIL) { const ids = w.levels.filter(l => !l.bonus).map(l => l.id).join(); if (ids !== (CORE[w.id] ?? []).join()) fail(`trilha de ${w.id}: ${ids}`); }
 if (TRAIL[TRAIL.length - 1]?.id !== 'amigo') fail('a trilha não termina na partida completa');
 console.log('trilha:', TRAIL.map(w => `${w.id}(${w.levels.filter(l => !l.bonus).length})`).join(' → '), '=', TRAIL.reduce((a, w) => a + w.levels.filter(l => !l.bonus).length, 0), 'fases');
+// Fila de falas: a instrução não é cortada, só o último recado espera, pergunta fura e troca de tela limpa.
+{
+  const is = (p: { tocar: string | null; parar: boolean; fila: { now: { t: string } | null; next: { t: string } | null } }, want: unknown[], what: string) => { const got = [p.tocar, p.parar, p.fila.now?.t ?? null, p.fila.next?.t ?? null]; if (JSON.stringify(got) !== JSON.stringify(want)) fail(`fila de falas, ${what}: ${JSON.stringify(got)}`); return p.fila; };
+  let f = is(pedir(SEM_FALA, 'instrução', false, 0), ['instrução', false, 'instrução', null], 'primeira sai na hora');
+  f = is(pedir(f, 'recado velho', false, 10), [null, false, 'instrução', 'recado velho'], 'recado espera');
+  f = is(pedir(f, 'recado novo', false, 500), [null, false, 'instrução', 'recado novo'], 'só o último espera');
+  f = is(pedir(f, 'instrução', false, 600), [null, false, 'instrução', 'recado novo'], 'a mesma fala não repete');
+  is(acabou(f), ['recado novo', false, 'recado novo', null], 'o recado vem depois');
+  is(pedir(f, 'Quer voltar a jogada?', true, 700), ['Quer voltar a jogada?', true, 'Quer voltar a jogada?', null], 'pergunta fura a fila');
+  is(esvaziar(), [null, true, null, null], 'toque na peça cala');
+  is(trocarTela(f, 5000), [null, true, null, null], 'troca de tela cala a tela anterior');
+  is(trocarTela(pedir(f, 'enunciado', true, 5000).fila, 5001), [null, false, 'enunciado', null], 'o enunciado pedido no mesmo toque continua');
+  is(trocarTela(pedir(f, 'nova', false, 5000).fila, 5001), ['nova', true, 'nova', null], 'o recado do mesmo toque toma o lugar da tela velha');
+  console.log('ok fila de falas');
+}
 console.log(bad ? `${bad} problema(s)` : 'tudo certo'); process.exit(bad ? 1 : 0);

@@ -18,7 +18,7 @@ import { TryAgain } from './Result';
 import { Robot, RobotArt, RobotMood } from './Robot';
 import { useCalm } from './motion';
 import { sfx } from './sfx';
-import { K, KBtn, KCard, KF, KidPiece, Lock, Star } from './ui';
+import { K, KBtn, KCard, KF, KidPiece, Lock, Star, stopSpeak, useFala } from './ui';
 import { goldToday, kidSkin, SkinCtx, skinOfBot, type SkinId } from './skins';
 import { PrizeTag } from './Pieces';
 
@@ -231,7 +231,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, o
       const c = new Chess(posFen);
       const m = free ? await free.move(posFen) : botMove(posFen, bot.id, Math.random, bot.level ?? 1); if (!m || !alive.current || mine !== turn.current) return;
       const mv = c.move(m);
-      sfx(mv.captured ? 'capture' : 'move');
+      sfx(mv.captured ? 'capture' : 'rival');
       setFen(c.fen()); setLast({ from: mv.from, to: mv.to }); setArrow(null);
       const r = endOf(c); if (r) { finish(r, !!mv.captured); return; }
       // A Faísca avisa o que é urgente (xeque, captura, mate); no resto, quem fala é o mestre da criança, do jeito dele.
@@ -265,15 +265,16 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, o
     // Volta para a posição antes do último lance da criança.
     if (think || over) return;
     const prev = played.current.pop()?.pre; if (!prev) return;
+    stopSpeak();
     setFen(prev); setAsk(null);
     helps.current.undos++; setLast(null); setArrow(null); setMood(base); sfx('whoosh');
     setSay({ text: 'Jogada desfeita. Olhe com calma: o que o adversário pode capturar?' });
   };
-  const goOn = () => { if (!ask) return; const p = ask.post; setAsk(null); setArrow(null); setSay({ text: `${O(bot)} está pensando…` }); robotTurn(p); };
+  const goOn = () => { if (!ask) return; stopSpeak(); const p = ask.post; setAsk(null); setArrow(null); setSay({ text: `${O(bot)} está pensando…` }); robotTurn(p); };
 
   const hint = () => {
     if (think || over || ask) return;
-    helps.current.hints++; sfx('magic');
+    helps.current.hints++; stopSpeak(); sfx('magic');
     setSay({ text: 'A Faísca está olhando o tabuleiro…' });
     const mine = turn.current;
     setTimeout(async () => {
@@ -287,12 +288,15 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, o
   };
 
   const restart = () => {
-    turn.current++;
+    turn.current++; stopSpeak();
     setFen(new Chess().fen()); setLast(null); setArrow(null); setOver(null); setOops(false); setAsk(null); setThink(false); setMood(base); setTaunt(bot.taunts.start);
     helps.current = { hints: 0, undos: 0 }; played.current = [];
     setSay({ text: 'Nova partida! Você começa.' });
   };
 
+  // Quem não lê ouve o cartão da Faísca ou do mestre (não a provocação do robô); o aviso com pergunta fura a fila.
+  const quiet = !!ask === false && free?.help === false && !over && !say.text.startsWith('Seu rei') && played.current.length > 0;
+  useFala(intro || quiet || say.text.endsWith('…') ? '' : say.text, !!ask);
   const pts = points(fen);
   if (intro) return <BossIntro bot={bot} onSay={onSay} onLeave={onExit} onPrep={PREP[bot.id] && !(kid.prep?.[bot.id]) ? onPrep : undefined} onAccept={() => { sfx('pop'); setIntro(false); }} />;
   const sayCard = (
@@ -318,9 +322,9 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, o
       </View>
       {/* O adversário joga com o tabuleiro e as peças dele; a criança, com as que escolheu. */}
       <SkinCtx.Provider value={{ w: free?.skin ?? kidSkin(kid).id, b: skinOfBot(bot.id)?.id ?? 'turma', board: free?.skin ?? skinOfBot(bot.id)?.id ?? kidSkin(kid).id, gold: goldToday(kid) }}>
-      <KidChess>
+      <KidChess rival="b">
         <Frame color={over === 'win' ? K.ok : bot.color}>
-          <Board fx fen={fen} size={px} coords last={last} movable={think || over || ask ? null : 'w'} onMove={onMove} arrows={arrow ? [{ ...arrow, color: say.tone === 'bad' ? 'rgba(255,90,90,0.85)' : 'rgba(47,174,108,0.9)' }] : []} />
+          <Board fx fen={fen} size={px} coords last={last} movable={think || over || ask ? null : 'w'} onMove={onMove} arrows={arrow ? [{ ...arrow, color: say.tone === 'bad' ? 'rgba(255,90,90,0.85)' : 'rgba(47,174,108,0.9)', kind: say.undo ? 'perigo' : 'dica' }] : []} />
         </Frame>
       </KidChess>
       </SkinCtx.Provider>

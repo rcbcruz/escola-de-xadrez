@@ -9,7 +9,7 @@ import { Faisca } from './Faisca';
 import { useCalm } from './motion';
 import { chime, jingle, sfx } from './sfx';
 import { CHEER, OOPS, WIN } from './talk';
-import { K, KBtn, KCard, KF, KidPiece, Star } from './ui';
+import { K, KBtn, KCard, KF, KidPiece, Star, useFala } from './ui';
 
 const ND = Platform.OS !== 'web';
 const I = K.ink;
@@ -131,8 +131,9 @@ export function Victory({ hero, avatar, color, stars, note, onSay, partner }: { 
 export function TryAgain({ who, title, tip, draw, onRetry, onLook, onReplay }: { who: Kind; title: string; tip?: string; draw?: boolean; onRetry: () => void; onLook: () => void; /** Rever a partida (Liga). */ onReplay?: () => void }) {
   const v = useRef(new Animated.Value(0)).current; const calm = useCalm();
   const [up, setUp] = useState(false);
+  useFala(`${draw ? 'Hmm...' : OOPS[who]} ${title}${tip ? ` Dica: ${tip}` : ''}`);
   useEffect(() => {
-    sfx('aww');
+    sfx(draw ? 'draw' : 'aww');
     Animated.spring(v, { toValue: 1, speed: 9, bounciness: calm ? 0 : 9, useNativeDriver: ND }).start();
     const t = setTimeout(() => { setUp(true); sfx('pop'); }, 1600);
     return () => clearTimeout(t);

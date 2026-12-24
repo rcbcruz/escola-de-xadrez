@@ -501,13 +501,14 @@ function PromoteScene({ s, skin, room = [9, 9] }: { s: number; skin: Skin; room?
   );
 }
 /** Aviso no tabuleiro: "XEQUE!" perto do rei, ou "XEQUE-MATE!" grande no meio. `s` = tamanho da casa. */
-export function CheckFx({ size: s, mate, x = 0, y = 0, delay = 0 }: { size: number; mate?: boolean; x?: number; y?: number; delay?: number }) {
+export function CheckFx({ size: s, mate, x = 0, y = 0, delay = 0, lost }: { size: number; mate?: boolean; x?: number; y?: number; delay?: number; /** Quem levou o mate foi a criança. */ lost?: boolean }) {
   const [on, setOn] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setOn(true), delay); return () => clearTimeout(t); }, []);
+  // O som fica aqui, fora da animação: com "Sem animações" o xeque e o mate continuam soando.
+  useEffect(() => { const t = setTimeout(() => { setOn(true); sfx(!mate ? 'alert' : lost ? 'matebot' : 'mate'); }, delay); return () => clearTimeout(t); }, []);
   return on && !isCalm() ? <CheckWord s={s} mate={mate} x={x} y={y} /> : null;
 }
 function CheckWord({ s, mate, x, y }: { s: number; mate?: boolean; x: number; y: number }) {
-  const v = useRun(mate ? 1800 : 1200, () => sfx(mate ? 'boss' : 'alert'));
+  const v = useRun(mate ? 1800 : 1200);
   return (
     <View pointerEvents="none" style={box(s)}>
       {mate ? <View style={[box(s), { opacity: 0.5 }]}><Sunburst s={s} v={v} a={0} b={1} w={9} color="#fff3a6" n={16} /></View> : <><Ring s={s} v={v} a={0} b={0.4} to={2} color="#ff5a5a" /><Ring s={s} v={v} a={0.16} b={0.56} to={2} color="#ff5a5a" w={3} /></>}

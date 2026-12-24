@@ -54,7 +54,7 @@ export function HomeSetupScreen() {
 
 export function HomeGameScreen({ v }: { v: Extract<KView, { k: 'homeGame' }> }) {
   const { save, go, px } = useKidApp(); const back = HOME_GAMES.find(x => x.id === v.g)!.back;
-  const end = (e: { winner: 'w' | 'b' | 'd'; why: string }) => { sfx(e.winner === 'd' ? 'pop' : 'win'); save(k => ({ ...k, home: { games: (k.home?.games ?? 0) + 1 } })); go({ k: 'homeEnd', g: v.g, w: v.w, b: v.b, end: e }); };
+  const end = (e: { winner: 'w' | 'b' | 'd'; why: string }) => { sfx(e.winner === 'd' ? 'draw' : 'win'); save(k => ({ ...k, home: { games: (k.home?.games ?? 0) + 1 } })); go({ k: 'homeEnd', g: v.g, w: v.w, b: v.b, end: e }); };
   return <Page>{back ? <HomeMini back={back} white={v.w} black={v.b} px={px} onEnd={end} /> : <HomeFull white={v.w} black={v.b} px={px} onEnd={end} />}</Page>;
 }
 

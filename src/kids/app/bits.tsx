@@ -1,6 +1,7 @@
 // Pecinhas usadas por várias telas do Xequinho: pergunta para o adulto, bolinhas das fases, entrada com pulinho e confete.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Text, useWindowDimensions, View } from 'react-native';
+import { useCalm } from '../motion';
 import { K, KBtn, KF } from '../ui';
 
 export function ParentGate({ onPass, onCancel, title = 'Pergunta para um adulto' }: { onPass: () => void; onCancel: () => void; title?: string }) {
@@ -32,8 +33,9 @@ export function PhaseDots({ n, i, color }: { n: number; i: number; color: string
 
 /** Aparece com um pulinho. */
 export function Pop({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
-  const v = useRef(new Animated.Value(0)).current;
+  const v = useRef(new Animated.Value(0)).current; const calm = useCalm();
   useEffect(() => { Animated.timing(v, { toValue: 1, duration: 420, delay, easing: Easing.out(Easing.back(2)), useNativeDriver: false }).start(); }, []);
+  if (calm) return <View>{children}</View>; // "Sem animações": aparece pronto
   return <Animated.View style={{ opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }}>{children}</Animated.View>;
 }
 

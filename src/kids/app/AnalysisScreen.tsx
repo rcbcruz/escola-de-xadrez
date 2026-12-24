@@ -67,9 +67,9 @@ export default function AnalysisScreen({ v }: { v: Extract<KView, { k: 'analysis
           <Graph steps={a.steps} i={i} w={Math.min(W, 620) - 66} onPick={pick} />
         </KCard>
         <SkinCtx.Provider value={{ w: v.pick.skin, b: foe, board: v.pick.skin }}>
-          <KidChess>
+          <KidChess rival="b">
             <Frame color={GRADES[s.grade].color}>
-              <Board fx={false} fen={s.pre} size={bp} coords last={null} arrows={s.best ? [{ from: s.from, to: s.to, color: s.grade === 'boa' || s.grade === 'otima' ? 'rgba(79,168,240,0.85)' : 'rgba(240,130,50,0.9)' }, { from: s.best.from, to: s.best.to, color: 'rgba(47,174,108,0.95)' }] : [{ from: s.from, to: s.to, color: 'rgba(47,174,108,0.95)' }]} />
+              <Board fx={false} fen={s.pre} size={bp} coords last={null} arrows={s.best ? [{ from: s.from, to: s.to, color: s.grade === 'boa' || s.grade === 'otima' ? 'rgba(79,168,240,0.85)' : 'rgba(240,130,50,0.9)', kind: s.grade === 'boa' || s.grade === 'otima' ? undefined : 'perigo' }, { from: s.best.from, to: s.best.to, color: 'rgba(47,174,108,0.95)' }] : [{ from: s.from, to: s.to, color: 'rgba(47,174,108,0.95)' }]} />
             </Frame>
           </KidChess>
         </SkinCtx.Provider>

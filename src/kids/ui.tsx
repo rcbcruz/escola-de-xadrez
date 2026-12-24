@@ -7,6 +7,7 @@ import Svg, { Circle, Ellipse, Path, Rect, SvgXml } from 'react-native-svg';
 import { PIECES } from '../data/pieces';
 import { toneColors, usePrefs } from './prefs';
 import { playRecorded, recordedPlaying, stopRecorded } from './voice';
+import { acabou, esvaziar, Fila, Passo, pedir, SEM_FALA, trocarTela } from './falas';
 import { Character, Mood } from './Character';
 import { Faisca } from './Faisca';
 import { useCalm } from './motion';
@@ -250,7 +251,7 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponderCapture: () => true,
     onMoveShouldSetPanResponderCapture: () => true,
-    onPanResponderGrant: e => { const { locationX: lx, locationY: ly } = e.nativeEvent; g.current = { from: at(lx, ly), x0: lx, y0: ly, on: false }; },
+    onPanResponderGrant: e => { stopSpeak(); const { locationX: lx, locationY: ly } = e.nativeEvent; g.current = { from: at(lx, ly), x0: lx, y0: ly, on: false }; },
     onPanResponderMove: (_e, gs) => {
       const L = live.current; const st = g.current; if (!st.from) return;
       const piece = L.hero?.at === st.from ? { kind: L.hero.kind, color: L.hero.color ?? 'w' } : L.cells[st.from]?.kind && L.cells[st.from].color === 'w' ? { kind: L.cells[st.from].kind!, color: 'w' as const } : null;
@@ -384,25 +385,48 @@ export function KidBoard({ n, px, cells, hero, dots = [], danger = [], risky = [
 
 /** Lê o texto em voz alta (português do Brasil), quando o aparelho tem voz. */
 /** Voz automática do navegador (quando a fala ainda não foi gravada). */
-function tts(text: string) {
-  if (Platform.OS !== 'web' || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+function tts(text: string, fim: () => void) {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !('speechSynthesis' in window)) { fim(); return; }
   const synth = window.speechSynthesis; synth.cancel();
   const u = new SpeechSynthesisUtterance(text.replace(/[!?]/g, m => m + ' '));
   u.lang = 'pt-BR'; u.rate = 0.95; u.pitch = 1.1;
   const v = synth.getVoices().find(x => x.lang?.toLowerCase().startsWith('pt-br')) ?? synth.getVoices().find(x => x.lang?.toLowerCase().startsWith('pt'));
   if (v) u.voice = v;
+  u.onend = fim; u.onerror = fim;
   synth.speak(u);
 }
-/** Fala uma frase: a gravação, se existir (Estúdio de voz ou publicada no site); senão, a voz automática. */
-export function speak(text: string) {
-  stopSpeak();
-  if (!playRecorded(text)) tts(text);
+// Fila de falas (regra em `falas.ts`): uma tocando e no máximo uma esperando.
+let fila: Fila = SEM_FALA; let vez = 0; let desde = 0; let vigia: ReturnType<typeof setInterval> | null = null;
+function calar() { vez++; stopRecorded(); try { if (canSpeak()) window.speechSynthesis.cancel(); } catch {} }
+function andar(p: Passo) {
+  fila = p.fila;
+  if (p.parar) calar();
+  if (p.tocar !== null) {
+    const minha = ++vez; desde = Date.now(); const text = p.tocar;
+    const fim = () => { if (minha === vez) andar(acabou(fila)); };
+    if (!playRecorded(text, fim)) tts(text, fim);
+  }
+  // Alguns navegadores não avisam que a fala acabou: confere de tempos em tempos para a fila não travar.
+  if (fila.now && !vigia) vigia = setInterval(() => { if (Date.now() - desde > 1000 && (!talking() || Date.now() - desde > 30000)) andar(acabou(fila)); }, 400);
+  if (!fila.now && vigia) { clearInterval(vigia); vigia = null; }
+}
+/** Fala uma frase já, cortando o que estiver tocando (alto-falante, filmes, aviso com pergunta): a gravação, se existir
+ *  (Estúdio de voz ou publicada no site); senão, a voz automática. Sai no próprio toque (o iPhone exige). */
+export function speak(text: string) { andar(pedir(fila, text, true, Date.now())); }
+/** Fala quando chegar a vez (recados do jogo): não corta a instrução que está sendo lida. */
+export function falar(text: string) { andar(pedir(fila, text, false, Date.now())); }
+/** Trocou de tela: cala o que era da tela anterior. */
+export function novaTela() { andar(trocarTela(fila, Date.now())); }
+/** Com a voz ligada, fala cada texto novo que aparece. `pergunta`: aviso que a criança precisa ouvir antes de decidir. */
+export function useFala(text: string | null | undefined, pergunta = false) {
+  const on = usePrefs().voice;
+  useEffect(() => { if (on && text) (pergunta ? speak : falar)(text); }, [text]);
 }
 export const canSpeak = () => Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window;
 /** Alguém está falando agora? (a música abaixa) */
 export const talking = () => recordedPlaying() || (canSpeak() && window.speechSynthesis.speaking);
 /** Para a voz (ao pular uma conversa ou sair da tela). */
-export function stopSpeak() { stopRecorded(); try { if (canSpeak()) window.speechSynthesis.cancel(); } catch {} }
+export function stopSpeak() { andar(esvaziar()); }
 
 /** Navegação de toda conversa: bolinhas de progresso, "Pular" sempre à esquerda e o botão principal à direita.
  *  Pular some na última fala (aí só falta o botão principal). `dark` é para fundos escuros (história, coroação). */
