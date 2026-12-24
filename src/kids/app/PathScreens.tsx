@@ -8,17 +8,21 @@ import { mentorBot, Mentor, switchMentor } from '../mentors';
 import { EvolveCard, kidStage, MentorHome, MentorPick, PathList, soft } from '../MentorScreens';
 import { SkinPrize } from '../Pieces';
 import { dailyOf, firstGameDone, Kid } from '../profiles';
+import type { Played } from '../replay';
 import { Victory } from '../Result';
 import { sfx } from '../sfx';
 import { masterSkin } from '../skins';
 import { K, KBtn, KCard, KF, stopSpeak } from '../ui';
 import { Pop } from './bits';
 import { Page, useKidApp } from './ctx';
+import { ReplayCard } from './ReplayScreen';
 import type { KView } from './views';
 
 /** Guarda as estrelas de um passo do caminho (o passo também conta nas missões do dia). */
 const withStep = (k: Kid, id: string, stars: number): Kid => { const d = dailyOf(k); return { ...k, path: { ...(k.path ?? {}), [id]: Math.max(k.path?.[id] ?? 0, stars) }, daily: { ...d, levels: d.levels + 1, stars: d.stars + stars } }; };
 const stepView = (m: Mentor, i: number): KView => (m.path[i].kind === 'duel' ? { k: 'duel', run: Date.now() } : { k: 'pathStep', i, run: Date.now() });
+
+const replayView = (m: Mentor, game: Played[]): KView => ({ k: 'replay', game, foe: masterSkin(m.id)?.id ?? 'turma', back: { k: 'path' } });
 
 export function PickScreen() {
   const { kid, save, go, say } = useKidApp();
@@ -90,8 +94,9 @@ export function DuelScreen({ m }: { m: Mentor }) {
   return (
     <Page>
       <ArenaGame bot={mentorBot(m)} kid={kid} px={px} onSay={say} exitLabel="Voltar ao caminho" onExit={() => go({ k: 'path' })}
+        onReplay={game => go(replayView(m, game))}
         onEnd={(r, stars) => { if (r !== 'win') return; first.current = !kid.path?.[duel.id]; save(k => withStep(k, duel.id, stars)); }}
-        onWin={(stars, note) => go({ k: 'duelWin', stars, note, first: first.current })} />
+        onWin={(stars, note, game) => go({ k: 'duelWin', stars, note, first: first.current, game })} />
     </Page>
   );
 }
@@ -106,6 +111,7 @@ export function DuelWinScreen({ m, v }: { m: Mentor; v: Extract<KView, { k: 'due
           <Text style={{ fontFamily: KF.title, fontSize: 22, color: K.ink, textAlign: 'center' }}>{mentorBot(m).taunts.defeated}</Text>
         </KCard>
         {v.first && prize ? <SkinPrize skin={prize} kid={kid} onUse={() => { save(k => ({ ...k, skin: prize.id })); sfx('magic'); }} onSee={() => go({ k: 'colecao' })} /> : null}
+        {v.game.length > 3 ? <ReplayCard onPress={() => go(replayView(m, v.game))} /> : null}
         <KBtn title="Jogar de novo" onPress={() => go({ k: 'duel', run: Date.now() })} />
         <KBtn kind="white" title="Voltar ao caminho" onPress={() => go({ k: 'path' })} />
       </View>

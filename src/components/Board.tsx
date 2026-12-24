@@ -321,7 +321,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
         </Animated.View>
       ) : null}
       {mode ? (
-        <View {...pan.panHandlers} accessibilityLabel="Tabuleiro" style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size }, Platform.OS === 'web' ? ({ touchAction: 'none', userSelect: 'none', cursor: 'pointer' } as any) : null]} />
+        <View {...pan.panHandlers} {...(/* deixa o teste do app jogar uma partida inteira */ { dataSet: { fen } } as object)} accessibilityLabel="Tabuleiro" style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size }, Platform.OS === 'web' ? ({ touchAction: 'none', userSelect: 'none', cursor: 'pointer' } as any) : null]} />
       ) : null}
     </Animated.View>
   );

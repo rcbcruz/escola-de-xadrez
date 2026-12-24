@@ -28,6 +28,7 @@ export const BADGES: Badge[] = [
   { id: 'desafio1', name: 'Primeiro desafio', hint: 'Faça um Desafio do dia.', icon: 'calendario', color: '#ff6b6b', progress: k => n(days(k), 1) },
   { id: 'desafio7', name: '7 desafios', hint: 'Faça 7 Desafios do dia (não precisa ser seguido).', icon: 'calendario', color: '#ff6b8a', progress: k => n(days(k), 7) },
   { id: 'desafio30', name: '30 desafios', hint: 'Faça 30 Desafios do dia.', icon: 'calendario', color: '#b6457a', progress: k => n(days(k), 30) },
+  { id: 'detetive', name: 'Detetive', hint: 'Reveja 5 partidas suas.', icon: 'medalha', color: '#7cc8ff', progress: k => n(k.reviews ?? 0, 5) },
   { id: 'casa1', name: 'Jogo em família', hint: 'Jogue uma partida com alguém de casa.', icon: 'casa', color: '#8e9bff', progress: k => n(k.home?.games ?? 0, 1) },
   { id: 'casa10', name: 'Campeonato em casa', hint: 'Jogue 10 partidas com alguém de casa.', icon: 'casa', color: '#4f6bd8', progress: k => n(k.home?.games ?? 0, 10) },
   { id: 'taticas', name: 'Mestre dos truques', hint: 'Termine a Escola de Táticas.', icon: 'raio', color: '#ff9a3d', progress: k => n(TACTICS.filter(w => worldDone(k, w.id)).length, TACTICS.length) },

@@ -128,7 +128,7 @@ export function Victory({ hero, avatar, color, stars, note, onSay, partner }: { 
 }
 
 /** Cartão que sobe por cima do jogo quando a criança perde: o personagem fica triste, depois anima e chama para tentar de novo. */
-export function TryAgain({ who, title, tip, draw, onRetry, onLook }: { who: Kind; title: string; tip?: string; draw?: boolean; onRetry: () => void; onLook: () => void }) {
+export function TryAgain({ who, title, tip, draw, onRetry, onLook, onReplay }: { who: Kind; title: string; tip?: string; draw?: boolean; onRetry: () => void; onLook: () => void; /** Rever a partida (Liga). */ onReplay?: () => void }) {
   const v = useRef(new Animated.Value(0)).current; const calm = useCalm();
   const [up, setUp] = useState(false);
   useEffect(() => {
@@ -145,6 +145,7 @@ export function TryAgain({ who, title, tip, draw, onRetry, onLook }: { who: Kind
           <Text style={{ fontFamily: KF.title, fontSize: 23, color: I, textAlign: 'center' }}>{up ? CHEER[who] : `${draw ? 'Hmm...' : OOPS[who]} ${title}`}</Text>
           {tip ? <View style={{ alignSelf: 'stretch', backgroundColor: '#fffbea', borderRadius: 14, borderWidth: 2, borderColor: K.yellowEdge, padding: 10 }}><Text style={{ fontFamily: KF.semi, fontSize: 15, lineHeight: 20, color: I, textAlign: 'center' }}>Dica: {tip}</Text></View> : null}
           <KBtn title="Tentar de novo" onPress={onRetry} style={{ alignSelf: 'stretch' }} />
+          {onReplay ? <KBtn small kind="white" title="Rever a partida" onPress={onReplay} style={{ alignSelf: 'stretch' }} /> : null}
           <KBtn small kind="white" title="Ver o tabuleiro" onPress={onLook} style={{ alignSelf: 'stretch' }} />
         </KCard>
       </Animated.View>

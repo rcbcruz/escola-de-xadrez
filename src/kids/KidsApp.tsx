@@ -7,6 +7,7 @@ import { ParentGate, PhaseDots } from './app/bits';
 import { KidApp, KidAppCtx } from './app/ctx';
 import { LeagueGameScreen, LeagueScreen, LeagueWinScreen, PrepDoneScreen, PrepScreen, TrainEndScreen, TrainGameScreen } from './app/LeagueScreens';
 import MapScreen from './app/MapScreen';
+import ReplayScreen from './app/ReplayScreen';
 import { AlbumScreen, DailyDoneScreen, DailyScreen, EXTRA_MINUTES, HomeEndScreen, HomeGameScreen, HomeSetupScreen, PiecesScreen, RestScreen, StoreScreen } from './app/MoreScreens';
 import { DuelScreen, DuelWinScreen, PathScreen, PickScreen, StepDoneScreen, StepScreen, StyleScreen } from './app/PathScreens';
 import { LevelScreen, ResultScreen, WorldScreen } from './app/TrailScreens';
@@ -92,6 +93,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       case 'leaguePrepDone': return <PrepDoneScreen v={v} />;
       case 'leagueGame': return <LeagueGameScreen v={v} />;
       case 'leagueWin': return <LeagueWinScreen v={v} />;
+      case 'replay': return <ReplayScreen v={v} />;
       case 'trainGame': return <TrainGameScreen />;
       case 'trainEnd': return <TrainEndScreen v={v} />;
       case 'daily': return <DailyScreen />;

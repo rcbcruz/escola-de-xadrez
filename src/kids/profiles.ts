@@ -18,6 +18,7 @@ export type Kid = {
   /** Como foi cada fase (só no aparelho, para os pais verem onde a criança trava): vezes que entrou, terminou, saiu sem terminar e tempo total. */ stats?: Record<string, LevelStat>;
   /** Conquistas que a criança já viu (e pegou as moedas). */ badges?: string[];
   /** Torneio sem fim: nível atual, partidas, vitórias e o maior nível alcançado. */ train?: { level: number; games: number; wins: number; best: number };
+  /** Partidas revistas até o fim (ver replay.ts). */ reviews?: number;
   /** Partidas jogadas com alguém de casa (no mesmo aparelho). */ home?: { games: number };
   /** Desafio do dia: estrelas de cada dia feito (data → estrelas). Faltar um dia não tira nada. */ challenge?: Record<string, number>;
   /** O que já sabia ao criar o perfil (ver `skipBasics`). */ start?: Start;

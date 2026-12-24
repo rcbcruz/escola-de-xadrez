@@ -1,5 +1,6 @@
 // Liga dos Robôs: adversários fracos em JavaScript (sem o Stockfish, para a força ser previsível) e o treinador
 // que comenta cada lance da criança. Os níveis são aproximados, no estilo dos bots de 250 a 700 do chess.com.
+import { moveItem } from './item';
 import { Chess, Move, Square } from 'chess.js';
 import type { MoveL } from './data';
 import { isSeason, SEASONS, SeasonId, seasonById } from './season';
@@ -235,7 +236,8 @@ export function bookMove(fen: string, id: string, rnd: () => number = Math.rando
 }
 
 const pickRandom = <T,>(xs: T[], rnd: () => number) => xs[Math.floor(rnd() * xs.length)];
-const mateIn1 = (c: Chess) => c.moves({ verbose: true }).find(m => { c.move(m); const ok = c.isCheckmate(); c.undo(); return ok; }) ?? null;
+// O próprio nome do lance já diz se é mate (`#`) ou xeque (`+`): bem mais rápido do que jogar e conferir um por um.
+const mateIn1 = (c: Chess) => (c.moves().some(m => m.endsWith('#')) ? c.moves({ verbose: true }).find(m => m.san.endsWith('#')) ?? null : null);
 
 /** Lance do robô. `rnd` pode ser trocado nos testes. */
 export function botMove(fen: string, id: BotId, rnd: () => number = Math.random, level = 1): Move | null {
@@ -276,17 +278,30 @@ export function bestMove(fen: string): Move | null {
 }
 
 /** Quanto se ganha com uma captura, olhando se dá para capturar de volta na mesma casa. */
-function captureGain(c: Chess, m: Move): number {
+export function captureGain(c: Chess, m: Move): number {
   c.move(m);
-  const back = c.moves({ verbose: true }).some(x => x.to === m.to);
+  const back = c.isAttacked(m.to, c.turn()) && c.moves({ verbose: true }).some(x => x.to === m.to);
   c.undo();
   return VALUE[m.captured!] - (back ? VALUE[m.piece] : 0);
 }
+/** Todas as capturas de quem joga agora. Só gera os lances das peças que atacam alguém: listar tudo é a parte lenta do chess.js. */
+function captures(c: Chess): Move[] {
+  const me = c.turn(); const from = new Set<Square>();
+  for (const row of c.board()) for (const p of row) if (p && p.color !== me && p.type !== 'k') c.attackers(p.square, me).forEach(s => from.add(s));
+  // En passant: a casa de chegada está vazia, então os peões entram todos.
+  if (c.fen().split(' ')[3] !== '-') c.findPiece({ type: 'p', color: me }).forEach(s => from.add(s));
+  const order = (s: string) => (8 - +s[1]) * 8 + s.charCodeAt(0);
+  return [...from].sort((a, b) => order(a) - order(b)).flatMap(square => c.moves({ square, verbose: true })).filter(m => m.captured);
+}
+/** O outro lado captura agora alguma peça de graça (ganhando 2 pontos ou mais)? */
+const loses = (c: Chess) => {
+  const me = c.turn();
+  return c.board().some(row => row.some(p => p && p.color !== me && VALUE[p.type] >= 2 && c.isAttacked(p.square, me))) && (freeCapture(c)?.gain ?? 0) >= 2;
+};
 /** A melhor captura "de graça" (que ganha pontos) para quem joga agora. */
 export function freeCapture(c: Chess): (Move & { gain: number }) | null {
   let best: (Move & { gain: number }) | null = null;
-  for (const m of c.moves({ verbose: true })) {
-    if (!m.captured) continue;
+  for (const m of captures(c)) {
     const gain = captureGain(c, m);
     if (gain > 0 && (!best || gain > best.gain)) best = { ...m, gain } as Move & { gain: number };
   }
@@ -370,26 +385,26 @@ export const sq = (s: string) => s as Square;
 /** Jogadas que não deixam nenhuma peça para o adversário capturar de graça. */
 export function safeMoves(fen: string) {
   const c = new Chess(fen);
-  return c.moves({ verbose: true }).filter(m => { c.move(m); const t = freeCapture(c); c.undo(); return !t || t.gain < 2; }).map(m => m.san);
+  return c.moves({ verbose: true }).filter(m => { c.move(m); const bad = loses(c); c.undo(); return !bad; }).map(m => m.san);
 }
 /** Capturas que ganham pontos (ou xeque-mate). */
 export function winningMoves(fen: string) {
   const c = new Chess(fen);
-  return c.moves({ verbose: true }).filter(m => { if (m.captured && captureGain(c, m) > 0) return true; c.move(m); const mate = c.isCheckmate(); c.undo(); return mate; }).map(m => m.san);
+  return c.moves({ verbose: true }).filter(m => m.san.endsWith('#') || (!!m.captured && captureGain(c, m) > 0)).map(m => m.san);
 }
-const item = (fen: string, accept: string[], ask: string, why: string, wrong: string) => ({ fen, accept, ask, why, wrong });
+const item = moveItem;
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 /** Um treino curto para cada chefão, com o que ele cobra na partida. */
 export const PREP: Partial<Record<BotId, { name: string; say: string; level: MoveL }>> = {
   ferrugem: { name: 'Treino: proteja as peças', say: 'O Capitão Ferrugem captura tudo o que fica sozinho. Salve as suas peças!', level: { type: 'move', items: [
-    item('4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1', safeMoves('4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1'), 'O peão preto ataca o seu cavalo! Leve-o para uma casa segura.', 'Peça segura é peça que o adversário não captura de graça.', 'Assim ainda dá para capturar uma peça sua de graça. Tente de novo!'),
-    item('4k3/8/2p5/1B6/8/8/8/4K3 w - - 0 1', safeMoves('4k3/8/2p5/1B6/8/8/8/4K3 w - - 0 1'), 'Agora é o bispo que está em perigo. Salve-o!', 'Muito bem! Olhar se a peça está atacada é o primeiro hábito de quem joga bem.', 'Assim ainda dá para capturar uma peça sua de graça. Tente de novo!'),
-    item('4k3/8/8/8/8/1n6/8/R3K3 w - - 0 1', safeMoves('4k3/8/8/8/8/1n6/8/R3K3 w - - 0 1'), 'O cavalo preto ataca a sua torre. Onde ela fica segura?', 'A torre vale 5 pontos: nunca a deixe sozinha!', 'Assim ainda dá para capturar uma peça sua de graça. Tente de novo!'),
+    item('4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1', safeMoves, 'O peão preto ataca o seu cavalo! Leve-o para uma casa segura.', 'Peça segura é peça que o adversário não captura de graça.', 'Assim ainda dá para capturar uma peça sua de graça. Tente de novo!'),
+    item('4k3/8/2p5/1B6/8/8/8/4K3 w - - 0 1', safeMoves, 'Agora é o bispo que está em perigo. Salve-o!', 'Muito bem! Olhar se a peça está atacada é o primeiro hábito de quem joga bem.', 'Assim ainda dá para capturar uma peça sua de graça. Tente de novo!'),
+    item('4k3/8/8/8/8/1n6/8/R3K3 w - - 0 1', safeMoves, 'O cavalo preto ataca a sua torre. Onde ela fica segura?', 'A torre vale 5 pontos: nunca a deixe sozinha!', 'Assim ainda dá para capturar uma peça sua de graça. Tente de novo!'),
   ] } },
   dragao: { name: 'Treino: ache a peça solta', say: 'O Dragão também esquece peças. Capture a que ficou sem proteção!', level: { type: 'move', items: [
-    item('4k3/8/8/6q1/8/8/8/2B1K3 w - - 0 1', winningMoves('4k3/8/8/6q1/8/8/8/2B1K3 w - - 0 1'), 'Tem uma peça preta sem proteção. Capture!', 'Você ganhou a rainha: 9 pontos!', 'Procure uma captura que ganhe pontos. Olhe as diagonais do bispo!'),
-    item('4k3/8/8/8/8/5r2/8/4K1N1 w - - 0 1', winningMoves('4k3/8/8/8/8/5r2/8/4K1N1 w - - 0 1'), 'E agora? Qual peça preta está sozinha?', 'O cavalo pulou e capturou a torre!', 'Procure uma captura que ganhe pontos. Lembre que o cavalo pula em L.'),
-    item('4k3/8/3n4/8/8/8/8/3RK3 w - - 0 1', winningMoves('4k3/8/3n4/8/8/8/8/3RK3 w - - 0 1'), 'Mais uma! Capture a peça solta.', 'A torre andou reto e capturou o cavalo.', 'Procure uma captura que ganhe pontos. Siga as linhas da torre.'),
+    item('4k3/8/8/6q1/8/8/8/2B1K3 w - - 0 1', winningMoves, 'Tem uma peça preta sem proteção. Capture!', 'Você ganhou a rainha: 9 pontos!', 'Procure uma captura que ganhe pontos. Olhe as diagonais do bispo!'),
+    item('4k3/8/8/8/8/5r2/8/4K1N1 w - - 0 1', winningMoves, 'E agora? Qual peça preta está sozinha?', 'O cavalo pulou e capturou a torre!', 'Procure uma captura que ganhe pontos. Lembre que o cavalo pula em L.'),
+    item('4k3/8/3n4/8/8/8/8/3RK3 w - - 0 1', winningMoves, 'Mais uma! Capture a peça solta.', 'A torre andou reto e capturou o cavalo.', 'Procure uma captura que ganhe pontos. Siga as linhas da torre.'),
   ] } },
   bagunca: { name: 'Treino: jogue como campeão', say: 'Para vencer o Lorde Bagunça: centro, rei protegido e ataque em dupla!', level: { type: 'move', items: [
     item(START, ['e4', 'd4', 'Nf3', 'Nc3'], 'Comece pelo centro: mexa um peão do meio ou um cavalo.', 'Peças no centro alcançam mais casas.', 'Funciona, mas é melhor começar pelo centro: um peão do meio ou um cavalo.'),
@@ -400,9 +415,9 @@ export const PREP: Partial<Record<BotId, { name: string; say: string; level: Mov
 
 // ---------- Ajudantes para montar exercícios (jogadas certas calculadas, nunca escritas à mão) ----------
 /** Jogadas que dão xeque-mate. */
-export function mateMoves(fen: string) { const c = new Chess(fen); return c.moves().filter(m => { c.move(m); const ok = c.isCheckmate(); c.undo(); return ok; }); }
+export function mateMoves(fen: string) { return new Chess(fen).moves().filter(m => m.endsWith('#')); }
 /** Jogadas que dão xeque. */
-export function checkMoves(fen: string) { const c = new Chess(fen); return c.moves().filter(m => { c.move(m); const ok = c.inCheck(); c.undo(); return ok; }); }
+export function checkMoves(fen: string) { return new Chess(fen).moves().filter(m => /[+#]$/.test(m)); }
 /** Jogadas que tiram um cavalo ou bispo da casa inicial, ou fazem o roque. */
 export function devMoves(fen: string) {
   const c = new Chess(fen); const home = c.turn() === 'w' ? '1' : '8';
@@ -411,7 +426,7 @@ export function devMoves(fen: string) {
 /** Jogadas depois das quais o adversário não tem xeque-mate em uma. */
 export function stopMateMoves(fen: string) {
   const c = new Chess(fen);
-  return c.moves().filter(m => { c.move(m); const ok = mateMoves(c.fen()).length === 0; c.undo(); return ok; });
+  return c.moves({ verbose: true }).filter(m => { c.move(m); const ok = !c.moves().some(x => x.endsWith('#')); c.undo(); return ok; }).map(m => m.san);
 }
 /** Promoções em que a peça nova não fica para o adversário capturar de graça. */
 export function safePromotions(fen: string) {

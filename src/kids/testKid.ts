@@ -21,7 +21,7 @@ export function unlockAll(k: Kid): Kid {
   MENTORS.forEach(m => m.path.forEach(s => { path[s.id] = 3; }));
   const owned = Array.from(new Set([...(k.owned ?? []), ...SKINS.filter(s => s.price).map(s => s.id)]));
   const seen = k.seen.includes('historia') ? k.seen : [...k.seen, 'historia'];
-  const out: Kid = { ...k, stars, arena, prep, path, owned, seen, mentor: k.mentor ?? MENTORS[0].id, masters: MENTORS.map(m => m.id), coins: Math.max(k.coins ?? 0, TEST_COINS) };
+  const out: Kid = { ...k, stars, arena, prep, path, owned, seen, mentor: k.mentor ?? MENTORS[0].id, reviews: Math.max(k.reviews ?? 0, 5), masters: MENTORS.map(m => m.id), coins: Math.max(k.coins ?? 0, TEST_COINS) };
   return { ...out, belts: syncBelts(out) };
 }
 

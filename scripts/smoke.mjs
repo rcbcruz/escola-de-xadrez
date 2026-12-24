@@ -5,6 +5,7 @@
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { Chess } from 'chess.js';
 import { chromium } from 'playwright-core';
 
 const BASE = '/escola-de-xadrez/';
@@ -94,6 +95,51 @@ await part('partida: jogar contra o Bip', { data: kids(FULL) }, async a => {
   await a.page.mouse.click(at('e4')[0], at('e4')[1] - q * 0.62); await a.page.waitForTimeout(3500); await a.shot('21-partida'); if (!(await ink())) throw new Error('o robô não devolveu a vez');
   // Arrastar também vale.
   const [x, y] = at('d2'), [X, Y] = at('d4'); await a.page.mouse.move(x, y); await a.page.mouse.down(); await a.page.mouse.move((x + X) / 2, (y + Y) / 2, { steps: 4 }); await a.page.mouse.move(X, Y, { steps: 4 }); await a.page.mouse.up(); await a.page.waitForTimeout(3000); await a.shot('22-arrastou');
+});
+
+/** Uma criança cuidadosa: dá o mate se tiver, captura o que ganha pontos e não deixa peça de graça. Com `missMate`, não vê o xeque-mate. */
+const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+function childMove(fen, missMate = false) {
+  const c = new Chess(fen); let best = null, top = -1e9;
+  for (const m of c.moves({ verbose: true })) {
+    c.move(m); let s = (m.captured ? VAL[m.captured] : 0) + (m.promotion === 'q' ? 8 : m.promotion ? -5 : 0) + (m.san.includes('+') ? 0.3 : 0) + (m.piece === 'p' ? 0.12 : 0) + 'abcdefgh'.indexOf(m.to[0]) * 0.001;
+    if (c.isCheckmate()) s = missMate ? -1e6 : 1e6; else if (c.isDraw()) s = -50;
+    else { let risk = 0; for (const r of c.moves({ verbose: true })) { if (r.san.includes('#')) risk = 100; if (r.captured) { const back = c.isAttacked(r.to, 'w') && c.get(r.to)?.color === 'w' ? VAL[r.piece] : 0; c.move(r); const again = c.moves({ verbose: true }).some(x => x.to === r.to); c.undo(); risk = Math.max(risk, VAL[r.captured] - (again ? back || VAL[r.piece] : 0)); } } s -= risk; }
+    c.undo(); if (s > top) { top = s; best = m; }
+  }
+  return best;
+}
+await part('rever a partida: jogar até o fim, rever e tentar de novo', { data: kids({ ...FULL, calm: true, coins: 100, reviews: 0 }) }, async a => {
+  await a.tap('Ana', 1000); await a.tap('Liga', 900); await a.tap(a.page.getByText('Bip', { exact: true }).first(), 1200);
+  const seen = t => a.page.getByText(t, { exact: true }).count(); const fen = () => a.page.getByLabel('Tabuleiro', { exact: true }).first().getAttribute('data-fen').catch(() => null);
+  const click = async sq => { const b = await a.board(); const q = b.width / 8; await a.page.mouse.click(b.x + ('abcdefgh'.indexOf(sq[0]) + 0.5) * q, b.y + (8.5 - +sq[1]) * q); };
+  let t0 = Date.now(), moves = 0, missed = false; // o primeiro xeque-mate passa batido, para a revisão mostrar
+  while (!(await seen('Rever a partida'))) {
+    if (Date.now() - t0 > 30000) throw new Error(`a partida travou na jogada ${moves}: ${await fen()}`);
+    if (moves > 60) { console.log('   (partida comprida demais: a revisão ficou sem teste desta vez)'); return; }
+    if (await seen('Seguir assim')) { await a.tap('Seguir assim', 200); continue; }
+    const f = await fen(); if (!f || f.split(' ')[1] !== 'w' || new Chess(f).isGameOver()) { await a.page.waitForTimeout(150); continue; }
+    let m = childMove(f); if (!missed && m.san.includes('#')) { m = childMove(f, true); missed = !m.san.includes('#'); } await click(m.from); await a.page.waitForTimeout(80); await click(m.to); await a.page.waitForTimeout(150);
+    if (m.promotion) { const p = a.page.getByLabel('Rainha', { exact: true }); if (await p.count()) await p.first().click(); }
+    if ((await fen()) !== f) { moves++; t0 = Date.now(); } else await a.page.waitForTimeout(200);
+  }
+  await a.shot('23-fim'); await a.tap('Rever a partida', 300); await a.shot('24-olhando');
+  await a.sees(/Sua melhor jogada|Sua partida/, 20000); await a.page.waitForTimeout(2500); await a.shot('25-melhor-jogada');
+  let asked = 0; t0 = Date.now();
+  if (await seen('Agora é com você!')) {
+    await a.tap('Agora é com você!', 900); await a.shot('26-tente');
+    // Responde às perguntas tentando as jogadas, da melhor para as outras.
+    const tried = new Set();
+    while (!(await a.page.getByText('+5 moedas').count())) {
+      if (Date.now() - t0 > 90000) throw new Error('a revisão não acabou');
+      const f = await fen(); if (!f || f.split(' ')[1] !== 'w') { await a.page.waitForTimeout(200); continue; }
+      const m = [childMove(f), ...new Chess(f).moves({ verbose: true })].find(x => !tried.has(f + x.from + x.to)); if (!m) throw new Error('nenhuma jogada foi aceita');
+      tried.add(f + m.from + m.to); await click(m.from); await a.page.waitForTimeout(60); await click(m.to); await a.page.waitForTimeout(450); asked++;
+    }
+  } else if (missed) throw new Error('o xeque-mate perdido não apareceu na revisão'); else await a.tap('Terminar', 600);
+  await a.sees('+5 moedas'); await a.shot('27-reviu');
+  const k = await a.page.evaluate(() => JSON.parse(localStorage.getItem('kids'))[0]); if (k.reviews !== 1) throw new Error('revisão não foi contada');
+  console.log(`   (${moves} jogadas, ${asked} tentativas na revisão)`); await a.tap('Voltar para a Liga', 900); await a.sees('Bip');
 });
 
 await part('celular pequeno e tablet', { data: kids(FULL), size: { width: 360, height: 600 } }, async a => {

@@ -1,5 +1,6 @@
 // Liga dos Robôs: partidas de verdade contra robôs e chefões que ficam mais fortes aos poucos, com a Faísca
 // comentando cada jogada (peça sem proteção, xeque-mate escondido, captura boa) e o valor das peças.
+import type { Played } from './replay';
 import { Chess, Move } from 'chess.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, Text, View } from 'react-native';
@@ -182,7 +183,7 @@ export function TrainCard({ kid, onPlay }: { kid: Kid; onPlay: () => void }) {
 }
 
 /** Uma partida contra um robô. A criança joga com as brancas. */
-export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, avatar, exitLabel = 'Voltar para a Liga' }: { bot: Bot; kid: Kid; px: number; onWin: (stars: number, note?: string) => void; onEnd: (r: 'win' | 'loss' | 'draw', stars: number) => void; onExit: () => void; onSay: (t: string) => void; onPrep?: () => void;
+export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, onReplay, avatar, exitLabel = 'Voltar para a Liga' }: { bot: Bot; kid: Kid; px: number; onWin: (stars: number, note: string | undefined, game: Played[]) => void; onEnd: (r: 'win' | 'loss' | 'draw', stars: number, game: Played[]) => void; /** Rever a partida que não ganhou. */ onReplay?: (game: Played[]) => void; onExit: () => void; onSay: (t: string) => void; onPrep?: () => void;
   /** Desenho no lugar do robô (o mentor, no duelo do Caminho do Mestre). */ avatar?: (mood: RobotMood, size: number) => React.ReactNode; exitLabel?: string }) {
   const base: RobotMood = bot.look === 'robo' ? 'feliz' : 'bravo';
   const [intro, setIntro] = useState(bot.boss > 0);
@@ -200,7 +201,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
   const [oops, setOops] = useState(false);
   const [mood, setMood] = useState<RobotMood>(base);
   const helps = useRef({ hints: 0, undos: 0 });
-  const turns = useRef<string[]>([]); // posições na vez da criança, para voltar jogada
+  const played = useRef<Played[]>([]); // jogadas da criança (com a posição antes), para voltar jogada e rever a partida
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
 
@@ -208,10 +209,10 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
   const finish = (r: 'win' | 'loss' | 'draw', took = false) => {
     setOver(r); setThink(false);
     const h = helps.current.hints + helps.current.undos; const stars = h === 0 ? 3 : h <= 3 ? 2 : 1;
-    onEnd(r, r === 'win' ? stars : 0);
+    onEnd(r, r === 'win' ? stars : 0, played.current);
     if (r === 'win') {
       setMood('tonto'); setTaunt(bot.taunts.defeated); setSay({ text: `XEQUE-MATE! Você ganhou ${de(bot)}!`, tone: 'ok' }); sfx('win');
-      setTimeout(() => alive.current && onWin(stars, h ? 'ganhar sem dicas e sem voltar jogadas.' : undefined), 2600 + capturePause(took));
+      setTimeout(() => alive.current && onWin(stars, h ? 'ganhar sem dicas e sem voltar jogadas.' : undefined, played.current), 2600 + capturePause(took));
     } else {
       setMood(r === 'loss' ? 'vitoria' : 'pensando'); setTaunt(r === 'loss' ? bot.taunts.win : 'Empatamos! Quero revanche!'); if (r === 'loss') onSay(bot.taunts.win);
       setSay({ text: r === 'loss' ? `${O(bot)} deu xeque-mate.` : 'Empate! Ninguém ganhou.', tone: 'bad' });
@@ -245,7 +246,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
     const c = new Chess(fen); let mv: Move;
     try { mv = c.move(m); } catch { return; }
     const pre = fen; const post = c.fen();
-    turns.current.push(pre);
+    played.current.push({ pre, san: mv.san });
     sfx(mv.captured ? 'capture' : 'move'); setFen(post); setLast({ from: mv.from, to: mv.to }); setArrow(null);
     const r = endOf(c); if (r) { finish(r, !!mv.captured); return; }
     const cm = afterKidMove(pre, mv, bot);
@@ -259,7 +260,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
   const undo = () => {
     // Volta para a posição antes do último lance da criança.
     if (think || over) return;
-    const prev = turns.current.pop(); if (!prev) return;
+    const prev = played.current.pop()?.pre; if (!prev) return;
     setFen(prev); setAsk(null);
     helps.current.undos++; setLast(null); setArrow(null); setMood(base); sfx('whoosh');
     setSay({ text: 'Jogada desfeita. Olhe com calma: o que o adversário pode capturar?' });
@@ -282,7 +283,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
 
   const restart = () => {
     setFen(new Chess().fen()); setLast(null); setArrow(null); setOver(null); setOops(false); setAsk(null); setThink(false); setMood(base); setTaunt(bot.taunts.start);
-    helps.current = { hints: 0, undos: 0 }; turns.current = [];
+    helps.current = { hints: 0, undos: 0 }; played.current = [];
     setSay({ text: 'Nova partida! Você começa.' });
   };
 
@@ -333,7 +334,7 @@ export function ArenaGame({ bot, kid, px, onWin, onEnd, onExit, onSay, onPrep, a
       )}
       {ask ? null : sayCard}
       {over && over !== 'win' ? <KBtn small kind="white" title={exitLabel} onPress={onExit} /> : null}
-      {oops ? <TryAgain who={kid.avatar} draw={over === 'draw'} title={over === 'draw' ? 'Empatou: ninguém ganhou.' : `${O(bot)} ganhou dessa vez.`} tip={over === 'draw' ? 'quando estiver ganhando, procure o xeque-mate e não deixe o rei do adversário sem lances.' : bot.tip} onRetry={restart} onLook={() => setOops(false)} /> : null}
+      {oops ? <TryAgain who={kid.avatar} draw={over === 'draw'} title={over === 'draw' ? 'Empatou: ninguém ganhou.' : `${O(bot)} ganhou dessa vez.`} tip={over === 'draw' ? 'quando estiver ganhando, procure o xeque-mate e não deixe o rei do adversário sem lances.' : bot.tip} onRetry={restart} onLook={() => setOops(false)} onReplay={onReplay && played.current.length > 3 ? () => onReplay(played.current) : undefined} /> : null}
     </View>
   );
 }
