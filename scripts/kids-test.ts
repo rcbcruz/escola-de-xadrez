@@ -11,7 +11,8 @@ import { stageOf } from '../src/kids/stage';
 import { botById } from '../src/kids/arena';
 import { BADGES, badgesOf } from '../src/kids/badges';
 import { unlockAll } from '../src/kids/testKid';
-import { firstGameDone, nextLevel, skipBasics } from '../src/kids/profiles';
+import { DROP_SLACK, nearSquare, TAP_SLACK } from '../src/components/snap';
+import { firstGameDone, minutesLeft, nextLevel, skipBasics, today } from '../src/kids/profiles';
 import { afterMove, Battle, battleBot, battleMoves, battlePlay, battleStart, battleWinner, Board, danger, heroMoves, riskyMove, VALUE, warnAfter } from '../src/kids/engine';
 let bad = 0; const fail = (m: string) => { console.log('ERRO', m); bad++; };
 for (const w of WORLDS) for (const l of w.levels) {
@@ -100,6 +101,17 @@ console.log('ok escola de táticas');
   if (e(2025) !== '2025-04-20' || e(2026) !== '2026-04-05' || e(2027) !== '2027-03-28') fail('data da Páscoa');
   for (const s of SEASONS) { if (!SKINS.some(k => k.from === s.id && k.season === s.id)) fail(`evento ${s.id} sem peças`); if (botById(s.id).name !== s.boss) fail(`evento ${s.id} sem chefão`); }
   console.log('ok eventos da época');
+}
+// Mira com folga: perto da casa certa vale; longe, ou no meio de duas, não.
+{
+  const T = [{ x: 2, y: 2 }, { x: 4, y: 2 }]; const hit = (x: number, y: number, max: number) => nearSquare(x, y, T, max);
+  if (hit(2.5, 1.9, TAP_SLACK) !== T[0] || hit(4.5, 3.15, TAP_SLACK) !== T[1]) fail('toque pertinho da casa não valeu');
+  if (hit(2.5, 1.5, TAP_SLACK) || hit(0.4, 0.4, TAP_SLACK)) fail('toque longe da casa valeu');
+  if (hit(2.5, 1.6, DROP_SLACK) !== T[0] || hit(2.5, 1.4, DROP_SLACK)) fail('peça solta: folga errada');
+  if (nearSquare(3.5, 2.5, [{ x: 2, y: 2 }, { x: 4, y: 2 }], 1.2)) fail('escolheu entre duas casas à mesma distância');
+  const k: any = { minutes: { [today()]: 25 } };
+  if (minutesLeft(k) !== null || minutesLeft({ ...k, limit: 30 }) !== 5 || minutesLeft({ ...k, limit: 20 }) !== 0 || minutesLeft({ ...k, limit: 20, extra: { [today()]: 15 } }) !== 10 || minutesLeft({ ...k, limit: 20, minutes: { '2020-01-01': 90 } }) !== 20) fail('tempo combinado');
+  console.log('ok mira com folga e tempo combinado');
 }
 // Progresso protegido: a cópia volta igual, perfil estragado não derruba o app e juntar duas cópias nunca tira nada.
 {

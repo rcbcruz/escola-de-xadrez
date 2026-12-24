@@ -46,7 +46,7 @@ export function KidChess({ children }: { children: React.ReactNode }) {
   const pfx = useMemo(() => ({
     // Enfeite das casas bem de leve; as partículas só com os personagens (nas outras peças elas confundiam a leitura).
     aura: (size: number) => <><View pointerEvents="none" style={{ position: 'absolute', opacity: chars ? 1 : 0.5 }}><BoardPattern skin={bd} size={size} /></View>{chars ? <BoardParticles skin={bd} size={size} /> : null}</>,
-    kidDots: true,
+    kidDots: true, forgive: true,
     name: (code: string, size: number, x: number, y: number) => <PieceName kind={code[1].toLowerCase() as Kind} s={size} x={x} y={y} n={8} />,
     shake: !calm,
     hit: (type: string, far: number, drop: boolean) => hitMs(type as Kind, far, drop),

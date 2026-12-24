@@ -2,7 +2,7 @@
 // Nada de nome, idade, perfil, cookie ou identificador: cada contagem é só o caminho (ex.: "xequinho/fase/p1").
 // Painel: https://xequinho.goatcounter.com (conta do Rodrigo).
 // Não conta: fora do site publicado, com "Não rastrear" ligado e num aparelho marcado com `?naocontar`
-// (o `?teste` também marca; `?contar` volta a contar).
+// (o `?teste` também marca; `?contar` volta a contar), ou desligado pelos pais em "Privacidade e segurança".
 
 export const GOATCOUNTER = 'xequinho';
 const HOST = 'rcbcruz.github.io';
@@ -18,6 +18,13 @@ function off(): boolean {
     if ((navigator as any).doNotTrack === '1' || (window as any).doNotTrack === '1') return true;
     return window.localStorage.getItem(OFF_KEY) === '1';
   } catch { return true; }
+}
+
+/** Escolha dos pais neste aparelho: participar ou não da contagem anônima. */
+export const counting = () => { try { return window.localStorage.getItem(OFF_KEY) !== '1'; } catch { return false; } };
+export function setCounting(on: boolean) {
+  try { if (on) window.localStorage.removeItem(OFF_KEY); else window.localStorage.setItem(OFF_KEY, '1'); } catch { /* sem armazenamento: não conta */ }
+  disabled = null;
 }
 
 let disabled: boolean | null = null;

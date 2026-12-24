@@ -67,6 +67,7 @@ Resumo do que foi decidido e feito até 07/12/2026 na conversa longa com o Claud
 - **Peças fáceis de ver (#74, 24/12):** o Rodrigo não conseguia saber qual era a rainha, qual era o bispo. No tabuleiro, as peças agora têm a forma do xadrez bem marcada (iguais em todos os conjuntos, nas cores de cada um), claras bem claras e escuras bem escuras; os personagens fantasiados ficam nas falas, no mapa e na Coleção, ou no tabuleiro para quem escolher na engrenagem. Tabuleiro de ponta a ponta no celular, casas mais limpas, bolinhas amarelas e nome da peça ao tocar. Prints em `docs/prints/pecas/`.
 - **Base confiável (#76, 24/12):** cópia do perfil por link (área dos pais), dados conferidos ao abrir, tela de erro amigável, app adulto carregado à parte (o link do Xequinho baixa uns 25% menos), cartão bonito ao mandar o link e um teste automático que abre o app e joga em todo pull request.
 - **Código das telas reorganizado (#77, 24/12):** o `KidsApp.tsx` passou de 70 KB para 12 KB; cada grupo de telas tem o seu arquivo em `src/kids/app/`. Nada mudou para a criança (fotos das telas iguais antes e depois).
+- **Toque com folga e área dos pais (#78, 24/12):** tocar ou soltar a peça pertinho da casa certa vale; a primeira vez vai mais direto para o jogo; a área dos pais ganhou tempo combinado por dia (opcional), ajustes recolhidos e a página de privacidade, com a opção de não participar da contagem.
 
 ## Pendente (está nas Issues)
 

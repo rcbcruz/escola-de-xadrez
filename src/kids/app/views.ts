@@ -5,7 +5,9 @@ import type { HomeKind, Player } from '../HomeGame';
 import type { Kid } from '../profiles';
 
 export type KView =
-  | { k: 'map' } | { k: 'story' } | { k: 'party' } | { k: 'album' } | { k: 'rest' } | { k: 'colecao' } | { k: 'loja' }
+  | { k: 'map' } | { k: 'story' } | { k: 'party' } | { k: 'album' } | { k: 'colecao' } | { k: 'loja' }
+  // Pausa depois de um tempo seguido ou fim do tempo combinado com os pais.
+  | { k: 'rest'; why: 'pausa' | 'limite' }
   // Trilha: `step` = fala da abertura do mundo (a partir de `intro.length`, a lista de fases).
   | { k: 'world'; w: string; step: number }
   | { k: 'level'; w: string; l: string; run: number }
@@ -23,6 +25,8 @@ export type KView =
   | { k: 'pathStep'; i: number; run: number } | { k: 'pathDone'; i: number; stars: number; note?: string; evolve?: number }
   | { k: 'duel'; run: number } | { k: 'duelWin'; stars: number; note?: string; first: boolean };
 
+/** Telas com uma partida ou fase em andamento: a pausa e o fim do tempo combinado esperam ela terminar. */
+export const PLAYING: KView['k'][] = ['level', 'leaguePrep', 'leagueGame', 'trainGame', 'daily', 'homeGame', 'pathStep', 'duel', 'story', 'party'];
 export const worldById = (id: string): World => WORLDS.find(w => w.id === id)!;
 
 const TITLE: Partial<Record<KView['k'], string>> = {

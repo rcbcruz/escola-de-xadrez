@@ -20,6 +20,7 @@ export type PieceFx = {
   /** Xeque e xeque-mate (`x`, `y` = para onde empurrar a palavra, em casas). */ check?: (size: number, mate: boolean, x: number, y: number, delay: number) => React.ReactNode;
   /** Desenho das casas e partículas, por baixo das peças. */ aura?: (size: number) => React.ReactNode;
   /** O tabuleiro treme na captura. */ shake?: boolean;
+  /** Mira com folga: tocar ou soltar pertinho da casa certa vale (`nearSquare`). */ forgive?: boolean;
   /** Bolinhas amarelas com contorno nas casas possíveis (no adulto elas são cinza). */ kidDots?: boolean;
   /** Etiqueta com o nome da peça escolhida (`x`, `y` = casa na tela). */ name?: (code: string, size: number, x: number, y: number) => React.ReactNode;
   move?: (code: string, size: number, dx: number, dy: number, piece: React.ReactNode) => React.ReactNode;

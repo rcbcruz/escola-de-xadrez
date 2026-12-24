@@ -108,7 +108,7 @@ export function Segmented<K extends string>({ value, options, onChange }: { valu
   return (
     <View style={{ flexDirection: 'row', backgroundColor: t.surf2, borderRadius: 12, padding: 3 }}>
       {options.map(o => (
-        <Pressable key={o.key} onPress={() => onChange(o.key)} style={{ flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: value === o.key ? t.surf : 'transparent' }}>
+        <Pressable key={o.key} accessibilityRole="radio" accessibilityState={{ checked: value === o.key }} accessibilityLabel={o.label} onPress={() => onChange(o.key)} style={{ flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: value === o.key ? t.surf : 'transparent' }}>
           <Text style={{ fontFamily: F.semi, fontSize: 14, color: value === o.key ? t.ink : t.mute }}>{o.label}</Text>
         </Pressable>
       ))}

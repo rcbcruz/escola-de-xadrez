@@ -30,6 +30,7 @@ export function fixKid(x: unknown): Kid | null {
   k.belts = Array.isArray(x.belts) ? x.belts.filter(b => isObj(b) && typeof b.name === 'string') : [];
   for (const f of ['path', 'prep', 'challenge']) if (x[f] !== undefined) k[f] = stars(x[f]);
   for (const f of ['owned', 'masters', 'badges']) if (x[f] !== undefined) k[f] = words(x[f]);
+  if (x.extra !== undefined) k.extra = pick(x.extra, isNum);
   for (const f in OPTIONAL) if (x[f] !== undefined && !OPTIONAL[f](x[f])) delete k[f];
   if (isObj(k.arena)) k.arena = Object.fromEntries(Object.entries(k.arena).filter(([, r]) => isObj(r) && isNum(r.wins) && isNum(r.games) && isNum(r.stars)));
   if (isObj(k.stats)) k.stats = Object.fromEntries(Object.entries(k.stats).filter(([, r]) => isObj(r) && isNum(r.plays) && isNum(r.wins) && isNum(r.quits) && isNum(r.ms)));

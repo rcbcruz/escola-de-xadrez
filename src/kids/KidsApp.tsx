@@ -7,7 +7,7 @@ import { ParentGate, PhaseDots } from './app/bits';
 import { KidApp, KidAppCtx } from './app/ctx';
 import { LeagueGameScreen, LeagueScreen, LeagueWinScreen, PrepDoneScreen, PrepScreen, TrainEndScreen, TrainGameScreen } from './app/LeagueScreens';
 import MapScreen from './app/MapScreen';
-import { AlbumScreen, DailyDoneScreen, DailyScreen, HomeEndScreen, HomeGameScreen, HomeSetupScreen, PiecesScreen, RestScreen, StoreScreen } from './app/MoreScreens';
+import { AlbumScreen, DailyDoneScreen, DailyScreen, EXTRA_MINUTES, HomeEndScreen, HomeGameScreen, HomeSetupScreen, PiecesScreen, RestScreen, StoreScreen } from './app/MoreScreens';
 import { DuelScreen, DuelWinScreen, PathScreen, PickScreen, StepDoneScreen, StepScreen, StyleScreen } from './app/PathScreens';
 import { LevelScreen, ResultScreen, WorldScreen } from './app/TrailScreens';
 import { useKidSettings, useLevelStats, usePlayTime } from './app/session';
@@ -19,7 +19,7 @@ import { kidStage } from './MentorScreens';
 import { mentorById, stageName, stageOf } from './mentors';
 import { CoinPill } from './Pieces';
 import { pieceStyle } from './prefs';
-import { dailyOf, firstGameDone, Kid, syncBelts, totalStars, useKids, worldDone } from './profiles';
+import { dailyOf, firstGameDone, Kid, syncBelts, today, totalStars, useKids, worldDone } from './profiles';
 import { Scene } from './Scene';
 import { sfx } from './sfx';
 import { COINS, coinsOf, goldToday, kidSkin, SkinCtx } from './skins';
@@ -36,7 +36,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
   const [gate, setGate] = useState(false); const [gear, setGear] = useState(false);
   const save = (fn: (k: Kid) => Kid) => update(kidId, fn);
   useKidSettings(kid, save);
-  const minutes = usePlayTime(kidId, save, () => go({ k: 'rest' }));
+  usePlayTime(kid, v, save, why => go({ k: 'rest', why }));
   const levelDone = useLevelStats(v, save);
   if (!kid) return null;
 
@@ -102,7 +102,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
       case 'colecao': return <PiecesScreen />;
       case 'loja': return <StoreScreen />;
       case 'album': return <AlbumScreen />;
-      case 'rest': return <RestScreen minutes={minutes} onMore={() => setGate(true)} />;
+      case 'rest': return <RestScreen why={v.why} onMore={() => setGate(true)} />;
       case 'mentorPick': return <PickScreen />;
       case 'mentor': return mentor ? <StyleScreen /> : <PickScreen />;
       case 'path': return mentor ? <PathScreen m={mentor} /> : null;
@@ -118,7 +118,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
         <View style={{ flex: 1, backgroundColor: K.bg }}>
           <Scene tint={v.k === 'world' || v.k === 'level' || v.k === 'result' ? worldById(v.w).color : '#9fd4a6'} />
           <View style={{ height: ins.top }} />
-          <TopBar v={v} app={app} onGear={() => setGear(true)} />
+          <TopBar v={v} app={app} tight={width < 390} onGear={() => setGear(true)} />
           <React.Fragment key={viewKey(v)}>{screen()}</React.Fragment>
           {gear ? <SettingsSheet onClose={() => setGear(false)} onStory={() => { setGear(false); go({ k: 'story' }); }} onExit={onExit} opts={[
             { id: 'voice', label: 'Voz', sub: 'Os personagens falam as frases em voz alta.', on: !!kid.voice, set: x => save(k => ({ ...k, voice: x })) },
@@ -126,7 +126,11 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
             { id: 'colorblind', label: 'Modo daltônico', sub: 'Azul e laranja no lugar de verde e vermelho, com ✕ nas casas perigosas.', on: !!kid.colorblind, set: x => save(k => ({ ...k, colorblind: x })) },
             { id: 'calm', label: 'Sem animações', sub: 'As peças ficam paradas: mais leve e mais calmo.', on: !!kid.calm, set: x => save(k => ({ ...k, calm: x })) },
           ]} pieces={pieceStyle(kid)} onPieces={x => save(k => ({ ...k, pieces: x }))} /> : null}
-          {gate ? <ParentGate onCancel={() => setGate(false)} onPass={() => { setGate(false); go({ k: 'map' }); }} /> : null}
+          {gate ? <ParentGate onCancel={() => setGate(false)} onPass={() => {
+            // Fim do tempo combinado: o adulto libera mais um pouco, só hoje.
+            if (v.k === 'rest' && v.why === 'limite') save(k => ({ ...k, extra: { [today()]: Math.max(0, (k.minutes[today()] ?? 0) - (k.limit ?? 0)) + EXTRA_MINUTES } }));
+            setGate(false); go({ k: 'map' });
+          }} /> : null}
         </View>
       </SkinCtx.Provider>
     </KidAppCtx.Provider>
@@ -134,12 +138,12 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
 }
 
 /** Topo: voltar (ou o avatar, no mapa), nome da tela, estrelas e, onde faz sentido, moedas e ajustes. */
-function TopBar({ v, app, onGear }: { v: KView; app: KidApp; onGear: () => void }) {
-  const { kid, go, mentor } = app; const map = v.k === 'map';
+function TopBar({ v, app, tight, onGear }: { v: KView; app: KidApp; /** Celular estreito: tudo mais junto, para o nome caber. */ tight: boolean; onGear: () => void }) {
+  const { kid, go, mentor } = app; const map = v.k === 'map'; const home = map || v.k === 'rest'; const small = tight && map;
   const round = { alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: K.ink } as const;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 }}>
-      {map ? <View style={{ ...round, width: 50, height: 50, borderRadius: 25, backgroundColor: K.yellow }}><KidPiece kind={kid.avatar} size={40} tickle /></View> : (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: small ? 6 : 10, paddingHorizontal: small ? 10 : 16, paddingTop: 8, paddingBottom: 6 }}>
+      {home ? <View style={{ ...round, width: 50, height: 50, borderRadius: 25, backgroundColor: K.yellow }}><KidPiece kind={kid.avatar} size={40} tickle /></View> : (
         <Pressable accessibilityLabel="Voltar" onPress={() => { sfx('pop'); stopSpeak(); go(backOf(v)); }} style={{ ...round, width: 48, height: 48, borderRadius: 24, backgroundColor: K.card }}>
           <Svg width={14} height={22} viewBox="0 0 12 20"><Path d="M10 2L2 10l8 8" stroke={K.ink} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
         </Pressable>
@@ -149,11 +153,11 @@ function TopBar({ v, app, onGear }: { v: KView; app: KidApp; onGear: () => void 
         {map ? <Text style={{ fontFamily: KF.semi, fontSize: 14, color: K.ink }} numberOfLines={1}>{mentor ? stageName(mentor, kidStage(kid)) : `${TRAIL.filter(w => worldDone(kid, w.id)).length}/${TRAIL.length} mundos`}</Text> : null}
         {v.k === 'level' ? <LevelDots v={v} /> : null}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: 11, paddingVertical: 6 }}>
-        <Star size={20} /><Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }}>{totalStars(kid)}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: K.card, borderRadius: 20, borderWidth: 3, borderColor: K.ink, paddingHorizontal: small ? 7 : 11, paddingVertical: 6 }}>
+        <Star size={small ? 17 : 20} /><Text style={{ fontFamily: KF.title, fontSize: 17, color: K.ink }}>{totalStars(kid)}</Text>
       </View>
       {map || v.k === 'colecao' || v.k === 'loja' || v.k === 'leagueWin' || v.k === 'result' ? (
-        <Pressable accessibilityLabel={`${coinsOf(kid)} moedas, abrir a Loja`} onPress={() => { sfx('pop'); go({ k: 'loja' }); }}><CoinPill big n={coinsOf(kid)} /></Pressable>
+        <Pressable accessibilityLabel={`${coinsOf(kid)} moedas, abrir a Loja`} onPress={() => { sfx('pop'); go({ k: 'loja' }); }}><CoinPill big={!small} n={coinsOf(kid)} /></Pressable>
       ) : null}
       {map ? <Pressable accessibilityLabel="Ajustes" onPress={() => { sfx('pop'); onGear(); }} style={{ ...round, width: 44, height: 44, borderRadius: 22, backgroundColor: K.card }}><Gear size={28} /></Pressable> : null}
     </View>

@@ -8,6 +8,7 @@ import { Cls, F, useTheme } from '../theme';
 import ClassIcon from './ClassIcon';
 import { BurstCtx, PieceFxCtx, PieceSkinCtx, PieceState } from './PieceSkin';
 import { Captured, Slide, useShake } from './Fx';
+import { DROP_SLACK, nearSquare, TAP_SLACK } from './snap';
 
 export type Arrow = { from: string; to: string; color?: string };
 type Mv = { from: string; to: string; promotion?: string };
@@ -104,10 +105,14 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
     setSel(null);
   };
   const mine = (sq: string) => { const p = chess.get(sq as any); return !!p && p.color === me; };
-  const tap = (sq: string) => {
+  /** A casa possível mais perto do ponto (em pixels), quando o tabuleiro perdoa toques fora. */
+  const near = (dests: string[], x: number, y: number, max: number) => (pfx?.forgive ? nearSquare(x / s, y / s, dests.map(sq => ({ sq, ...pos(sq) })), max)?.sq ?? null : null);
+  const tap = (sq: string, x: number, y: number) => {
     if (!mode) return;
     if (pre) { setPre(null); if (!mine(sq)) { setSel(null); return; } }
     if (sel && targets.includes(sq)) { play(sel, sq); return; }
+    const close = sel && !mine(sq) ? near(targets, x, y, TAP_SLACK) : null;
+    if (sel && close) { play(sel, close); return; }
     setSel(mine(sq) && sq !== sel ? sq : null);
   };
 
@@ -116,7 +121,7 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
   const dropped = useRef<string | null>(null);
   const noSlide = useRef(false);
   const live = useRef<any>({});
-  live.current = { tap, play, mine, destsOf, sqAt, s, chess, pre, setPre, sel };
+  live.current = { tap, play, mine, destsOf, sqAt, s, chess, pre, setPre, sel, near };
   const g = useRef({ start: { x: 0, y: 0 }, down: null as string | null, can: false, dragging: false, hover: null as string | null }).current;
   const lift = Platform.OS === 'web' ? 0 : 0.35;
   const pan = useMemo(() => PanResponder.create({
@@ -149,13 +154,14 @@ export default function Board({ fen, size, flip = false, last, arrows = [], badg
     onPanResponderRelease: (_e, gs) => {
       const L = live.current;
       if (g.dragging && g.down) {
-        const to = L.sqAt(g.start.x + gs.dx, g.start.y + gs.dy - L.s * lift);
+        const x = g.start.x + gs.dx, y = g.start.y + gs.dy - L.s * lift; const over = L.sqAt(x, y); const dests: string[] = L.destsOf(g.down);
+        const to = over === g.down || dests.includes(over) ? over : L.near(dests, x, y, DROP_SLACK) ?? over;
         setDrag(null); setHover(null); g.dragging = false;
-        if (to && to !== g.down && L.destsOf(g.down).includes(to)) { dropped.current = to; L.play(g.down, to); }
+        if (to && to !== g.down && dests.includes(to)) { dropped.current = to; L.play(g.down, to); }
         else if (to !== g.down) setSel(null);
         return;
       }
-      if (g.down) L.tap(g.down);
+      if (g.down) L.tap(g.down, g.start.x, g.start.y);
     },
     onPanResponderTerminate: () => { g.dragging = false; setDrag(null); setHover(null); },
   }), []);
