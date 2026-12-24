@@ -4,6 +4,7 @@ import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { ParentGate, PhaseDots } from './app/bits';
+import { allowMore } from './breaks';
 import { KidApp, KidAppCtx } from './app/ctx';
 import { LeagueGameScreen, LeagueScreen, LeagueWinScreen, PrepDoneScreen, PrepScreen, TrainEndScreen, TrainGameScreen } from './app/LeagueScreens';
 import AnalysisScreen from './app/AnalysisScreen';
@@ -139,7 +140,7 @@ export default function KidsApp({ kidId, onExit }: { kidId: string; onExit: () =
           {gate ? <ParentGate onCancel={() => setGate(false)} onPass={() => {
             // Fim do tempo combinado: o adulto libera mais um pouco, só hoje.
             if (v.k === 'rest' && v.why === 'limite') save(k => ({ ...k, extra: { [today()]: Math.max(0, (k.minutes[today()] ?? 0) - (k.limit ?? 0)) + EXTRA_MINUTES } }));
-            setGate(false); go({ k: 'map' });
+            allowMore(kid.id); setGate(false); go({ k: 'map' });
           }} /> : null}
         </View>
       </SkinCtx.Provider>

@@ -127,7 +127,7 @@ export function RestScreen({ why, onMore }: { why: 'pausa' | 'limite'; onMore: (
         <View style={{ width: 170, height: 170, borderRadius: 85, backgroundColor: '#ff9a3d', borderWidth: 5, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><KidPiece kind="n" size={140} mood="dormindo" /></View>
         <KCard style={{ gap: 8, alignSelf: 'stretch' }}>
           <Text style={{ fontFamily: KF.title, fontSize: 28, color: K.ink, textAlign: 'center' }}>{limit ? 'Por hoje chega!' : 'O Caco cansou!'}</Text>
-          <Text style={{ fontFamily: KF.semi, fontSize: 18, color: K.ink, textAlign: 'center' }}>{limit ? 'O tempo combinado de hoje acabou. O Caco já foi dormir, e amanhã vocês jogam mais!' : `Vocês jogaram ${PAUSE_AFTER} minutos. Hora de descansar os olhos e brincar um pouco longe da tela. Amanhã tem mais!`}</Text>
+          <Text style={{ fontFamily: KF.semi, fontSize: 18, color: K.ink, textAlign: 'center' }}>{limit ? 'O tempo combinado de hoje acabou. O Caco já foi dormir, e amanhã vocês jogam mais!' : `Vocês jogaram ${PAUSE_AFTER} minutos. Hora de descansar os olhos e brincar um pouco longe da tela. Volte daqui a pouco!`}</Text>
         </KCard>
         <KBtn title="Tchau por hoje!" onPress={onExit} style={{ alignSelf: 'stretch' }} />
         <KBtn kind="white" title={limit ? `Um adulto deixou mais ${EXTRA_MINUTES} minutos` : 'Um adulto deixou continuar'} onPress={onMore} style={{ alignSelf: 'stretch' }} />

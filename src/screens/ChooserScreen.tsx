@@ -10,7 +10,7 @@ import { KIDS_ONLY } from '../kidsOnly';
 import { Scene } from '../kids/Scene';
 import { Start, totalStars, useKids } from '../kids/profiles';
 import { K, KBtn, KCard, KF, KidPiece } from '../kids/ui';
-import { clearLink, kidFromLink } from '../kids/SaveProgress';
+import { brokenLink, clearLink, kidFromLink } from '../kids/SaveProgress';
 import { setTest, TEST_NAME, TEST_TAPS, testOn, unlockAll } from '../kids/testKid';
 import { useStore } from '../store';
 import { F, useTheme } from '../theme';
@@ -21,6 +21,7 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy, onPriv
   const { kids, add, update, remove, restore } = useKids();
   // Perfil que chegou pelo link de uma cópia: pergunta antes de guardar.
   const [arrived, setArrived] = useState(kidFromLink);
+  const [cut, setCut] = useState(brokenLink);
   // Modo teste (Rodrigo): link com `?teste` ou 5 toques no logo. Entra direto num perfil com tudo liberado.
   const [test, setOn] = useState(testOn); const taps = useRef(0);
   const tapLogo = () => { if (++taps.current >= TEST_TAPS) { taps.current = 0; setTest(true); setOn(true); } };
@@ -142,6 +143,15 @@ export default function ChooserScreen({ onAdult, onKid, onParents, onWhy, onPriv
               <Text style={{ fontFamily: KF.med, fontSize: 14, color: K.ink }}>Perfil de teste: fases, mestres, skins e moedas</Text>
             </View>
           </Pressable>
+        ) : null}
+        {cut ? (
+          <KCard style={{ gap: 12, backgroundColor: '#fff7d6' }}>
+            <View style={{ gap: 4 }}>
+              <Text style={{ fontFamily: KF.title, fontSize: 20, color: K.ink }}>O link chegou cortado</Text>
+              <Text style={{ fontFamily: KF.med, fontSize: 15, lineHeight: 20, color: K.ink }}>Não deu para trazer o perfil. Peça a um adulto para mandar o link inteiro de novo.</Text>
+            </View>
+            <KBtn small title="Entendi" onPress={() => { clearLink(); setCut(false); }} />
+          </KCard>
         ) : null}
         {arrived ? (
           <KCard style={{ gap: 12, backgroundColor: '#fff7d6' }}>
