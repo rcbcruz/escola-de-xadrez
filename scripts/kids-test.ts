@@ -6,6 +6,7 @@ import { activeSeason, easter, SEASONS } from '../src/kids/season';
 import { SKINS } from '../src/kids/skins';
 import { BODIES } from '../src/kids/bodies';
 import { BOARD_SHAPES, boardPaint, lum } from '../src/kids/boardPieces';
+import { restoreData } from '../src/kids/keep';
 import { addCopy, fixKid, fixKids, mergeKid, packKid, unpackKid } from '../src/kids/safe';
 import { stageOf } from '../src/kids/stage';
 import { botById, botMove } from '../src/kids/arena';
@@ -275,4 +276,21 @@ for (const [id, list] of Object.entries(SONGS)) for (const s of list!) {
 for (const w of TRAIL) { const ids = w.levels.filter(l => !l.bonus).map(l => l.id).join(); if (ids !== (CORE[w.id] ?? []).join()) fail(`trilha de ${w.id}: ${ids}`); }
 if (TRAIL[TRAIL.length - 1]?.id !== 'amigo') fail('a trilha não termina na partida completa');
 console.log('trilha:', TRAIL.map(w => `${w.id}(${w.levels.filter(l => !l.bonus).length})`).join(' → '), '=', TRAIL.reduce((a, w) => a + w.levels.filter(l => !l.bonus).length, 0), 'fases');
+// Restaurar o backup do adulto nunca apaga criança nem estrela.
+{
+  const k = (id: string, name: string, stars: Record<string, number>) => fixKid({ id, name, stars, created: 1 })!;
+  const here = { kids: JSON.stringify([k('n', 'Nina', { p1: 3 })]), 'partida:n': '{}', naoContar: '1', games: '[1]', 'an:x': '{}' };
+  const files: Record<string, string>[] = [{ profile: '{}' }, { kids: '[]' }, { kids: '[{"id":' }, { kids: '7' }, { kids: JSON.stringify([{ id: 'n', stars: { p1: 1, p2: 2 } }]) }];
+  for (const file of files) {
+    const out = restoreData(here, file); const nina = JSON.parse(out.kids ?? '[]')[0];
+    if (nina?.name !== 'Nina' || nina.stars.p1 !== 3 || out['kids.bak'] !== out.kids || !out['partida:n'] || out.naoContar !== '1') fail('backup apagou a Nina: ' + JSON.stringify([file, out]));
+    if (out.games || out['an:x']) fail('backup: o progresso do adulto não foi substituído');
+  }
+  const two = JSON.parse(restoreData(here, { kids: JSON.stringify([k('b', 'Beto', { p1: 2 })]), games: '[2]' }).kids);
+  if (two.map((x: any) => x.name).join() !== 'Nina,Beto') fail('backup não juntou as crianças: ' + JSON.stringify(two));
+  // Lista estragada no aparelho: vale a reserva. Sem reserva e sem crianças no arquivo, o texto fica como está.
+  if (!restoreData({ kids: '[{', 'kids.bak': here.kids }, {}).kids.includes('Nina')) fail('backup ignorou a reserva');
+  if (restoreData({ kids: '[{' }, {}).kids !== '[{') fail('backup apagou o que não soube ler');
+  console.log('ok restaurar backup');
+}
 console.log(bad ? `${bad} problema(s)` : 'tudo certo'); process.exit(bad ? 1 : 0);

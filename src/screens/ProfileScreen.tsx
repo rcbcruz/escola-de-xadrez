@@ -24,7 +24,7 @@ export default function ProfileScreen() {
   const [bk, setBk] = useState<{ msg: string; sure?: boolean } | null>(null);
   const doExport = async () => { try { const n = await exportBackup(); setBk({ msg: `Backup salvo: ${n}. Abra o rcpolgar no outro aparelho e use Restaurar backup com esse arquivo.` }); } catch (e: any) { setBk({ msg: e.message }); } };
   const doImport = async () => {
-    if (!bk?.sure) { setBk({ msg: 'Restaurar substitui todo o progresso deste aparelho pelo do arquivo. Toque de novo para escolher o arquivo.', sure: true }); return; }
+    if (!bk?.sure) { setBk({ msg: 'Restaurar troca o seu progresso pelo do arquivo. As crianças deste aparelho continuam, somadas às do arquivo. Toque de novo para escolher o arquivo.', sure: true }); return; }
     try { const r = await importBackup(); setBk({ msg: `Pronto: ${r.n} itens restaurados (backup de ${r.at.slice(0, 10).split('-').reverse().join('/')}). Recarregando…` }); setTimeout(() => window.location.reload(), 1200); }
     catch (e: any) { setBk({ msg: e.message }); }
   };
