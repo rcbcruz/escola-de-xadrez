@@ -15,7 +15,7 @@ import { Robot, RobotArt } from './Robot';
 import { Scene } from './Scene';
 import { sfx } from './sfx';
 import { kidSkin } from './skins';
-import { Wind } from './Story';
+import { stageH, Wind } from './Story';
 import { finaleTale } from './tale';
 import { DialogBar, K, KF, KidPiece, speak } from './ui';
 
@@ -28,14 +28,14 @@ const LEFT: Kind[] = ['r', 'b', 'n'], RIGHT: Kind[] = ['q', 'k', 'p'];
 
 export default function Finale({ kid, onDone }: { kid: Kid; onDone: () => void }) {
   const { width, height } = useWindowDimensions(); const ins = useSafeAreaInsets(); const calm = useCalm();
-  const W = Math.min(width, 560), H = Math.min(height * 0.6, 520);
+  const W = Math.min(width, 560), H = stageH(height);
   const [i, setI] = useState(0);
   const steps = finaleTale(kid.name); const st = steps[i];
   /** Relógio de cada cena: as entradas saem dele. */ const t = useRef(new Animated.Value(0)).current;
   const at = (a: number, b: number, out: number[]) => t.interpolate({ inputRange: [a, b], outputRange: out, extrapolate: 'clamp' });
   useEffect(() => {
     if (kid.voice) speak(st.text);
-    if (i === 2) sfx('friend'); else if (i === 4) sfx('magic');
+    if (i === 2) sfx('friend'); else if (i === 3) sfx('win'); else if (i === 4) sfx('magic');
     if (calm) { t.setValue(1); return; }
     t.setValue(0);
     const a = Animated.timing(t, { toValue: 1, duration: i === 0 ? 2600 : 900, easing: i === 0 ? Easing.linear : Easing.out(Easing.cubic), useNativeDriver: ND });
@@ -43,11 +43,12 @@ export default function Finale({ kid, onDone }: { kid: Kid; onDone: () => void }
   }, [i]);
 
   const together = i >= 2; const cheer = i >= 3;
-  const big = Math.min(W * 0.31, H * 0.34, 150), ps = Math.min((W - big) / 5.2, 72), rs = Math.min(W / 4.9, H * 0.25, 100), lorde = Math.min(W * 0.42, H * 0.44, 210), wind = Math.min(W * 0.42, 200);
+  // O desenho das peças é mais estreito que o quadro delas: a turma pode chegar perto da criança.
+  const big = Math.min(W * 0.32, H * 0.36, 160), ps = Math.min((W / 2 - big * 0.3) / 2.35, H * 0.2, 86), rs = Math.min(W / 4.5, H * 0.28, 116), lorde = Math.min(W * 0.42, H * 0.44, 210), wind = Math.min(W * 0.42, 200);
   const mood: Mood = cheer ? 'vitoria' : i === 0 ? 'surpreso' : i === 1 ? 'pensando' : 'animado';
   const side = (kinds: Kind[], right: boolean) => (
-    <View style={{ position: 'absolute', [right ? 'right' : 'left']: W * 0.01, bottom: H * 0.03, flexDirection: 'row' }}>
-      {kinds.map((k, n) => <View key={k} style={{ marginLeft: n ? -ps * 0.18 : 0, marginBottom: (right ? n : 2 - n) * ps * 0.12, alignSelf: 'flex-end' }}><KidPiece kind={k} size={ps} mood={mood} /></View>)}
+    <View style={{ position: 'absolute', [right ? 'right' : 'left']: 0, bottom: H * 0.02, flexDirection: 'row' }}>
+      {kinds.map((k, n) => <View key={k} style={{ marginLeft: n ? -ps * 0.3 : 0, marginBottom: (right ? n : 2 - n) * ps * 0.12, alignSelf: 'flex-end' }}><KidPiece kind={k} size={ps} mood={mood} /></View>)}
     </View>
   );
   return (
@@ -58,18 +59,18 @@ export default function Finale({ kid, onDone }: { kid: Kid; onDone: () => void }
           {/* A tempestade do Lorde vai embora junto com o vento. */}
           {i === 0 ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: '#2b2547', opacity: at(0.25, 1, [0.6, 0]) }} /> : null}
           {/* O vento: chega soprando e vai parando, até cochilar no canto. */}
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: W * 0.03, top: H * 0.04, transform: i ? [{ scale: 0.62 }] : [{ translateX: t.interpolate({ inputRange: [0, 0.18, 0.36, 0.54, 0.72, 0.86, 1], outputRange: [W * 0.3, 0, W * 0.2, 0, W * 0.07, 0, 0] }) }, { scale: at(0.3, 1, [1, 0.62]) }] }}><Wind size={wind} asleep={i > 0 || calm} /></Animated.View>
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: W * 0.03, top: H * 0.04, transform: i ? [{ translateX: -W * 0.07 }, { scale: 0.62 }] : [{ translateX: t.interpolate({ inputRange: [0, 0.18, 0.36, 0.54, 0.72, 0.86, 1], outputRange: [W * 0.3, 0, W * 0.2, 0, W * 0.03, -W * 0.03, -W * 0.07] }) }, { scale: at(0.3, 1, [1, 0.62]) }] }}><Wind size={wind} asleep={i > 0 || calm} /></Animated.View>
           {together ? (
             // Os cinco robôs, lado a lado: os quatro chegam pelos lados e o Lorde já está no meio.
-            <View style={{ position: 'absolute', left: (W - rs * 4.7) / 2, top: H * 0.27, flexDirection: 'row' }}>
+            <View style={{ position: 'absolute', left: (W - rs * 4.4) / 2, bottom: H * 0.29, flexDirection: 'row', alignItems: 'flex-end' }}>
               {FRIENDS.map((b, n) => (
-                <Animated.View key={b.id} style={{ marginLeft: n ? -rs * 0.075 : 0, marginTop: n === 2 ? -rs * 0.12 : (n % 4 ? 0.02 : 0.14) * rs, transform: i === 2 && n !== 2 ? [{ translateX: at(0, 1, [(n < 2 ? -1 : 1) * W * 0.6, 0]) }] : [] }}>
+                <Animated.View key={b.id} style={{ marginLeft: n ? -rs * 0.15 : 0, marginBottom: n === 2 ? rs * 0.14 : n % 4 ? rs * 0.05 : 0, transform: i === 2 && n !== 2 ? [{ translateX: at(0, 1, [(n < 2 ? -1 : 1) * W * 0.6, 0]) }] : [] }}>
                   <Robot color={b.color} look={b.look} size={rs} mood="amigo" />
                 </Animated.View>
               ))}
             </View>
           ) : (
-            <View style={{ position: 'absolute', left: (W - lorde) / 2, top: H * 0.2 }}><Robot color={LORDE.color} look={LORDE.look} size={lorde} mood="triste" /></View>
+            <View style={{ position: 'absolute', left: (W - lorde) / 2, bottom: H * 0.28 }}><Robot color={LORDE.color} look={LORDE.look} size={lorde} mood="triste" /></View>
           )}
           {side(LEFT, false)}{side(RIGHT, true)}
           {/* A criança no meio, com as peças dela. */}
@@ -78,8 +79,8 @@ export default function Finale({ kid, onDone }: { kid: Kid; onDone: () => void }
             <View key={n} pointerEvents="none" style={{ position: 'absolute', left: W * x, top: H * y }}><Twinkle size={18 + (n % 2) * 8} delay={n * 220} color={n % 2 ? '#ffffff' : '#ffe38a'} /></View>
           )) : null}
           {i === 4 ? (
-            <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: H * 0.05, alignItems: 'center', opacity: t, transform: [{ scale: at(0, 1, [0.7, 1]) }] }}>
-              <View style={{ backgroundColor: K.yellow, borderRadius: 22, borderWidth: 4, borderColor: K.ink, paddingHorizontal: 34, paddingVertical: 2 }}><Text style={{ fontFamily: KF.title, fontSize: 40, lineHeight: 50, color: K.ink }}>Fim</Text></View>
+            <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: H * 0.06, alignItems: 'center', opacity: t, transform: [{ scale: at(0, 1, [0.7, 1]) }] }}>
+              <View style={{ backgroundColor: K.yellow, borderRadius: 22, borderWidth: 4, borderColor: K.ink, paddingHorizontal: 34, paddingVertical: 2 }}><Text style={{ fontFamily: KF.title, fontSize: 48, lineHeight: 58, color: K.ink }}>Fim</Text></View>
             </Animated.View>
           ) : null}
         </View>
@@ -93,7 +94,7 @@ export default function Finale({ kid, onDone }: { kid: Kid; onDone: () => void }
           <DialogBar dark i={i} n={steps.length} cta={st.cta} onNext={() => (i + 1 >= steps.length ? onDone() : setI(i + 1))} onSkip={onDone} />
         </View>
       </View>
-      {i === 3 ? <Party level={3} colors={[LORDE.color, K.yellow, K.sky, K.bad]} motif="estrela" /> : null}
+      {i === 3 ? <Party level={2} colors={[LORDE.color, BIP.color, BOP.color, CAPITAO.color]} /> : null}
     </View>
   );
 }

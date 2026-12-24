@@ -62,7 +62,7 @@ export default async function ({ part, kid, kids, FULL }) {
     await a.sees('Ver o final da história!', 15000);
   };
   await part('historia: vencer o Lorde abre o final', { data: almost() }, async a => {
-    await beatLorde(a); await a.page.waitForTimeout(600); await a.shot('97-venceu-lorde'); must(await has(a, 'Torneio sem fim'), 'sumiu o caminho para o torneio');
+    await beatLorde(a); await a.sees('Você venceu a Liga dos Robôs!'); await a.page.waitForTimeout(600); await a.shot('97-venceu-lorde'); must(await has(a, 'Torneio sem fim'), 'sumiu o caminho para o torneio');
     await a.page.waitForTimeout(3500); const x = a.label('Fechar a conquista'); if (await x.count()) await a.tap(x, 400);
     await a.tap('Ver o final da história!', 200); await steps(a, FINALE, '98-final'); await a.sees('Ana'); must((await saved(a)).seen.includes('final'), 'o final não foi marcado'); await a.sees('Torneio sem fim, nível 3');
     // Dá para rever na engrenagem.
@@ -72,7 +72,7 @@ export default async function ({ part, kid, kids, FULL }) {
   });
   await part('historia: sem animações', { data: almost({ calm: true }), size: small }, async a => {
     await a.tap('Ana', 1200); await a.tap(a.label('Ajustes'), 500); await a.tap('Ver a história', 900); await still(a, 'história'); await a.shot('100-calma-historia');
-    await a.tap('Toque na caixa!', 300); await still(a, 'caixa aberta'); await a.tap('Acordar as peças', 300); await a.tap('Próximo', 300); await still(a, 'vento'); await a.shot('101-calma-vento'); await a.tap('Pular', 900);
+    await a.tap('Toque na caixa!', 300); await still(a, 'caixa aberta'); await a.tap('Acordar as peças', 300); await a.tap('Próximo', 300); await still(a, 'vento'); await a.shot('101-calma-vento'); const go = await a.page.getByText('E agora?', { exact: true }).boundingBox(); must(go.y + go.height + 20 <= small.height, 'o botão da história ficou cortado no celular baixo'); await a.tap('Pular', 900);
     await a.tap(a.label('Festa da Coroação'), 700); await a.tap('Próximo', 300); await a.tap('Colocar a coroa!', 300); await still(a, 'coroa'); await a.shot('102-calma-rainha'); await a.tap('Próximo', 300); await a.tap('Viva!', 300); await a.tap('Quem é?', 300); await still(a, 'Lorde'); await a.shot('103-calma-lorde');
     await a.page.reload(); await beatLorde(a); await a.page.waitForTimeout(4500); const x = a.label('Fechar a conquista'); if (await x.count()) await a.tap(x, 400);
     await a.tap('Ver o final da história!', 400); await still(a, 'final'); for (const [text, cta] of FINALE) { await a.sees(text); await a.shot(`104-calma-final-${cta.replace(/\W+/g, '-')}`); await a.tap(cta, 400); }

@@ -11,7 +11,7 @@ import { Faisca, Twinkle } from './Faisca';
 import { useCalm } from './motion';
 import { Robot, RobotArt } from './Robot';
 import { sfx } from './sfx';
-import { Wind } from './Story';
+import { stageH, Wind } from './Story';
 import { partyTale } from './tale';
 import { DialogBar, KF, KidPiece, speak } from './ui';
 
@@ -46,7 +46,7 @@ export default function Coronation({ name, voice, next, onDone }: { name: string
   const { width, height } = useWindowDimensions();
   const ins = useSafeAreaInsets();
   const calm = useCalm();
-  const W = Math.min(width, 560), H = Math.min(height * 0.6, 520);
+  const W = Math.min(width, 560), H = stageH(height);
   const [i, setI] = useState(0);
   const steps = partyTale(name, next);
   const st = steps[i];
@@ -90,9 +90,9 @@ export default function Coronation({ name, voice, next, onDone }: { name: string
         <View style={{ width: W, height: H, alignSelf: 'center', overflow: 'hidden', borderBottomLeftRadius: 28, borderBottomRightRadius: 28, borderBottomWidth: 4, borderColor: I }}>
           <Hall w={W} h={H} />
           <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: '#2b2547', opacity: dark.interpolate({ inputRange: [0, 1], outputRange: [0, 0.55] }) }} />
-          {/* Uvinhas na arquibancada */}
+          {/* Uvinhas na arquibancada (os dois do meio se escondem do Lorde) */}
           <View style={{ position: 'absolute', left: 0, right: 0, top: H * 0.46, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: W * 0.02 }}>
-            {(['p', 'p', 'r', 'n'] as Kind[]).map((k, n) => <KidPiece key={n} kind={k} color="b" size={ps * 0.7} mood={i > 3 ? 'surpreso' : 'vitoria'} still={calm} />)}
+            {(['p', 'p', 'r', 'n'] as Kind[]).map((k, n) => <View key={n} style={{ opacity: i === 5 && n % 3 ? 0 : 1 }}><KidPiece kind={k} color="b" size={ps * 0.7} mood={i > 3 ? 'surpreso' : 'vitoria'} still={calm} /></View>)}
           </View>
           {/* A turma nos dois lados do tapete */}
           <View style={{ position: 'absolute', left: W * 0.01, top: H * 0.64, flexDirection: 'row' }}>

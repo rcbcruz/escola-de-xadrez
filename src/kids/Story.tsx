@@ -85,12 +85,15 @@ function Attic({ w, h, light }: { w: number; h: number; light: Animated.Value })
   );
 }
 
+/** Altura do palco dos filmes: no celular baixo sobra mais espaço para a fala e os botões. */
+export const stageH = (height: number) => Math.min(height * (height < 640 ? 0.53 : 0.6), 520);
+
 export default function Story({ name, voice, onDone }: { name: string; voice: boolean; onDone: () => void }) {
   const { width, height } = useWindowDimensions();
   const ins = useSafeAreaInsets();
   const calm = useCalm();
   const W = Math.min(width, 560);
-  const H = Math.min(height * 0.6, 520);
+  const H = stageH(height), gap = height < 640 ? 12 : 18;
   const [i, setI] = useState(0);
   const steps = storyTale(name);
   const st = steps[i];
@@ -190,8 +193,8 @@ export default function Story({ name, voice, onDone }: { name: string; voice: bo
           ) : null}
           {/* Vento Bagunça atravessando */}
           {i === 3 ? (
-            <Animated.View pointerEvents="none" style={{ position: 'absolute', top: H * 0.12, left: 0, transform: [{ translateX: wind.interpolate({ inputRange: [0, 1], outputRange: [-W * 0.6, W * 1.05] }) }, { translateY: wind.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -14, 8, -10, 0] }) }] }}>
-              <Wind size={Math.min(W * 0.46, 200)} />
+            <Animated.View pointerEvents="none" style={{ position: 'absolute', top: calm ? 0 : H * 0.12, left: 0, transform: [{ translateX: wind.interpolate({ inputRange: [0, 1], outputRange: [-W * 0.6, W * 1.05] }) }, { translateY: wind.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -14, 8, -10, 0] }) }] }}>
+              <Wind size={Math.min(W * 0.46, 200) * (calm ? 0.8 : 1)} />
             </Animated.View>
           ) : null}
           {/* Faísca chegando */}
@@ -209,7 +212,7 @@ export default function Story({ name, voice, onDone }: { name: string; voice: bo
           ) : null}
         </View>
         {/* Legenda e botão */}
-        <View style={{ flex: 1, padding: 18, gap: 14, justifyContent: 'center', paddingBottom: ins.bottom + 18 }}>
+        <View style={{ flex: 1, padding: gap, gap: 14, justifyContent: 'center', paddingBottom: ins.bottom + gap }}>
           <Pressable onPress={next} accessibilityHint="Toque para continuar a história">
           <Animated.View style={{ opacity: cap, transform: [{ translateY: cap.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }], backgroundColor: '#fff4dc', borderRadius: 22, borderWidth: 3, borderColor: INK, padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
             {st.who === 'faisca' ? <Faisca size={52} /> : st.who === 'pepe' ? <KidPiece kind="p" size={52} mood="animado" /> : (

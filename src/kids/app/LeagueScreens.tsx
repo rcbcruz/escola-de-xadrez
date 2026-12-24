@@ -103,7 +103,7 @@ export function LeagueWinScreen({ v }: { v: Extract<KView, { k: 'leagueWin' }> }
           <Victory hero={kid.avatar} avatar={kid.avatar} color={bot.color} stars={v.stars} note={v.note} onSay={say} under={gain} partner={<Robot color={bot.color} size={92} look={bot.look} mood={bot.boss ? 'amigo' : 'tonto'} />} />
           {v.first && isChampion(bot.id) ? (
             <KCard style={{ alignItems: 'center', gap: 6, backgroundColor: '#fff7d6' }}>
-              <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, textAlign: 'center' }}>Você é campeã(o) da Liga dos Robôs!</Text>
+              <Text style={{ fontFamily: KF.title, fontSize: 21, color: K.ink, textAlign: 'center' }}>Você venceu a Liga dos Robôs!</Text>
               <Text style={{ fontFamily: KF.semi, fontSize: 15, color: K.ink, textAlign: 'center' }}>Agora dá para jogar com pessoas de verdade, com um adulto ajudando.</Text>
             </KCard>
           ) : null}

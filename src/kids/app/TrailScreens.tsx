@@ -174,7 +174,7 @@ export function ResultScreen({ v }: { v: Extract<KView, { k: 'result' }> }) {
     return ['Ver meu álbum', () => go({ k: 'album' })];
   })();
   return (
-    <EndPage party={{ level: 1 }} coins={coins} turned={page > 0}
+    <EndPage party={page ? null : { level: 1 }} coins={coins} turned={page > 0}
       footer={<EndButtons main={[title, onNext]} others={[['Jogar de novo', () => go({ k: 'level', w: w.id, l: v.l, run: Date.now() })], ['Mapa', () => go({ k: 'map' })]]} />}>
       {gain => <View style={{ gap: 14, paddingTop: 6 }}>{pages[page](gain)}{pages.length > 1 ? <Dots n={pages.length} i={page} label="Parte" /> : null}</View>}
     </EndPage>
