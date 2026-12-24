@@ -1,6 +1,7 @@
 // Animações de captura e de movimento de cada conjunto de peças (Coleção e Loja).
 // Captura: robô solta faíscas e parafusos, drone sai voando, pirata cai na água, dragão pega fogo,
 // encapuzado vai no tornado, monstro vira fumaça (e sobe um fantasminha), gelo congela e quebra, astronauta é abduzido.
+// Eventos: presente de Natal, onda, ovo que racha, fogos, balões e o gorro do Saci.
 // Movimento: pulinho, rolar com faísca, voo, balanço de barco, rastro de fogo, giro, teletransporte, patinação e raio.
 // Tudo com Animated (nativo no celular) e respeitando "Animações calmas".
 import React, { useEffect, useRef } from 'react';
@@ -10,6 +11,7 @@ import { Captured, Slide } from '../components/Fx';
 import { isCalm } from './motion';
 import { sfx } from './sfx';
 import type { Skin, SkinId } from './skins';
+import { AURA, Motif, MotifId } from './BoardFx';
 
 const ND = Platform.OS !== 'web';
 const INK = '#26324d';
@@ -97,7 +99,7 @@ function CapSplash({ s, piece }: CapProps) {
   );
 }
 
-const FLAME = 'M0 -10 Q6 -3 5 3 Q4 9 0 9 Q-4 9 -5 3 Q-6 -3 0 -10 Z';
+const FLAME = 'M1 -10 Q8 -4 6 1 Q8.5 0 8 -3 Q10 5 6 7.5 Q3 9.5 0 9.5 Q-7 9.5 -7 3 Q-7 -1 -4 -4 Q-4 0 -2 0 Q-3 -5 1 -10 Z';
 /** Dragão: labaredas sobem, a peça vira cinza e sobra fumacinha. */
 function CapFire({ s, piece }: CapProps) {
   const v = useRun(950, () => sfx('fire'));
@@ -242,14 +244,127 @@ function CapTarget({ s, piece }: CapProps) {
   );
 }
 
+/** Clarão de quadrinho atrás da captura: um "estouro" de pontas que cresce e some. */
+function Pow({ s, v, color, a = 0, b = 0.4 }: { s: number; v: V; color: string; a?: number; b?: number }) {
+  const d = Array.from({ length: 20 }, (_, i) => { const r = i % 2 ? 9 : i % 4 ? 19 : 16, t = (i / 20) * Math.PI * 2; return `${i ? 'L' : 'M'}${(Math.cos(t) * r).toFixed(1)} ${(Math.sin(t) * r).toFixed(1)}`; }).join(' ') + ' Z';
+  return <Bit s={s} w={1.5} style={{ opacity: at(v, a, b, [0, 1, 1, 0]), transform: [{ scale: at(v, a, b, [0.3, 1, 1.15]) }, { rotate: at(v, a, b, ['-12deg', '8deg']) }] }}><Svg width="100%" height="100%" viewBox="-21 -21 42 42"><Path d={d} fill={color} stroke={INK} strokeWidth={1.4} strokeLinejoin="round" /></Svg></Bit>;
+}
+/** Pedacinhos coloridos que voam para os lados e caem. */
+function Shower({ s, v, colors, m, a = 0.4, n = 8, reach = 0.8 }: { s: number; v: V; colors: string[]; m?: MotifId; a?: number; n?: number; reach?: number }) {
+  return <>{spread(n).map((g, i) => (
+    <Bit key={i} s={s} w={m ? 0.26 : 0.15} style={{ opacity: at(v, a, 1, [0, 1, 1, 0]), transform: [{ translateX: at(v, a, 1, [0, Math.cos(g) * reach * s, Math.cos(g) * reach * 1.1 * s]) }, { translateY: at(v, a, 1, [0, Math.sin(g) * reach * s - 0.1 * s, Math.sin(g) * reach * s + 0.3 * s]) }, { rotate: at(v, a, 1, ['0deg', `${i % 2 ? 260 : -260}deg`]) }] }}>
+      {m ? <Motif id={m} color={colors[i % colors.length]} size={s * 0.26} stroke={INK} /> : <View style={{ flex: 1, borderRadius: i % 2 ? s : 2, backgroundColor: colors[i % colors.length], borderWidth: 1, borderColor: INK }} />}
+    </Bit>
+  ))}</>;
+}
+
+/** Natal: a peça encolhe para dentro de um presente, a tampa pula e saem flocos e estrelas. */
+function CapGift({ s, piece, skin }: CapProps) {
+  const v = useRun(1100, () => sfx('gift'));
+  return (
+    <View pointerEvents="none" style={box(s)}>
+      <Animated.View style={{ opacity: at(v, 0.3, 0.4, [1, 0]), transform: [{ translateY: at(v, 0, 0.35, [0, -0.25 * s, 0.25 * s]) }, { scale: at(v, 0.1, 0.38, [1, 0.35]) }] }}>{piece}</Animated.View>
+      <Bit s={s} w={0.8} style={{ opacity: at(v, 0.1, 1, [0, 1, 1, 1, 0]), transform: [{ translateY: 0.16 * s }, { scale: at(v, 0.1, 0.6, [0.4, 1, 1.1, 1]) }] }}>
+        <Svg width="100%" height="100%" viewBox="-20 -20 40 40"><Rect x={-14} y={-6} width={28} height={23} rx={2} fill="#e5483b" stroke={INK} strokeWidth={2.4} /><Rect x={-3.5} y={-6} width={7} height={23} fill="#ffc93c" stroke={INK} strokeWidth={1.6} /></Svg>
+      </Bit>
+      <Bit s={s} w={0.8} style={{ opacity: at(v, 0.1, 1, [0, 1, 1, 1, 0]), transform: [{ translateY: at(v, 0.4, 0.95, [0.16 * s, -0.55 * s, -0.2 * s]) }, { translateX: at(v, 0.45, 0.95, [0, 0.45 * s]) }, { rotate: at(v, 0.45, 0.95, ['0deg', '70deg']) }, { scale: at(v, 0.1, 0.4, [0.4, 1]) }] }}>
+        <Svg width="100%" height="100%" viewBox="-20 -20 40 40"><Rect x={-16} y={-11} width={32} height={7} rx={2} fill="#e5483b" stroke={INK} strokeWidth={2.4} /><Path d="M0 -11 Q-12 -22 -12 -13 Q-10 -9 0 -11 Q10 -9 12 -13 Q12 -22 0 -11 Z" fill="#ffc93c" stroke={INK} strokeWidth={2} strokeLinejoin="round" /></Svg>
+      </Bit>
+      <Shower s={s} v={v} colors={skin.burst} m="estrela" a={0.45} />
+    </View>
+  );
+}
+
+/** Férias: uma onda atravessa a casa e leva a peça embora. */
+function CapWave({ s, piece }: CapProps) {
+  const v = useRun(1050, () => sfx('wave'));
+  return (
+    <View pointerEvents="none" style={box(s)}>
+      <Animated.View style={{ opacity: at(v, 0.6, 0.85, [1, 0]), transform: [{ translateX: at(v, 0.3, 0.9, [0, 0.95 * s]) }, { translateY: at(v, 0.3, 0.9, [0, -0.25 * s, 0.1 * s]) }, { rotate: at(v, 0.3, 0.9, ['0deg', '50deg']) }] }}>{piece}</Animated.View>
+      <Bit s={s} w={1.35} style={{ opacity: at(v, 0, 1, [0, 1, 1, 1, 0]), transform: [{ translateX: at(v, 0, 1, [-0.95 * s, 0.85 * s]) }, { translateY: at(v, 0, 1, [0.3 * s, 0, 0.3 * s]) }] }}>
+        <Svg width="100%" height="100%" viewBox="-20 -20 40 40"><Path d="M-19 16 Q-14 -14 6 -14 Q18 -13 16 -2 Q10 -8 4 -3 Q-1 4 8 16 Z" fill="#4fc6e0" stroke={INK} strokeWidth={1.8} strokeLinejoin="round" /><Path d="M-13 14 Q-9 -8 5 -10 M-6 14 Q-5 2 0 -3" stroke="#d8f6ff" strokeWidth={2} fill="none" strokeLinecap="round" />{[[6, -15, 3], [13, -13, 2.6], [17, -6, 2.6]].map(([x, y, r]) => <Circle key={x} cx={x} cy={y} r={r} fill="#ffffff" stroke={INK} strokeWidth={0.9} />)}</Svg>
+      </Bit>
+      <Shower s={s} v={v} colors={['#8fe3f5', '#ffffff']} a={0.35} n={6} reach={0.65} />
+    </View>
+  );
+}
+
+/** Páscoa: a peça vira um ovo pintado, que balança, racha e solta um pintinho. */
+function CapEgg({ s, piece, skin }: CapProps) {
+  const v = useRun(1250);
+  useEffect(() => { sfx('pop'); const t = setTimeout(() => sfx('chick'), 640); return () => clearTimeout(t); }, []);
+  const shell = (top: boolean) => <Svg width="100%" height="100%" viewBox="-20 -20 40 40"><Path d={top ? 'M-13 2 C-12 -10 -5 -18 0 -18 C5 -18 12 -10 13 2 L8 -2 L4 3 L0 -2 L-4 3 L-8 -2 Z' : 'M-13 2 L-8 -2 L-4 3 L0 -2 L4 3 L8 -2 L13 2 C14 13 8 18 0 18 C-8 18 -14 13 -13 2 Z'} fill={skin.w.acc} stroke={INK} strokeWidth={2.2} strokeLinejoin="round" /><Circle cx={top ? -3 : 5} cy={top ? -9 : 10} r={2.4} fill="#ffffff" /><Circle cx={top ? 5 : -5} cy={top ? -6 : 8} r={1.8} fill="#ffc93c" /></Svg>;
+  const wob = at(v, 0.2, 0.5, ['0deg', '-12deg', '12deg', '-10deg', '0deg']);
+  return (
+    <View pointerEvents="none" style={box(s)}>
+      <Animated.View style={{ opacity: at(v, 0.1, 0.22, [1, 0]), transform: [{ scale: at(v, 0, 0.22, [1, 1.1, 0.5]) }] }}>{piece}</Animated.View>
+      <Bit s={s} w={0.55} style={{ opacity: at(v, 0.5, 1, [0, 1, 1, 1, 0]), transform: [{ translateY: at(v, 0.5, 1, [0.1 * s, -0.4 * s, -0.12 * s, -0.75 * s]) }] }}>
+        <Svg width="100%" height="100%" viewBox="-14 -14 28 28"><Circle r={10} fill="#ffe14d" stroke={INK} strokeWidth={2} /><Path d="M-10 0 Q-15 -3 -13 4 Q-11 6 -8 5 Z M10 0 Q15 -3 13 4 Q11 6 8 5 Z" fill="#ffc93c" stroke={INK} strokeWidth={1.6} strokeLinejoin="round" /><Circle cx={-3.6} cy={-2} r={1.7} fill={INK} /><Circle cx={3.6} cy={-2} r={1.7} fill={INK} /><Path d="M-2.6 1.5 H2.6 L0 5 Z" fill="#ff9a3d" stroke={INK} strokeWidth={1.2} strokeLinejoin="round" /></Svg>
+      </Bit>
+      <Bit s={s} w={0.9} style={{ opacity: at(v, 0.1, 1, [0, 1, 1, 1, 0]), transform: [{ rotate: wob }, { scale: at(v, 0.1, 0.24, [0.5, 1]) }] }}>{shell(false)}</Bit>
+      <Bit s={s} w={0.9} style={{ opacity: at(v, 0.1, 0.9, [0, 1, 1, 1, 0]), transform: [{ translateY: at(v, 0.5, 0.9, [0, -0.7 * s, -0.4 * s]) }, { translateX: at(v, 0.5, 0.9, [0, -0.5 * s]) }, { rotate: wob }, { rotate: at(v, 0.5, 0.9, ['0deg', '-80deg']) }, { scale: at(v, 0.1, 0.24, [0.5, 1]) }] }}>{shell(true)}</Bit>
+      <Shower s={s} v={v} colors={skin.burst} a={0.5} n={8} />
+    </View>
+  );
+}
+
+/** Arraiá: a peça sobe como um rojão e estoura em fogos coloridos. */
+function CapFireworks({ s, piece, skin }: CapProps) {
+  const v = useRun(1200, () => sfx('fireworks'));
+  const ring = (n: number, r: number, a: number, colors: string[], k: string) => spread(n, a * 3).map((g, i) => (
+    <Bit key={k + i} s={s} w={0.14} style={{ opacity: at(v, a, a + 0.5, [0, 1, 1, 0]), transform: [{ translateX: at(v, a, a + 0.5, [0, Math.cos(g) * r * s, Math.cos(g) * r * 1.1 * s]) }, { translateY: at(v, a, a + 0.5, [-0.7 * s, (Math.sin(g) * r - 0.7) * s, (Math.sin(g) * r - 0.5) * s]) }, { rotate: `${(g * 180) / Math.PI + 90}deg` }, { scaleY: at(v, a, a + 0.5, [1, 2.4, 0.6]) }] }}><View style={{ flex: 1, borderRadius: s, backgroundColor: colors[i % colors.length], borderWidth: 1, borderColor: INK }} /></Bit>
+  ));
+  return (
+    <View pointerEvents="none" style={box(s)}>
+      {[0, 1, 2].map(i => <Bit key={'t' + i} s={s} w={0.24} style={{ opacity: at(v, 0.05 + i * 0.07, 0.45 + i * 0.07, [0, 1, 0]), transform: [{ translateY: at(v, 0.05 + i * 0.07, 0.45 + i * 0.07, [0.2 * s, 0.6 * s]) }, { translateX: (i - 1) * 0.12 * s }] }}><Motif id="chama" color={i % 2 ? '#ffc93c' : '#ff8a3d'} size={s * 0.24} stroke={INK} /></Bit>)}
+      <Animated.View style={{ opacity: at(v, 0.34, 0.42, [1, 0]), transform: [{ translateY: at(v, 0, 0.4, [0, 0.08 * s, -0.2 * s, -0.7 * s]) }, { scale: at(v, 0.1, 0.4, [1, 0.45]) }] }}>{piece}</Animated.View>
+      {ring(10, 0.85, 0.4, skin.burst, 'a')}{ring(6, 0.45, 0.48, ['#ffffff', '#ffe38a'], 'b')}
+    </View>
+  );
+}
+
+/** Semana das Crianças: três balões levantam a peça, estouram e chove confete. */
+function CapBalloons({ s, piece, skin }: CapProps) {
+  const v = useRun(1250);
+  useEffect(() => { sfx('fly'); const t = setTimeout(() => sfx('balloon'), 780); return () => clearTimeout(t); }, []);
+  const up = at(v, 0.15, 0.62, [0, -0.15 * s, -0.7 * s]);
+  return (
+    <View pointerEvents="none" style={box(s)}>
+      <Bit s={s} w={1.1} style={{ opacity: at(v, 0.02, 0.64, [0, 1, 1, 1, 1, 1, 0]), transform: [{ translateY: Animated.add(up as any, -0.55 * s) }, { scale: at(v, 0.02, 0.18, [0.2, 1]) }, { rotate: at(v, 0.1, 0.62, ['-5deg', '5deg', '-5deg']) }] }}>
+        <Svg width="100%" height="100%" viewBox="-20 -20 40 40"><Path d="M-10 0 L0 19 M0 -4 V19 M10 0 L0 19" stroke={INK} strokeWidth={1.2} />{[[-10, -5, '#ff6b8a'], [10, -5, '#5aa9ff'], [0, -10, '#ffc93c']].map(([x, y, c]) => <React.Fragment key={x}><Ellipse cx={+x} cy={+y} rx={7} ry={8.4} fill={c as string} stroke={INK} strokeWidth={1.7} /><Ellipse cx={+x - 2.4} cy={+y - 3} rx={1.6} ry={2.4} fill="#ffffff" opacity={0.8} /></React.Fragment>)}</Svg>
+      </Bit>
+      <Animated.View style={{ opacity: at(v, 0.58, 0.64, [1, 0]), transform: [{ translateY: up }, { rotate: at(v, 0.15, 0.62, ['0deg', '7deg', '-7deg', '0deg']) }, { scale: at(v, 0.2, 0.62, [1, 0.8]) }] }}>{piece}</Animated.View>
+      {spread(12).map((g, i) => (
+        <Bit key={i} s={s} w={0.13} style={{ opacity: at(v, 0.6, 1, [0, 1, 1, 0]), transform: [{ translateX: at(v, 0.6, 1, [0, Math.cos(g) * 0.7 * s, Math.cos(g) * 0.8 * s]) }, { translateY: at(v, 0.6, 1, [-0.8 * s, (Math.sin(g) * 0.4 - 0.9) * s, (Math.sin(g) * 0.4 + 0.1) * s]) }, { rotate: at(v, 0.6, 1, ['0deg', `${i * 60}deg`]) }] }}><View style={{ flex: 1, borderRadius: i % 3 ? 2 : s, backgroundColor: skin.burst[i % skin.burst.length], borderWidth: 1, borderColor: INK }} /></Bit>
+      ))}
+    </View>
+  );
+}
+
+/** Saci: o redemoinho leva a peça e o gorro vermelho cai devagarinho no lugar. */
+function CapSaci(p: CapProps) {
+  const v = useRun(1250); const { s } = p;
+  return (
+    <>
+      <CapTwister {...p} />
+      <Shower s={s} v={v} colors={['#4fb868', '#ffd23c']} m="folha" a={0.15} n={5} reach={0.7} />
+      <Bit s={s} w={0.55} style={{ opacity: at(v, 0.45, 1, [0, 1, 1, 1, 0]), transform: [{ translateY: at(v, 0.45, 0.9, [-0.7 * s, -0.25 * s, 0.22 * s]) }, { translateX: at(v, 0.45, 0.9, [0, 0.14 * s, -0.1 * s, 0]) }, { rotate: at(v, 0.45, 0.9, ['-18deg', '16deg', '0deg']) }] }}>
+        <Svg width="100%" height="100%" viewBox="26 -8 60 44"><Path d="M29 27 Q28 4 50 -3 Q74 -6 80 14 Q82 22 76 22 Q72 12 70 27 Q50 34 29 27 Z" fill="#e8392f" stroke={INK} strokeWidth={3.6} strokeLinejoin="round" /></Svg>
+      </Bit>
+    </>
+  );
+}
+
+/** Turma: estouro de quadrinho e as estrelinhas do conjunto. */
 function CapStars({ s, piece, skin }: CapProps) {
-  return <Captured size={s} burst colors={skin.burst}>{piece}</Captured>;
+  const v = useRun(750);
+  return <View pointerEvents="none" style={box(s)}><Pow s={s} v={v} color="#fff3a6" a={0.05} b={0.6} /><Captured size={s} burst colors={skin.burst}>{piece}</Captured></View>;
 }
 
 const CAP: Record<SkinId, (p: CapProps) => React.ReactElement> = {
   turma: CapStars, bip: CapZap, bop: CapFly, ferrugem: CapSplash, dragao: CapFire, bagunca: CapTwister, monstros: CapBoo, gelo: CapCrack, espaco: CapBeam,
   judit: CapFire, kasparov: CapBolt, mequinho: CapLeaves, magnus: CapCrack, fischer: CapTarget,
-  natal: CapCrack, ferias: CapSplash, pascoa: CapStars, junina: CapStars, criancas: CapStars, saci: CapTwister,
+  natal: CapGift, ferias: CapWave, pascoa: CapEgg, junina: CapFireworks, criancas: CapBalloons, saci: CapSaci,
 };
 /** Conjunto que decide o efeito da captura: o da peça capturada, menos quando quem captura joga com as peças
  *  de um mestre (aí vale o do mestre: fogo da Judit, raio do Kasparov...). */
@@ -382,14 +497,127 @@ function MvWarp({ s, dx, dy, ms, children }: MoveProps) {
   );
 }
 
+/** Rastro: os desenhinhos do conjunto aparecem pelo caminho, um depois do outro. (dx, dy) = de onde a peça veio. */
+export function Trail({ skin, s, dx, dy, ms, n = 5 }: { skin: Skin; s: number; dx: number; dy: number; ms: number; n?: number }) {
+  const v = useRun(ms * 2.4); const A = AURA[skin.id]; const colors = skin.burst;
+  return (
+    <>
+      {Array.from({ length: n }, (_, i) => (i + 0.4) / n).map((f, i) => { const p = along(dx, dy, f); return (
+        <Bit key={i} s={s} w={0.32} style={{ opacity: at(v, f * 0.4, f * 0.4 + 0.55, [0, 1, 0.8, 0]), transform: [{ translateX: p.x + (i % 2 ? 0.1 : -0.1) * s }, { translateY: at(v, f * 0.4, f * 0.4 + 0.55, [p.y + 0.2 * s, p.y + (A.way === 'sobe' ? -0.15 : 0.32) * s]) }, { rotate: at(v, 0, 1, ['0deg', `${i % 2 ? 140 : -140}deg`]) }, { scale: at(v, f * 0.4, f * 0.4 + 0.55, [0.3, 1.1, 0.5]) }] }}>
+          <Motif id={A.p ?? A.m} color={colors[i % colors.length]} size={s * 0.32} stroke={INK} />
+        </Bit>
+      ); })}
+    </>
+  );
+}
+/** Poeirinha dos dois lados quando a peça pousa. */
+function Dust({ s, ms }: { s: number; ms: number }) {
+  const v = useRun(ms * 2.8);
+  return <>{[-1, 1].map(d => <Bit key={d} s={s} w={0.2} style={{ opacity: at(v, 0.5, 0.95, [0, 0.85, 0]), transform: [{ translateX: at(v, 0.5, 0.95, [d * 0.22 * s, d * 0.55 * s]) }, { translateY: at(v, 0.5, 0.95, [0.38 * s, 0.3 * s]) }, { scale: at(v, 0.5, 0.95, [0.4, 1.2]) }] }}><View style={{ flex: 1, borderRadius: s, backgroundColor: '#ffffff' }} /></Bit>)}</>;
+}
+/** Pulinho com o rastro do conjunto (folhas do Mequinho). */
+function MvHopTrail(p: MoveProps) { return <><Trail skin={p.skin} s={p.s} dx={p.dx} dy={p.dy} ms={p.ms} /><MvHop {...p} /></>; }
+/** Kasparov: vira um raio que risca o tabuleiro até a casa. */
+function MvBolt({ s, dx, dy, ms, children }: MoveProps) {
+  const v = useRun(ms * 2);
+  const len = Math.hypot(dx, dy) || 1, ang = (Math.atan2(-dy, -dx) * 180) / Math.PI;
+  const zig = Array.from({ length: 7 }, (_, i) => `${i ? 'L' : 'M'}${(i / 6) * 100} ${i === 0 || i === 6 ? 10 : i % 2 ? 2 : 18}`).join(' ');
+  return (
+    <>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: s / 2 + dx / 2 - len / 2, top: s / 2 + dy / 2 - s * 0.2, width: len, height: s * 0.4, opacity: at(v, 0.05, 0.8, [0, 1, 0.4, 1, 0]), transform: [{ rotate: `${ang}deg` }] }}>
+        <Svg width="100%" height="100%" viewBox="0 0 100 20" preserveAspectRatio="none"><Path d={zig} stroke={INK} strokeWidth={7} fill="none" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /><Path d={zig} stroke="#ffe14d" strokeWidth={4} fill="none" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /></Svg>
+      </Animated.View>
+      <Bit s={s} w={1.2} style={{ borderRadius: s, backgroundColor: '#fffbe0', opacity: at(v, 0.3, 0.75, [0, 0.85, 0]) }}><View /></Bit>
+      <Animated.View style={{ transform: [{ translateX: at(v, 0.15, 0.4, [dx, 0]) }, { translateY: at(v, 0.15, 0.4, [dy, 0]) }, { scaleX: at(v, 0, 0.6, [1, 1.25, 0.9, 1]) }, { scaleY: at(v, 0, 0.6, [1, 0.8, 1.12, 1]) }] }}>{children}</Animated.View>
+    </>
+  );
+}
+/** Fischer: um cometa, girando com um rastro de estrelas. */
+function MvComet({ s, dx, dy, ms, skin, children }: MoveProps) {
+  const v = useRun(ms * 1.8); const e = ease(v);
+  return (
+    <>
+      <Trail skin={skin} s={s} dx={dx} dy={dy} ms={ms} n={7} />
+      <Animated.View style={{ transform: [{ translateX: at(e, 0, 1, [dx, 0]) }, { translateY: at(e, 0, 1, [dy, 0]) }, { translateY: at(v, 0, 1, [0, -0.45 * s, 0]) }, { rotate: at(v, 0, 1, ['0deg', `${dx > 0 ? -360 : 360}deg`]) }, { scale: at(v, 0, 1, [1, 0.8, 1]) }] }}>{children}</Animated.View>
+    </>
+  );
+}
+/** Natal: desce de trenó, com neve espirrando. */
+function MvSleigh({ s, dx, dy, ms, skin, children }: MoveProps) {
+  const v = useRun(ms * 1.9); const e = ease(v);
+  return (
+    <>
+      <Trail skin={skin} s={s} dx={dx} dy={dy} ms={ms} n={6} />
+      <Animated.View style={{ transform: [{ translateX: at(e, 0, 1, [dx, 0]) }, { translateY: at(e, 0, 1, [dy, 0]) }, { translateY: at(v, 0, 1, [0, -0.08 * s, 0, -0.08 * s, 0]) }, { rotate: at(v, 0, 1, ['0deg', '-7deg', '5deg', '-4deg', '0deg']) }] }}>
+        {children}
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -0.08 * s, top: 0.52 * s, width: 1.08 * s, height: 0.5 * s, opacity: at(v, 0, 1, [1, 1, 1, 1, 0]), transform: [{ scaleX: dx < 0 ? 1 : -1 }] }}>
+          <Svg width="100%" height="100%" viewBox="0 0 54 25"><Path d="M4 6 Q2 18 12 18 H42 Q50 18 49 8 Q44 12 38 11 H12 Q8 11 4 6 Z" fill="#e5483b" stroke={INK} strokeWidth={2.2} strokeLinejoin="round" /><Path d="M6 23 H46 Q53 23 52 17 M14 18 V23 M38 18 V23" stroke="#ffc93c" strokeWidth={2.4} fill="none" strokeLinecap="round" /></Svg>
+        </Animated.View>
+      </Animated.View>
+    </>
+  );
+}
+/** Férias: surfa numa onda até a casa. */
+function MvSurf({ s, dx, dy, ms, children }: MoveProps) {
+  const v = useRun(ms * 2); const e = ease(v);
+  return (
+    <Animated.View style={{ transform: [{ translateX: at(e, 0, 1, [dx, 0]) }, { translateY: at(e, 0, 1, [dy, 0]) }, { translateY: at(v, 0, 1, [0, -0.16 * s, -0.04 * s, -0.16 * s, 0]) }] }}>
+      <Animated.View style={{ transform: [{ rotate: at(v, 0, 1, ['0deg', '-11deg', '9deg', '-6deg', '0deg']) }] }}>{children}</Animated.View>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -0.18 * s, top: 0.6 * s, width: 1.3 * s, height: 0.45 * s, opacity: at(v, 0, 1, [0, 1, 1, 1, 0]), transform: [{ scaleX: dx < 0 ? -1 : 1 }] }}>
+        <Svg width="100%" height="100%" viewBox="0 0 60 20"><Path d="M2 18 Q6 4 16 10 Q24 16 32 8 Q42 0 50 6 Q58 12 58 18 Z" fill="#4fc6e0" stroke={INK} strokeWidth={2} strokeLinejoin="round" /><Path d="M8 14 Q14 9 20 14 M34 12 Q42 5 49 11" stroke="#ffffff" strokeWidth={2} fill="none" strokeLinecap="round" /></Svg>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+/** Páscoa: dois pulos de coelho, amassando ao tocar no chão. */
+function MvBunny({ s, dx, dy, ms, skin, children }: MoveProps) {
+  const v = useRun(ms * 2.1);
+  return (
+    <>
+      <Trail skin={skin} s={s} dx={dx} dy={dy} ms={ms} n={4} />
+      <Animated.View style={{ transform: [{ translateX: at(v, 0, 0.9, [dx, 0]) }, { translateY: at(v, 0, 0.9, [dy, 0]) }, { translateY: at(v, 0, 0.9, [0, -0.42 * s, 0, -0.42 * s, 0]) }, { scaleY: at(v, 0, 1, [0.85, 1.1, 0.85, 1.1, 0.88, 1]) }, { scaleX: at(v, 0, 1, [1.1, 0.95, 1.1, 0.95, 1.1, 1]) }] }}>{children}</Animated.View>
+    </>
+  );
+}
+/** Arraiá: vai dançando quadrilha, de um lado para o outro. */
+function MvDance({ s, dx, dy, ms, skin, children }: MoveProps) {
+  const v = useRun(ms * 2.1); const e = ease(v);
+  return (
+    <>
+      <Trail skin={skin} s={s} dx={dx} dy={dy} ms={ms} />
+      <Animated.View style={{ transform: [{ translateX: at(e, 0, 1, [dx, 0]) }, { translateY: at(e, 0, 1, [dy, 0]) }, { translateY: at(v, 0, 1, [0, -0.12 * s, 0, -0.12 * s, 0, -0.12 * s, 0]) }, { rotate: at(v, 0, 1, ['0deg', '-15deg', '15deg', '-15deg', '12deg', '0deg']) }, { scaleX: at(v, 0.3, 0.7, [1, 0.1, 1]) }] }}>{children}</Animated.View>
+    </>
+  );
+}
+/** Semana das Crianças: escorrega por um arco-íris. */
+function MvRainbow({ s, dx, dy, ms, children }: MoveProps) {
+  const v = useRun(ms * 2.2); const e = ease(v);
+  const len = Math.hypot(dx, dy) || 1, ang = (Math.atan2(-dy, -dx) * 180) / Math.PI;
+  return (
+    <>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: s / 2 + dx / 2 - len / 2, top: s / 2 + dy / 2 - s * 0.25, width: len, height: s * 0.5, transform: [{ rotate: `${ang}deg` }] }}>
+        <Animated.View style={{ flex: 1, borderRadius: 6, overflow: 'hidden', opacity: at(v, 0, 1, [0, 1, 1, 0]) }}>{['#ff6b6b', '#ff9a3d', '#ffc93c', '#3fbf7f', '#5aa9ff', '#b07cff'].map(c => <View key={c} style={{ flex: 1, backgroundColor: c }} />)}</Animated.View>
+      </Animated.View>
+      <Animated.View style={{ transform: [{ translateX: at(e, 0, 1, [dx, 0]) }, { translateY: at(e, 0, 1, [dy, 0]) }, { translateY: at(v, 0, 1, [0, -0.25 * s, 0]) }, { scaleY: at(v, 0.8, 1, [1, 0.85, 1]) }] }}>{children}</Animated.View>
+    </>
+  );
+}
+
 const MOVE: Record<SkinId, (p: MoveProps) => React.ReactElement> = {
   turma: MvHop, bip: MvRoll, bop: MvFly, ferrugem: MvSail, dragao: MvFire, bagunca: MvSpin, monstros: MvGhost, gelo: MvSkate, espaco: MvWarp,
-  judit: MvFire, kasparov: MvWarp, mequinho: MvHop, magnus: MvSkate, fischer: MvHop,
-  natal: MvSkate, ferias: MvSail, pascoa: MvHop, junina: MvHop, criancas: MvHop, saci: MvSpin,
+  judit: MvFire, kasparov: MvBolt, mequinho: MvHopTrail, magnus: MvSkate, fischer: MvComet,
+  natal: MvSleigh, ferias: MvSurf, pascoa: MvBunny, junina: MvDance, criancas: MvRainbow, saci: MvSpin,
 };
 /** A peça indo de (dx, dy) até a casa dela, do jeito do conjunto. */
 export function MoveFx({ skin, size, dx, dy, ms = 190, children }: { skin: Skin; size: number; dx: number; dy: number; ms?: number; children: React.ReactNode }) {
   if (isCalm() || (!dx && !dy)) return <Slide dx={dx} dy={dy} ms={ms}>{children}</Slide>;
   const M = MOVE[skin.id] ?? MvHop;
-  return <View pointerEvents="none" style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}><M s={size} dx={dx} dy={dy} ms={ms} skin={skin}>{children}</M></View>;
+  return <View pointerEvents="none" style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}><Dust s={size} ms={ms} /><M s={size} dx={dx} dy={dy} ms={ms} skin={skin}>{children}</M></View>;
+}
+
+/** Xeque-mate: o rei balança e tomba na casa dele, com um "tum". */
+export function KingFall({ size, children }: { size: number; children: React.ReactNode }) {
+  const v = useRun(1100, () => { setTimeout(() => sfx('stomp'), 560); });
+  if (isCalm()) return <>{children}</>;
+  return <Animated.View style={{ width: size, height: size, transform: [{ translateX: at(v, 0.4, 0.65, [0, -0.06 * size]) }, { translateY: size * 0.42 }, { rotate: at(v, 0, 1, ['0deg', '8deg', '-6deg', '12deg', '40deg', '84deg', '74deg', '80deg']) }, { translateY: -size * 0.42 }] }}>{children}</Animated.View>;
 }

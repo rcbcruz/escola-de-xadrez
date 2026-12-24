@@ -4,48 +4,12 @@
 // bispo pontudo, cavalo com cabeça de cavalo, rainha alta com coroa de pontas, rei o maior, com cruz ou coroa grande),
 // a mesma base e o rosto com todos os humores.
 // Coordenadas do desenho dos personagens: viewBox -4 -8 108 108, base em y 80–94.
-import type { Kind } from './engine';
 import type { Paint } from './skins';
+import { base, Bodies, BISHOP, CARROT, circ, dot, ell, flake, gear, GLASS, GOLD, HAT, INK, KING, KNIGHT, line, PAWN, QUEEN, rr, Shape, WHITE } from './bodyKit';
+import { criancas, ferias, junina, natal, pascoa, saci } from './bodiesFestas';
+import { fischerMais, juditMais, kasparovMais, magnusMais, mequinhoMais } from './bodiesMestres';
 
-export type Shape = { d: string; fill: string; t?: string; sw?: number };
-export type Body = {
-  back?: Shape[]; shapes: Shape[];
-  /** Centro do rosto, tamanho dos olhos e distância entre eles. */ fx: number; fy: number; es: number; gap: number;
-  /** Ombros dos bracinhos [esq x, y, dir x, y]. */ arms?: [number, number, number, number];
-  /** Sem os detalhes do Beto e da Rita (arminho, bigode, cílios, brincos). */ plain?: boolean;
-  /** Índice do corpo em `shapes` (onde vai o desenho da roupa); -1 = sem desenho. */ main?: number;
-  /** Topo da cabeça (onde ficam antena, hélice e chifres do `SkinLayer`). */ top?: [number, number];
-  /** `false`: o corpo já tem o enfeite da cabeça (a rainha robô já tem antenas). */ deco?: false;
-};
-export type BodyFn = (P: Paint, white: boolean) => Body;
-export type Bodies = Partial<Record<Kind, BodyFn>>;
-
-const INK = '#26324d';
-const circ = (cx: number, cy: number, r: number) => `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0`;
-const ell = (cx: number, cy: number, rx: number, ry: number) => `M${cx - rx} ${cy} a${rx} ${ry} 0 1 0 ${2 * rx} 0 a${rx} ${ry} 0 1 0 ${-2 * rx} 0`;
-/** Retângulo de cantos redondos. */
-const rr = (x: number, y: number, w: number, h: number, r: number) => `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
-/** Engrenagem (coroa do rei robô). */
-const gear = (cx: number, cy: number, r1: number, r2: number, n: number) => {
-  let d = '';
-  for (let i = 0; i < n * 2; i++) {
-    const a0 = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2, a1 = ((i + 1) / (n * 2)) * Math.PI * 2 - Math.PI / 2; const r = i % 2 ? r1 : r2;
-    d += `${i ? 'L' : 'M'}${(cx + Math.cos(a0) * r).toFixed(1)} ${(cy + Math.sin(a0) * r).toFixed(1)} L${(cx + Math.cos(a1) * r).toFixed(1)} ${(cy + Math.sin(a1) * r).toFixed(1)} `;
-  }
-  return d + 'Z';
-};
-/** Floco de neve (linhas). */
-const flake = (cx: number, cy: number, r: number) => [0, 60, 120].map(a => { const c = Math.cos(a * Math.PI / 180) * r, s = Math.sin(a * Math.PI / 180) * r; return `M${(cx - c).toFixed(1)} ${(cy - s).toFixed(1)} L${(cx + c).toFixed(1)} ${(cy + s).toFixed(1)}`; }).join(' ');
-const base = (fill: string): Shape => ({ d: 'M29 80 H71 a7 7 0 0 1 7 7 a7 7 0 0 1 -7 7 H29 a7 7 0 0 1 -7 -7 a7 7 0 0 1 7 -7 Z', fill });
-const line = (d: string, sw = 2.6): Shape => ({ d, fill: 'none', sw });
-const dot = (cx: number, cy: number, r: number, fill: string, sw = 2): Shape => ({ d: circ(cx, cy, r), fill, sw });
-// Cores fixas de alguns detalhes.
-const GOLD = '#ffc93c', WHITE = '#ffffff', HAT = '#3a2f45', CARROT = '#ff9a3d', GLASS = '#cfeeff';
-// Silhuetas originais, para variações que só trocam detalhes.
-const KNIGHT = 'M30 83 L33 62 C22 57 17 46 24 39 L39 26 C40 16 47 11 55 13 C72 17 79 37 74 58 L72 83 Z';
-const BISHOP = 'M50 12 C70 27 72 50 60 64 L67 83 L33 83 L40 64 C28 50 30 27 50 12 Z';
-const QUEEN = 'M50 24 C68 26 72 44 62 58 C70 64 78 74 80 86 L20 86 C22 74 30 64 38 58 C28 44 32 26 50 24 Z';
-const KING = 'M50 28 C78 30 84 60 72 76 L74 86 L26 86 L28 76 C16 60 22 30 50 28 Z';
+export type { Body, BodyFn, Bodies, Shape } from './bodyKit';
 
 // =====================================================================================
 // Latinhas do Bip: robôs quadrados de lata, parafusos e painel no peito.
@@ -344,10 +308,9 @@ const monstros: Bodies = {
 };
 
 // =====================================================================================
-// Conjuntos dos mestres (prêmio do Caminho do Mestre): o cavalo e mais uma peça com desenho próprio.
-// As outras peças são os personagens de sempre com a pintura do mestre.
+// Conjuntos dos mestres (prêmio do Caminho do Mestre): aqui, o cavalo e a peça especial (`SPECIAL`);
+// as outras quatro peças de cada mestre ficam em bodiesMestres.ts.
 // =====================================================================================
-const PAWN = 'M31 83 C33 63 40 54 50 54 C60 54 67 63 69 83 Z';
 const ROYAL = { morango: '#ff6b6b', azul: '#4f86ff' };
 const judit: Bodies = {
   // Dragão de fogo: focinho comprido, crista de espinhos e asa.
@@ -431,7 +394,11 @@ const fischer: Bodies = {
     fx: 50, fy: 41, es: 6.6, gap: 8, main: 0, arms: [38, 62, 66, 60], deco: false }),
 };
 
-export const BODIES: Record<string, Bodies> = { bip, bop, ferrugem, dragao, bagunca, gelo, espaco, monstros, judit, kasparov, mequinho, magnus, fischer };
+export const BODIES: Record<string, Bodies> = {
+  bip, bop, ferrugem, dragao, bagunca, gelo, espaco, monstros,
+  judit: { ...judit, ...juditMais }, kasparov: { ...kasparov, ...kasparovMais }, mequinho: { ...mequinho, ...mequinhoMais }, magnus: { ...magnus, ...magnusMais }, fischer: { ...fischer, ...fischerMais },
+  natal, ferias, pascoa, junina, criancas, saci,
+};
 /** Asas atrás da rainha e do rei dragão. */
 export const WINGS: Record<string, (P: Paint) => Shape[]> = {
   dragao: P => [

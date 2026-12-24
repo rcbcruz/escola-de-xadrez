@@ -6,7 +6,7 @@ import { Animated, Easing, Platform, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import type { Kind } from './engine';
 import { useCalm } from './motion';
-import type { Skin } from './skins';
+import type { Skin, SkinAnim } from './skins';
 
 const ND = Platform.OS !== 'web';
 const INK = '#26324d';
@@ -25,6 +25,18 @@ function useClock(on: boolean) {
 }
 /** Fase própria de cada peça (0 a 1), andando com o relógio. */
 const phased = (offset: number) => Animated.modulo(Animated.add(clock, offset), 1);
+
+/** Para onde vão as partículas de cada animação: caem, sobem ou piscam no lugar. */
+const PARTICLES: Partial<Record<SkinAnim, 'cai' | 'sobe' | 'pisca'>> = { neve: 'cai', folhas: 'cai', confete: 'cai', brasa: 'sobe', brilha: 'pisca', raio: 'pisca' };
+const CONFETTI = ['#ff6b6b', '#ffc93c', '#3fbf7f', '#5aa9ff', '#b07cff'];
+function Speck({ anim, i, fx }: { anim: SkinAnim; i: number; fx: string }) {
+  if (anim === 'neve') return <><Circle r={6} fill="#5fb8f0" opacity={0.35} /><Path d="M0 -5 V5 M-4.3 -2.5 L4.3 2.5 M-4.3 2.5 L4.3 -2.5" stroke="#ffffff" strokeWidth={2} strokeLinecap="round" /></>;
+  if (anim === 'folhas') return <Path d="M-5 5 Q-6 -5 5 -5 Q6 5 -5 5 Z M-5 5 L2 -2" fill={i % 2 ? '#ffd23c' : '#4fb868'} stroke={INK} strokeWidth={1.1} strokeLinejoin="round" />;
+  if (anim === 'confete') return <Path d={i % 2 ? 'M-4 -2.5 H4 V2.5 H-4 Z' : 'M0 -4 A4 4 0 1 1 -0.01 -4 Z'} fill={CONFETTI[i % 5]} stroke={INK} strokeWidth={1} />;
+  if (anim === 'brasa') return <><Circle r={6} fill="#ff7a3d" opacity={0.35} /><Path d="M0 -6 Q4 -1 3 3 Q2 5.5 0 5.5 Q-2 5.5 -3 3 Q-4 -1 0 -6 Z" fill={i % 2 ? '#ffd23c' : '#ff8a3d'} stroke={INK} strokeWidth={0.8} /></>;
+  if (anim === 'raio') return <Path d="M2 -7 L-5 1 H-1 L-2 7 L5 -1 H1 Z" fill="#ffe14d" stroke={INK} strokeWidth={1.2} strokeLinejoin="round" />;
+  return <Path d="M0 -6 Q0.8 -0.8 6 0 Q0.8 0.8 0 6 Q-0.8 0.8 -6 0 Q-0.8 -0.8 0 -6 Z" fill={fx} stroke={INK} strokeWidth={0.8} />;
+}
 
 /** Desenho do conjunto em volta do personagem: enfeite da cabeça parado e as partes que se mexem. */
 export function SkinLayer({ skin, kind, color, size, gold, top, nodeco, children }: { skin: Skin; kind: Kind; color: 'w' | 'b'; size: number; gold?: boolean;
@@ -45,7 +57,8 @@ export function SkinLayer({ skin, kind, color, size, gold, top, nodeco, children
     ? <Animated.View style={{ transform: [{ translateY: size * 0.42 }, { rotate: t.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: ['0deg', '-7deg', '0deg', '7deg', '0deg'] }) }, { translateY: -size * 0.42 }] }}>{children}</Animated.View>
     : children;
 
-  const parts: React.ReactNode[] = [];
+  // `behind` fica atrás do personagem (neve, folhas, brasas...), para nada passar por cima do rosto.
+  const parts: React.ReactNode[] = []; const behind: React.ReactNode[] = [];
   if (nodeco) { /* o corpo já tem o enfeite */ } else if (skin.deco === 'antena') {
     const g = 9 * u;
     parts.push(
@@ -81,25 +94,23 @@ export function SkinLayer({ skin, kind, color, size, gold, top, nodeco, children
       );
     });
   }
-  if ((skin.anim === 'neve' || skin.anim === 'brilha') && moving) {
-    // Neve caindo devagar; ou estrelinhas piscando em volta (espaço).
-    const snow = skin.anim === 'neve';
-    ([[18, 0, 0], [84, 18, 0.33], [60, -6, 0.66], [10, 50, 0.5]] as const).forEach(([x, y, d], i) => {
+  // No tabuleiro grande (peças pequenas), menos partículas: mais leve e mais limpo.
+  const kindOf = PARTICLES[skin.anim];
+  if (kindOf && moving) {
+    ([[16, 6, 0], [88, 14, 0.33], [70, -4, 0.62], [6, 44, 0.8], [94, 50, 0.15]] as const).slice(0, size < 60 ? 3 : 5).forEach(([x, y, d], i) => {
       const p = Animated.modulo(Animated.add(t, d), 1);
-      parts.push(
-        <Animated.View key={'n' + i} pointerEvents="none" style={[at(x, y, 12 * u, 12 * u), snow
-          ? { opacity: p.interpolate({ inputRange: [0, 0.1, 0.8, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, 46 * u] }) }, { translateX: p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 5 * u, 0] }) }] }
-          : { opacity: p.interpolate({ inputRange: [0, 0.2, 0.4, 1], outputRange: [0, 1, 0, 0] }), transform: [{ scale: p.interpolate({ inputRange: [0, 0.2, 0.4, 1], outputRange: [0.3, 1.2, 0.3, 0.3] }) }] }]}>
-          <Svg width="100%" height="100%" viewBox="-6 -6 12 12">{snow
-            ? <Path d="M0 -5 V5 M-4.3 -2.5 L4.3 2.5 M-4.3 2.5 L4.3 -2.5" stroke="#7cc8ff" strokeWidth={1.8} strokeLinecap="round" />
-            : <Path d="M0 -6 Q0.8 -0.8 6 0 Q0.8 0.8 0 6 Q-0.8 0.8 -6 0 Q-0.8 -0.8 0 -6 Z" fill={skin.fx} stroke="#26324d" strokeWidth={0.8} />}</Svg>
-        </Animated.View>,
-      );
+      const go = (o: number[] | string[], r: number[] = [0, 0.5, 1]) => p.interpolate({ inputRange: r, outputRange: o as any });
+      const motion = kindOf === 'cai'
+        ? { opacity: go([0, 1, 1, 0], [0, 0.12, 0.8, 1]), transform: [{ translateY: go([0, 23 * u, 46 * u]) }, { translateX: go([0, (i % 2 ? 6 : -6) * u, 0]) }, { rotate: go(['0deg', '120deg', '240deg']) }] }
+        : kindOf === 'sobe'
+        ? { opacity: go([0, 1, 0.9, 0], [0, 0.12, 0.6, 1]), transform: [{ translateY: go([54 * u, 20 * u, -14 * u]) }, { translateX: go([0, (i % 2 ? 5 : -5) * u, 0]) }, { scale: go([0.6, 1.1, 0.3]) }] }
+        : { opacity: go([0, 1, 0.2, 1, 0, 0], [0, 0.06, 0.12, 0.18, 0.28, 1]), transform: [{ scale: go([0.4, 1.2, 0.5, 0.4], [0, 0.18, 0.3, 1]) }] };
+      behind.push(<Animated.View key={'n' + i} pointerEvents="none" style={[at(x, y, 15 * u, 15 * u), motion]}><Svg width="100%" height="100%" viewBox="-7 -7 14 14"><Speck anim={skin.anim} i={i} fx={skin.fx} /></Svg></Animated.View>);
     });
   }
   if (skin.anim === 'vento') {
     const r = 58 * u;
-    parts.push(
+    behind.push(
       <Animated.View key="vento" pointerEvents="none" style={[{ position: 'absolute', left: X(50) - r, top: Y(52) - r, width: r * 2, height: r * 2 }, moving ? { transform: [{ rotate: t.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] } : null]}>
         <Svg width="100%" height="100%" viewBox="-60 -60 120 120">
           <Path d="M-52 -8 A52 52 0 0 1 -20 -48" stroke={skin.fx} strokeWidth={4.5} fill="none" strokeLinecap="round" />
@@ -123,6 +134,7 @@ export function SkinLayer({ skin, kind, color, size, gold, top, nodeco, children
   return (
     <View style={{ width: size, height: size }}>
       {gold ? <View pointerEvents="none" style={{ position: 'absolute', left: size * 0.12, right: size * 0.12, bottom: size * 0.04, height: size * 0.16, borderRadius: size, backgroundColor: '#ffe38a', opacity: 0.8 }} /> : null}
+      {behind.length ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: size, height: size }}>{behind}</View> : null}
       {body}
       {parts.length ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: size, height: size }}>{parts}</View> : null}
     </View>

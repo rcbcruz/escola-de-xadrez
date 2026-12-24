@@ -8,7 +8,7 @@ export type BotId = 'bip' | 'bop' | 'ferrugem' | 'dragao' | 'bagunca' | 'treino'
 /** Robôs treinados em cada estilo de jogador (desafio final do Caminho do Mestre). */
 export type MentorBotId = 'judit' | 'kasparov' | 'mequinho' | 'magnus' | 'fischer';
 /** Desenho do adversário: robozinho, pirata, dragão ou o Lorde Bagunça. */
-export type BotLook = 'robo' | 'pirata' | 'dragao' | 'lorde';
+export type BotLook = 'robo' | 'pirata' | 'dragao' | 'lorde' | SeasonId;
 /** Falas do adversário durante a partida. */
 export type Taunts = { start: string; capture: string; lost: string; check: string; win: string; defeated: string };
 export type Bot = {
@@ -67,7 +67,7 @@ export const botById = (id: string): Bot => BOTS.find(b => b.id === id) ?? (isSe
 /** Chefão do evento da época (Natal, Páscoa...): força do Torneio sem fim no nível da criança (mínimo 6). */
 export function seasonBot(id: SeasonId, level = 8): Bot {
   const s = seasonById(id)!; const L = Math.max(6, level);
-  return { id, name: s.boss, short: s.short, rating: 200 + L * 25, color: s.color, look: 'robo', boss: 1, coach: L < 8, level: L, art: s.art,
+  return { id, name: s.boss, short: s.short, rating: 200 + L * 25, color: s.color, look: id, boss: 1, coach: L < 8, level: L, art: s.art,
     style: s.about, lesson: 'É um chefão de festa: jogue com calma, proteja as suas peças e procure o xeque-mate.',
     tip: 'antes de cada jogada, veja se alguma peça sua está atacada e se dá para capturar uma peça solta.', taunts: s.taunts };
 }

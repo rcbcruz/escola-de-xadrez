@@ -202,7 +202,7 @@ function SeasonCard({ kid, onPlay }: { kid: Kid; onPlay: () => void }) {
     <Pressable accessibilityLabel={`Evento: ${s.name}`} disabled={!open} onPress={() => { sfx('pop'); onPlay(); }}
       style={({ pressed }) => ({ alignSelf: 'stretch', borderRadius: 22, backgroundColor: K.ink, paddingBottom: pressed ? 1 : 5, marginTop: pressed ? 4 : 0 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: open ? s.bg : '#eef3f8', borderRadius: 20, borderWidth: 3, borderColor: open ? s.color : '#9fb0c4', padding: 10 }}>
-        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: s.color, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><RobotArt color={s.color} size={56} mood={won ? 'amigo' : 'feliz'} shadow={!open} /></View>
+        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: s.color, borderWidth: 3, borderColor: K.ink, alignItems: 'center', justifyContent: 'center' }}><RobotArt color={s.color} look={s.id} size={56} mood={won ? 'amigo' : 'feliz'} shadow={!open} /></View>
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ alignSelf: 'flex-start', backgroundColor: s.color, borderRadius: 10, borderWidth: 2, borderColor: K.ink, paddingHorizontal: 8 }}><Text style={{ fontFamily: KF.title, fontSize: 13, color: '#ffffff' }}>Evento até {dayMonth(s.until)}</Text></View>
           <Text style={{ fontFamily: KF.title, fontSize: 18, color: K.ink }}>{s.name}</Text>

@@ -4,6 +4,7 @@ import { CORE, TRAIL, WORLDS } from '../src/kids/data';
 import { dailyLevel } from '../src/kids/daily';
 import { activeSeason, easter, SEASONS } from '../src/kids/season';
 import { SKINS } from '../src/kids/skins';
+import { BODIES } from '../src/kids/bodies';
 import { botById } from '../src/kids/arena';
 import { BADGES, badgesOf } from '../src/kids/badges';
 import { unlockAll } from '../src/kids/testKid';
@@ -96,6 +97,15 @@ console.log('ok escola de táticas');
   if (e(2025) !== '2025-04-20' || e(2026) !== '2026-04-05' || e(2027) !== '2027-03-28') fail('data da Páscoa');
   for (const s of SEASONS) { if (!SKINS.some(k => k.from === s.id && k.season === s.id)) fail(`evento ${s.id} sem peças`); if (botById(s.id).name !== s.boss) fail(`evento ${s.id} sem chefão`); }
   console.log('ok eventos da época');
+}
+// Conjuntos: as 6 peças com corpo próprio (só a Turma usa o desenho original), com caminhos SVG sem número quebrado.
+{
+  for (const s of SKINS) for (const k of ['p', 'n', 'b', 'r', 'q', 'k'] as const) {
+    if (s.id === 'turma') continue;
+    const f = BODIES[s.id]?.[k]; if (!f) { fail(`conjunto ${s.id} sem corpo próprio para ${k}`); continue; }
+    for (const white of [true, false]) { const b = f(white ? s.w : s.b, white); for (const q of [...(b.back ?? []), ...b.shapes]) if (!q.d.startsWith('M') || /NaN|undefined/.test(q.d) || !/^(none|#[0-9a-f]{6})$/i.test(q.fill)) fail(`desenho inválido em ${s.id}/${k}: ${q.d.slice(0, 40)} ${q.fill}`); }
+  }
+  console.log('ok conjuntos completos');
 }
 // Conquistas: ids únicos, perfil novo sem nenhuma, perfil com tudo liberado com as de fases, Liga, táticas, evento e mestre.
 {
